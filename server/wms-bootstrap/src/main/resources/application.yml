@@ -1,0 +1,39 @@
+server:
+  port: 1900
+
+logging:
+  level:
+    "com.zaxxer.hikari": info
+    "org.hibernate.orm.connections.pooling": info
+
+spring:
+  application:
+    name: EverHaven-WMS
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://${POSTGRES_HOST:192.168.3.2}:${POSTGRES_PORT:5432}/${POSTGRES_DATABASE:lab_pg}?currentSchema=${POSTGRES_SCHEMA:wms}&tcpKeepAlive=${POSTGRES_TCP_KEEP_ALIVE:true}&ApplicationName=${POSTGRES_APPLICATION_NAME:wms}&connectTimeout=5}
+    username: ${POSTGRES_USERNAME:lab_pg}
+    password: ${POSTGRES_PASSWORD:lab_pg}
+    hikari:
+      pool-name: ${POSTGRES_POOL_NAME:wms-hikari}
+      minimum-idle: ${POSTGRES_MINIMUM_IDLE:1}
+      maximum-pool-size: ${POSTGRES_MAXIMUM_POOL_SIZE:5}
+      connection-timeout: ${POSTGRES_CONNECTION_TIMEOUT:3000}
+      validation-timeout: ${POSTGRES_VALIDATION_TIMEOUT:2000}
+      leak-detection-threshold: ${POSTGRES_LEAK_DETECTION_THRESHOLD:0}
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    open-in-view: true # 生产环境强烈建议关闭，防止连接池耗尽与隐式懒加载
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 50 # 开启批量插入/更新优化
+        order_inserts: true
+        order_updates: true
+
+wms:
+  id:
+    worker-id: ${WMS_ID_WORKER_ID}
+    data-center-id: ${WMS_ID_DATA_CENTER_ID}
