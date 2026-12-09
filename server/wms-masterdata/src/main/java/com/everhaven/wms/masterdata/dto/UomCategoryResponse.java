@@ -2,6 +2,13 @@ package com.everhaven.wms.masterdata.dto;
 
 import com.everhaven.wms.masterdata.entity.UomCategoryEntity;
 
+/**
+ * 计量单位分类的 HTTP 展示数据。
+ *
+ * @param id 分类 ID，以字符串传输雪花 ID
+ * @param code 分类的业务编码
+ * @param name 分类的显示名称
+ */
 public record UomCategoryResponse(String id, String code, String name) {
 
     public static UomCategoryResponse from(UomCategoryEntity category) {

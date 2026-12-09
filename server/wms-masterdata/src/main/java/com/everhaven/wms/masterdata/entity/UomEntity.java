@@ -9,10 +9,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 权威计量单位目录的单表持久化实体，属于 MDM Infrastructure 数据库边界。
- *
- * <p>一个单位只属于一个类别，基准身份、Code、Symbol 与类别创建后不可普通修改；基准单位不独立启停。
- * 引用和生命周期由 Application 保证，唯一性及乐观并发由 PostgreSQL 与 BaseEntity 兜底。</p>
+ * 预留计量单位目录的字段模型。
+ * 描述单位编码、名称、符号、所属分类、是否为参考单位和使用状态。
+ * 此类型当前处于预留阶段，计量单位实体映射尚未启用。
  */
 @Getter
 @Setter

@@ -1,0 +1,188 @@
+package com.everhaven.wms.system.auth.service;
+
+import com.everhaven.wms.system.auth.config.AuthSessionPolicy;
+import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.dto.AuthLoginResponse;
+import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
+import com.everhaven.wms.system.auth.entity.AuthSessionEntity;
+import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;
+import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
+import com.everhaven.wms.system.auth.repository.AuthRefreshCredentials;
+import com.everhaven.wms.system.auth.repository.AuthSessionRepository;
+import com.everhaven.wms.system.auth.repository.AuthUserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * 完成密码登录、JWT 签发和当前会话撤销，并提供请求认证时的服务端会话校验。
+ */
+@Service
+@RequiredArgsConstructor
+public class AuthSessionService {
+
+    private static final OAuth2Error INVALID_TOKEN = new OAuth2Error("invalid_token");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final AuthenticationManager authenticationManager;
+    private final AuthSessionRepository sessions;
+    private final JwtEncoder encoder;
+    private final AuthSessionPolicy policy;
+    private final AuthAuditEventRepository audit;
+    private final AuthUserRepository users;
+    private final AuthRefreshCredentials refreshCredentials;
+
+    /**
+     * 在同一事务内锁定并认证账号、保存会话和登录审计。事务提交后返回令牌。
+     * 同一账号的停用、修改密码等写入也应先取得相同的账号锁。
+     */
+    @Transactional
+    public AuthLoginResponse login(String username, String password, Context context) {
+        var account = AuthUserDetailsService.authenticate(authenticationManager, username, password);
+        if (!account.canSignIn()) {
+            throw invalidCredentials();
+        }
+
+        Instant now = Instant.now();
+        var session = sessions.save(new AuthSessionEntity(account.userId(), asUtc(now), asUtc(now.plus(policy.sessionTtl()))));
+        audit.save(AuthAuditEventEntity.loginSucceeded(account.userId(), account.getUsername(), session.getId(),
+                context, asUtc(now)));
+        return issue(session, now);
+    }
+
+    /**
+     * 锁定原会话后重读凭据。确认重放时提交撤销，由 HTTP 层在提交后返回认证失败。
+     */
+    @Transactional
+    public Optional<AuthLoginResponse> refresh(String token, Context context) {
+        if (token == null || token.length() != 43) {
+            return Optional.empty();
+        }
+        String digest = digest(token);
+        var candidate = refreshCredentials.find(digest);
+        if (candidate.isEmpty()) {
+            return Optional.empty();
+        }
+        var locked = sessions.findForUpdate(candidate.get().sessionId());
+        Instant now = Instant.now();
+        if (locked.isEmpty() || !sessions.isActive(locked.get().getId(), locked.get().getUserId(), asUtc(now))) {
+            return Optional.empty();
+        }
+        var session = locked.get();
+        if (refreshCredentials.find(digest).orElseThrow().consumedAt() != null) {
+            session.setRevokedAt(asUtc(now));
+            session.setRevokedBy(session.getUserId().toString());
+            session.setRevokeReason("REFRESH_REPLAY");
+            audit.save(AuthAuditEventEntity.accountSuccess("SESSION_REFRESH_REVOKED", session.getUserId(),
+                    new AuthAuditActor(session.getUserId().toString(), context.requestId()), asUtc(now)));
+            return Optional.empty();
+        }
+        refreshCredentials.consume(digest, asUtc(now));
+        return Optional.of(issue(session, now));
+    }
+
+    private AuthLoginResponse issue(AuthSessionEntity session, Instant now) {
+        Instant tokenExpiresAt = now.plus(policy.accessTokenTtl());
+        if (session.getExpiresAt().toInstant().isBefore(tokenExpiresAt)) {
+            tokenExpiresAt = session.getExpiresAt().toInstant();
+        }
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        refreshCredentials.add(digest(refresh), session.getId());
+        var claims = JwtClaimsSet.builder()
+                .issuer(policy.issuer())
+                .audience(List.of(policy.audience()))
+                .subject(session.getUserId().toString())
+                .id(UUID.randomUUID().toString())
+                .claim(WmsTokenClaims.SESSION_ID, session.getId().toString())
+                .issuedAt(now)
+                .expiresAt(tokenExpiresAt)
+                .build();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new AuthLoginResponse(token, "Bearer", Duration.between(now, tokenExpiresAt).toSeconds(), refresh);
+    }
+
+    private static String digest(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("当前 Java 环境缺少 SHA-256", failure);
+        }
+    }
+
+    /**
+     * 使用已经验签并完成认证的 JWT，撤销本次登录对应的会话。
+     */
+    @Transactional
+    public void logout(Jwt jwt, Context context) {
+        var identity = WmsTokenClaims.readUser(jwt).orElseThrow(() -> new OAuth2AuthenticationException(INVALID_TOKEN));
+        var now = asUtc(Instant.now());
+        if (sessions.revokeOnLogout(identity.sessionId(), identity.userId(), Long.toString(identity.userId()), now) == 1) {
+            String username = users.findUsernameById(identity.userId()).orElse(null);
+            audit.save(AuthAuditEventEntity.logoutSucceeded(
+                    identity.userId(), username, identity.sessionId(), context, now));
+        }
+    }
+
+    /**
+     * 在签名和时间校验之后检查本应用的令牌声明与数据库中的当前会话。
+     */
+    @Transactional(readOnly = true)
+    public OAuth2TokenValidatorResult validateAccessToken(Jwt jwt) {
+        Instant now = Instant.now();
+        if (jwt.getExpiresAt() == null || !jwt.getExpiresAt().isAfter(now)
+                || !policy.issuer().equals(jwt.getClaimAsString(JwtClaimNames.ISS))) {
+            return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
+        }
+        List<String> audiences = jwt.getAudience();
+        if (audiences == null || !audiences.contains(policy.audience())) {
+            return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
+        }
+        var identity = WmsTokenClaims.readUser(jwt);
+        if (identity.isEmpty()) {
+            return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
+        }
+        var session = identity.get();
+        if (sessions.isActive(session.sessionId(), session.userId(), asUtc(now))) {
+            return OAuth2TokenValidatorResult.success();
+        }
+        return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
+    }
+
+    private static BadCredentialsException invalidCredentials() {
+        return new BadCredentialsException(AuthRequestErrorCode.INVALID_CREDENTIALS.code());
+    }
+
+    private static OffsetDateTime asUtc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
+    }
+}

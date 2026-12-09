@@ -10,7 +10,9 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 计量单位分类。分类编码标识目录中的一项分类。
+ * 映射主数据中的计量单位分类表 {@code uom_category}。
+ * 分类编码用于标识目录中的一项分类，分类名称用于展示。
+ * 数据库版本字段用于检测并发修改。
  */
 @Getter
 @Setter

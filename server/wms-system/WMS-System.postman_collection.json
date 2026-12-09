@@ -1,0 +1,1759 @@
+{
+  "info": {
+    "name": "EverHaven WMS — System",
+    "description": "导入后在集合 Variables 或「登录」请求的变量弹窗填写 wmsAuthUsername 和 wmsAuthPassword，再发送「登录」。baseUrl 默认指向本机 WMS。首次使用临时密码时，先发送「完成临时改密」。\n\n登录和刷新成功后自动保存访问令牌及刷新凭据，其他受保护的请求继承 Bearer。账号和角色创建后会保存服务端返回的字符串 ID。编辑消息和语言前先读取目标详情，成功保存后自动更新版本。\n\n按需逐条运行所选请求。写请求会实际变更目标环境的数据。URL、密码等请使用本地值，导出前清除凭据。",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{wmsCurrentAccessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const escapedValuesKey = \"wmsEscapedBodyValues\";",
+          "const previous = pm.variables.get(escapedValuesKey) || [];",
+          "for (const {key, escaped, original} of previous) {",
+          "    if (pm.variables.get(key) !== escaped) continue;",
+          "    pm.variables.unset(key);",
+          "    if (original !== undefined) pm.variables.set(key, original);",
+          "}",
+          "",
+          "pm.variables.set(\"wmsCurrentAccessToken\", pm.collectionVariables.get(\"wmsAuthAccessToken\") || \"\");",
+          "const raw = pm.request.body && pm.request.body.mode === \"raw\" ? pm.request.body.raw : \"\";",
+          "const keys = new Set(Array.from(raw.matchAll(/\"\\{\\{(\\w+)\\}\\}\"/g), match => match[1]));",
+          "const escapedValues = [];",
+          "for (const key of keys) {",
+          "    const value = pm.variables.get(key);",
+          "    if (value == null) continue;",
+          "    const escaped = JSON.stringify(String(value)).slice(1, -1);",
+          "    if (escaped === value) continue;",
+          "    pm.variables.unset(key);",
+          "    const original = pm.variables.get(key) === value ? undefined : value;",
+          "    pm.variables.set(key, escaped);",
+          "    escapedValues.push({key, escaped, original});",
+          "}",
+          "pm.variables.set(escapedValuesKey, escapedValues);"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:1900",
+      "type": "string",
+      "description": "WMS 服务端地址，无末尾斜杠。"
+    },
+    {
+      "key": "acceptLanguage",
+      "value": "zh-CN",
+      "type": "string",
+      "description": "用于响应文案，可切换为 en-US。"
+    },
+    {
+      "key": "wmsAuthUsername",
+      "value": "",
+      "type": "string",
+      "description": "用于登录或临时改密的账号。"
+    },
+    {
+      "key": "wmsAuthPassword",
+      "value": "",
+      "type": "string",
+      "description": "在 Postman 本地填写。"
+    },
+    {
+      "key": "wmsAuthTemporaryPassword",
+      "value": "",
+      "type": "string",
+      "description": "本地填写临时密码。"
+    },
+    {
+      "key": "wmsAuthPermanentPassword",
+      "value": "",
+      "type": "string",
+      "description": "本地填写改密后的密码。"
+    },
+    {
+      "key": "wmsAuthAccessToken",
+      "value": "",
+      "type": "string",
+      "description": "登录或续登后保存。"
+    },
+    {
+      "key": "wmsAuthRefreshToken",
+      "value": "",
+      "type": "string",
+      "description": "登录或续登后保存。"
+    },
+    {
+      "key": "wmsManagedUserId",
+      "value": "",
+      "type": "string",
+      "description": "创建后自动保存，也可从账号列表复制。"
+    },
+    {
+      "key": "wmsManagedUsername",
+      "value": "",
+      "type": "string",
+      "description": "待创建账号的登录名。"
+    },
+    {
+      "key": "wmsManagedPassword",
+      "value": "",
+      "type": "string",
+      "description": "待创建账号的临时密码。"
+    },
+    {
+      "key": "wmsManagedNewPassword",
+      "value": "",
+      "type": "string",
+      "description": "重置时设置的临时密码。"
+    },
+    {
+      "key": "wmsManagedDisplayName",
+      "value": "",
+      "type": "string",
+      "description": "创建或更新账号使用的显示名称。"
+    },
+    {
+      "key": "wmsManagedEnabled",
+      "value": "true",
+      "type": "string",
+      "description": "账号目标状态，true 或 false。"
+    },
+    {
+      "key": "wmsRoleId",
+      "value": "",
+      "type": "string",
+      "description": "创建后自动保存，也可从角色列表复制。"
+    },
+    {
+      "key": "wmsRoleCode",
+      "value": "",
+      "type": "string",
+      "description": "新角色编码，如 INVENTORY_READER。"
+    },
+    {
+      "key": "wmsRoleName",
+      "value": "",
+      "type": "string",
+      "description": "角色显示名称。"
+    },
+    {
+      "key": "wmsRolePermissionCodes",
+      "value": "[\"auth:user:read\"]",
+      "type": "string",
+      "description": "JSON 字符串数组。先查询可转授权限目录再调整。"
+    },
+    {
+      "key": "wmsRoleEnabled",
+      "value": "true",
+      "type": "string",
+      "description": "角色目标状态，true 或 false。"
+    },
+    {
+      "key": "messageKey",
+      "value": "",
+      "type": "string",
+      "description": "待维护的消息键，创建前填写。"
+    },
+    {
+      "key": "expectedVersion",
+      "value": "",
+      "type": "string",
+      "description": "创建消息、读详情或保存后自动回填。"
+    },
+    {
+      "key": "wmsMessageVersionKey",
+      "value": "",
+      "type": "string",
+      "description": "记录 expectedVersion 对应的消息。"
+    },
+    {
+      "key": "localeCode",
+      "value": "en-US",
+      "type": "string",
+      "description": "编辑译文的目标语言。"
+    },
+    {
+      "key": "wmsTranslationText",
+      "value": "Receipt {0} was not found",
+      "type": "string",
+      "description": "译文模板。"
+    },
+    {
+      "key": "managedLocaleCode",
+      "value": "",
+      "type": "string",
+      "description": "待创建的语言标签，如 fr-FR。"
+    },
+    {
+      "key": "managedLocaleId",
+      "value": "",
+      "type": "string",
+      "description": "创建后自动回填，也可从语言列表复制。"
+    },
+    {
+      "key": "managedLocaleVersion",
+      "value": "",
+      "type": "string",
+      "description": "创建、读取或保存后自动回填。"
+    },
+    {
+      "key": "wmsLocaleVersionId",
+      "value": "",
+      "type": "string",
+      "description": "记录 managedLocaleVersion 对应的语言。"
+    },
+    {
+      "key": "wmsLocaleDisplayName",
+      "value": "",
+      "type": "string",
+      "description": "语言的显示名称。"
+    },
+    {
+      "key": "wmsLocaleNativeName",
+      "value": "",
+      "type": "string",
+      "description": "语言的本地名称。"
+    }
+  ],
+  "item": [
+    {
+      "name": "认证与会话",
+      "item": [
+        {
+          "name": "登录",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "在 Body 中点 wmsAuthUsername 或 wmsAuthPassword 可设置同名变量，也可在集合 Variables 中填写。成功后保存访问令牌与刷新凭据。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{wmsAuthUsername}}\",\n  \"password\": \"{{wmsAuthPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"wmsAuthUsername\") || \"\").trim() || !pm.variables.get(\"wmsAuthPassword\")) {",
+                  "    console.warn(\"请填写 wmsAuthUsername 和 wmsAuthPassword 后再发送登录请求。\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(data.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"wmsAuthAccessToken\", data.accessToken);",
+                  "    pm.collectionVariables.set(\"wmsAuthRefreshToken\", data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "刷新会话",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/refresh",
+            "description": "使用上次登录或刷新的刷新凭据。每次成功刷新都会轮换凭据，请逐次发送。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{wmsAuthRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(data.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"wmsAuthAccessToken\", data.accessToken);",
+                  "    pm.collectionVariables.set(\"wmsAuthRefreshToken\", data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "完成临时改密",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/password/complete",
+            "description": "填写登录名、临时密码和新密码。改密成功后用新密码发送登录请求。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{wmsAuthUsername}}\",\n  \"temporaryPassword\": \"{{wmsAuthTemporaryPassword}}\",\n  \"newPassword\": \"{{wmsAuthPermanentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "退出登录",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": "撤销当前会话。若访问令牌已过期，先刷新再退出。成功后清除集合中的两个令牌。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.unset(\"wmsAuthAccessToken\");",
+                  "    pm.collectionVariables.unset(\"wmsAuthRefreshToken\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "账号管理",
+      "item": [
+        {
+          "name": "分页查询账号",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/page",
+            "description": "需要 auth:user:read。username 支持关键字，enabled 可选 true、false 或 null。查询结果可用于填写 wmsManagedUserId。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pageNo\": 1,\n  \"pageSize\": 20,\n  \"params\": {\"username\": null, \"enabled\": null}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "创建账号",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users",
+            "description": "需要 auth:user:manage。填写待创建账号的登录名、显示名称和临时密码。成功后保存返回的账号 ID。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{wmsManagedUsername}}\",\n  \"displayName\": \"{{wmsManagedDisplayName}}\",\n  \"password\": \"{{wmsManagedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 201 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.set(\"wmsManagedUserId\", pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "查询账号详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}",
+            "description": "需要 auth:user:read。使用 wmsManagedUserId 指定账号。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.set(\"wmsManagedUserId\", pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "修改账号显示名称",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}",
+            "description": "需要 auth:user:manage。使用当前目标账号及 wmsManagedDisplayName。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"{{wmsManagedDisplayName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "设置账号启用状态",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}/enabled",
+            "description": "需要 auth:user:manage。wmsManagedEnabled 填 true 或 false。停用账号会撤销其会话。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": {{wmsManagedEnabled}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "重置账号密码",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}/password-reset",
+            "description": "需要 auth:user:manage。使用 wmsManagedNewPassword 设置临时密码，原会话会被撤销。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"{{wmsManagedNewPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "角色与权限",
+      "item": [
+        {
+          "name": "列出全局角色",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/roles",
+            "description": "需要 auth:role:read。可从结果选取角色 ID 填入 wmsRoleId。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "查询权限目录",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/admin/permissions?assignableOnly=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "admin",
+                "permissions"
+              ],
+              "query": [
+                {
+                  "key": "assignableOnly",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "需要 auth:role:read。默认只返回可转授权限。取消仅可转授筛选可查看完整目录。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "创建全局角色",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/roles",
+            "description": "需要 auth:role:create。填写角色编码、名称及可转授权限。wmsRolePermissionCodes 是 JSON 数组。成功后保存角色 ID。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{wmsRoleCode}}\",\n  \"name\": \"{{wmsRoleName}}\",\n  \"permissionCodes\": {{wmsRolePermissionCodes}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 201 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.set(\"wmsRoleId\", pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "查询角色详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/roles/{{wmsRoleId}}",
+            "description": "需要 auth:role:read。返回角色现有的完整权限集合。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.set(\"wmsRoleId\", pm.response.json().data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "更新角色及权限",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/roles/{{wmsRoleId}}",
+            "description": "需要 auth:role:update。提交完整权限集合。空数组会清除该角色的权限。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{wmsRoleName}}\",\n  \"permissionCodes\": {{wmsRolePermissionCodes}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "设置角色启用状态",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/roles/{{wmsRoleId}}/enabled",
+            "description": "需要 auth:role:update。wmsRoleEnabled 填 true 或 false。停用角色后其权限不再生效。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": {{wmsRoleEnabled}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "查询账号角色",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}/roles",
+            "description": "需要 auth:role:read。使用当前目标账号。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "授予账号角色",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}/roles/{{wmsRoleId}}",
+            "description": "需要 auth:role:grant。使用当前账号 ID 和可转授角色 ID。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "撤销账号角色",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/users/{{wmsManagedUserId}}/roles/{{wmsRoleId}}",
+            "description": "需要 auth:role:grant。撤销后该角色的权限不再用于此账号。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "安全审计",
+      "item": [
+        {
+          "name": "分页查询登录历史",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/login-history/page",
+            "description": "需要 auth:audit:read。可按用户 ID、登录名、时间和结果过滤。雪花 ID 以字符串填写，时间填写带时区的 ISO 8601，outcome 可选 SUCCESS 或 FAILURE。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pageNo\": 1,\n  \"pageSize\": 20,\n  \"params\": {\"userId\": null, \"username\": null, \"from\": null, \"to\": null, \"outcome\": null}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "分页查询授权历史",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/admin/authorization-history/page",
+            "description": "需要 auth:audit:read。actorId 可填操作者的字符串 ID。from 包含起点，to 不含终点。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pageNo\": 1,\n  \"pageSize\": 20,\n  \"params\": {\"actorId\": null, \"from\": null, \"to\": null}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "国际化消息",
+      "item": [
+        {
+          "name": "列出消息",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages",
+            "description": "使用访问令牌查看消息目录。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "创建消息",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages",
+            "description": "需要 i18n:message:write。填写 messageKey。成功后保存消息键及版本。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageKey\": \"{{messageKey}}\",\n  \"context\": \"描述这条消息的使用场景\",\n  \"enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"messageKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"wmsMessageVersionKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"expectedVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "获取消息详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages/{{messageKey}}",
+            "description": "使用 messageKey 查询详情，自动刷新此消息的编辑版本。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"messageKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"wmsMessageVersionKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"expectedVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "修改消息",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages/{{messageKey}}",
+            "description": "需要 i18n:message:write。先读取消息详情，保存后继续使用返回的版本。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context\": \"描述这条消息的使用场景\",\n  \"enabled\": true,\n  \"expectedVersion\": {{expectedVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const target = String(pm.variables.get(\"messageKey\") || \"\");",
+                  "const known = pm.collectionVariables.get(\"wmsMessageVersionKey\");",
+                  "const version = pm.collectionVariables.get(\"expectedVersion\");",
+                  "if (!target || target !== known || !/^\\d+$/.test(String(version))) {",
+                  "    console.warn(\"请先读取本次编辑目标的消息详情。\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"messageKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"wmsMessageVersionKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"expectedVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "保存指定语言的译文",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages/{{messageKey}}/translations/{{localeCode}}",
+            "description": "需要 i18n:message:write。localeCode 须为已登记的语言。默认使用 en-US。保存后自动更新消息版本。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageText\": \"{{wmsTranslationText}}\",\n  \"expectedVersion\": {{expectedVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const target = String(pm.variables.get(\"messageKey\") || \"\");",
+                  "const known = pm.collectionVariables.get(\"wmsMessageVersionKey\");",
+                  "const version = pm.collectionVariables.get(\"expectedVersion\");",
+                  "if (!target || target !== known || !/^\\d+$/.test(String(version))) {",
+                  "    console.warn(\"请先读取本次编辑目标的消息详情。\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"messageKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"wmsMessageVersionKey\", data.messageKey);",
+                  "    pm.collectionVariables.set(\"expectedVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "查询重复文案",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/messages/{{messageKey}}/translations/{{localeCode}}/duplicates",
+            "description": "使用访问令牌按相同语言和完整译文查找重复文案。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageText\": \"{{wmsTranslationText}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "语言管理",
+      "item": [
+        {
+          "name": "列出语言",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/locales",
+            "description": "使用访问令牌查看语言目录。可从结果选取语言 ID 填入 managedLocaleId。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "创建语言",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/locales",
+            "description": "需要 i18n:locale:write。填写未使用的 managedLocaleCode 和显示信息。成功后保存语言 ID 及版本。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"localeCode\": \"{{managedLocaleCode}}\",\n  \"displayName\": \"{{wmsLocaleDisplayName}}\",\n  \"nativeName\": \"{{wmsLocaleNativeName}}\",\n  \"enabled\": false,\n  \"defaultLocale\": false,\n  \"sortOrder\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"managedLocaleId\", data.id);",
+                  "    pm.collectionVariables.set(\"wmsLocaleVersionId\", data.id);",
+                  "    pm.collectionVariables.set(\"managedLocaleCode\", data.localeCode);",
+                  "    pm.collectionVariables.set(\"managedLocaleVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "获取语言详情",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/locales/{{managedLocaleId}}",
+            "description": "使用 managedLocaleId 查询语言详情。成功后保存当前语言版本。"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"managedLocaleId\", data.id);",
+                  "    pm.collectionVariables.set(\"wmsLocaleVersionId\", data.id);",
+                  "    pm.collectionVariables.set(\"managedLocaleCode\", data.localeCode);",
+                  "    pm.collectionVariables.set(\"managedLocaleVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "修改语言",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/i18n/locales/{{managedLocaleId}}",
+            "description": "需要 i18n:locale:write。先读取详情，发送前按需调整各字段。保留默认语言时应提交 enabled=true 和 defaultLocale=true。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"{{wmsLocaleDisplayName}}\",\n  \"nativeName\": \"{{wmsLocaleNativeName}}\",\n  \"enabled\": false,\n  \"defaultLocale\": false,\n  \"sortOrder\": 40,\n  \"expectedVersion\": {{managedLocaleVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const target = String(pm.variables.get(\"managedLocaleId\") || \"\");",
+                  "const known = pm.collectionVariables.get(\"wmsLocaleVersionId\");",
+                  "const version = pm.collectionVariables.get(\"managedLocaleVersion\");",
+                  "if (!target || target !== known || !/^\\d+$/.test(String(version))) {",
+                  "    console.warn(\"请先读取本次编辑目标的语言详情。\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.collectionVariables.set(\"managedLocaleId\", data.id);",
+                  "    pm.collectionVariables.set(\"wmsLocaleVersionId\", data.id);",
+                  "    pm.collectionVariables.set(\"managedLocaleCode\", data.localeCode);",
+                  "    pm.collectionVariables.set(\"managedLocaleVersion\", String(data.version));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "软删除语言",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{acceptLanguage}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/i18n/locales/{{managedLocaleId}}?expectedVersion={{managedLocaleVersion}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "i18n",
+                "locales",
+                "{{managedLocaleId}}"
+              ],
+              "query": [
+                {
+                  "key": "expectedVersion",
+                  "value": "{{managedLocaleVersion}}"
+                }
+              ]
+            },
+            "description": "需要 i18n:locale:write。先读取详情并确认选中的语言。删除默认语言前须先切换默认语言。"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const target = String(pm.variables.get(\"managedLocaleId\") || \"\");",
+                  "const known = pm.collectionVariables.get(\"wmsLocaleVersionId\");",
+                  "const version = pm.collectionVariables.get(\"managedLocaleVersion\");",
+                  "if (!target || target !== known || !/^\\d+$/.test(String(version))) {",
+                  "    console.warn(\"请先读取本次编辑目标的语言详情。\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 且业务处理成功\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().code).to.eql(\"success\");",
+                  "});",
+                  "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
+                  "    pm.collectionVariables.unset(\"managedLocaleVersion\");",
+                  "    pm.collectionVariables.unset(\"wmsLocaleVersionId\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+package com.everhaven.wms.system.auth.repository;
+
+import com.everhaven.wms.system.auth.entity.AuthUserEntity;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+/**
+ * 为账号聚合提供持久化、读取和行级锁，串行协调登录与账号维护。
+ */
+public interface AuthUserRepository extends Repository<AuthUserEntity, Long> {
+
+    AuthUserEntity save(AuthUserEntity user);
+
+    Optional<AuthUserEntity> findById(Long id);
+
+    boolean existsById(Long id);
+
+    @Query("select account.id from AuthUserEntity account where account.username = :username")
+    Optional<Long> findIdByUsername(@Param("username") String username);
+
+    @Query("select account.username from AuthUserEntity account where account.id = :id")
+    Optional<String> findUsernameById(@Param("id") Long id);
+
+    @Query("""
+            select account from AuthUserEntity account
+            where (:username is null or locate(cast(:username as String), account.username) > 0)
+              and (:enabled is null or account.enabled = :enabled)
+            """)
+    Page<AuthUserEntity> search(
+            @Param("username") String username, @Param("enabled") Boolean enabled, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select account from AuthUserEntity account where account.id = :id")
+    Optional<AuthUserEntity> findForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select account from AuthUserEntity account where account.username = :username")
+    Optional<AuthUserEntity> findForAuthentication(@Param("username") String username);
+}

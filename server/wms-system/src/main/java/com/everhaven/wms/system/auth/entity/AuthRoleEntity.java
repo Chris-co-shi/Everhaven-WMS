@@ -1,0 +1,93 @@
+package com.everhaven.wms.system.auth.entity;
+
+import com.everhaven.wms.common.id.SnowflakeId;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.OffsetDateTime;
+
+/**
+ * 全局角色定义。作用域、启用状态及 API 管理边界均来自持久化记录。
+ */
+@Getter
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+@Table(name = "auth_role")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class AuthRoleEntity {
+
+    public static final String GLOBAL = "GLOBAL";
+
+    @Id
+    @SnowflakeId
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 64)
+    private String code;
+
+    @Column(nullable = false, length = 128)
+    private String name;
+
+    @Column(nullable = false, length = 16)
+    private String scope;
+
+    @Setter
+    @Column(nullable = false)
+    private boolean enabled;
+
+    @Column(name = "api_managed", nullable = false)
+    private boolean apiManaged;
+
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @CreatedBy
+    @Column(name = "created_by", nullable = false, updatable = false, length = 128)
+    private String createdBy;
+
+    @LastModifiedDate
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    @LastModifiedBy
+    @Column(name = "updated_by", nullable = false, length = 128)
+    private String updatedBy;
+
+    public static AuthRoleEntity createManagedGlobal(String code, String name) {
+        var role = new AuthRoleEntity();
+        role.code = code;
+        role.name = name;
+        role.scope = GLOBAL;
+        role.enabled = true;
+        role.apiManaged = true;
+        return role;
+    }
+
+    public void rename(String name) {
+        this.name = name;
+    }
+
+    /**
+     * 权限集合通过关联表更新，标记角色行以触发 JPA 修改审计。
+     */
+    public void markPermissionsChanged(OffsetDateTime now) {
+        this.updatedAt = now;
+    }
+
+    public boolean isManagedGlobal() {
+        return apiManaged && GLOBAL.equals(scope);
+    }
+}

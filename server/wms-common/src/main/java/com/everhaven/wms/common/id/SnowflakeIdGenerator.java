@@ -10,9 +10,12 @@ import org.hibernate.generator.EventTypeSets;
 import java.util.EnumSet;
 
 /**
+ * 将 WMS 的雪花 ID 生成器接入 Hibernate 的插入生命周期。
+ * 被 {@link SnowflakeId} 标记的实体字段在数据库写入前获得 ID。
+ *
  * @author 史偕成
  * @date 2026/12/05 09:31
- **/
+ */
 public class SnowflakeIdGenerator implements BeforeExecutionGenerator {
 
     private final Snowflake snowflake;

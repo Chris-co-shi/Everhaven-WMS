@@ -2,6 +2,9 @@ server:
   port: 1900
 
 logging:
+  pattern:
+    correlation: >-
+      %replace([requestId=%X{requestId:-}] [traceId=%X{traceId:-}] [spanId=%X{spanId:-}] ){'\[(requestId|traceId|spanId)=\] ',''}
   level:
     "com.zaxxer.hikari": info
     "org.hibernate.orm.connections.pooling": info
@@ -11,8 +14,8 @@ spring:
     name: EverHaven-WMS
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://${POSTGRES_HOST:192.168.3.2}:${POSTGRES_PORT:5432}/${POSTGRES_DATABASE:lab_pg}?currentSchema=${POSTGRES_SCHEMA:wms}&tcpKeepAlive=${POSTGRES_TCP_KEEP_ALIVE:true}&ApplicationName=${POSTGRES_APPLICATION_NAME:wms}&connectTimeout=5}
-    username: ${POSTGRES_USERNAME:lab_pg}
-    password: ${POSTGRES_PASSWORD:lab_pg}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
     hikari:
       pool-name: ${POSTGRES_POOL_NAME:wms-hikari}
       minimum-idle: ${POSTGRES_MINIMUM_IDLE:1}
@@ -34,6 +37,18 @@ spring:
         order_updates: true
 
 wms:
+  auth:
+    issuer: ${WMS_AUTH_ISSUER:everhaven-wms}
+    audience: ${WMS_AUTH_AUDIENCE:everhaven-wms}
+    access-token-minutes: ${WMS_AUTH_ACCESS_TOKEN_MINUTES:15}
+    session-hours: ${WMS_AUTH_SESSION_HOURS:8}
+    login-source-max: ${WMS_AUTH_LOGIN_SOURCE_MAX:100}
+    login-account-max: ${WMS_AUTH_LOGIN_ACCOUNT_MAX:10}
+    login-window-seconds: ${WMS_AUTH_LOGIN_WINDOW_SECONDS:300}
+    temporary-password-minutes: ${WMS_AUTH_TEMPORARY_PASSWORD_MINUTES:1440}
+    cleanup-grace-hours: ${WMS_AUTH_CLEANUP_GRACE_HOURS:24}
+    cleanup-batch-size: ${WMS_AUTH_CLEANUP_BATCH_SIZE:500}
+    cleanup-delay-ms: ${WMS_AUTH_CLEANUP_DELAY_MS:60000}
   id:
     worker-id: ${WMS_ID_WORKER_ID}
     data-center-id: ${WMS_ID_DATA_CENTER_ID}

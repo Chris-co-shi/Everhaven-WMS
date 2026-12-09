@@ -3,10 +3,12 @@ package com.everhaven.wms.common.error;
 import com.everhaven.core.error.ErrorCode;
 
 /**
- * WMS 异常
+ * 携带 WMS 业务错误码和可选诊断信息的异常。
+ * 应用层用该类型报告预期的业务拒绝，HTTP 层负责呈现错误码与文案。
+ *
  * @author 史偕成
  * @date 2026/12/06 01:01
- **/
+ */
 public class WmsException extends RuntimeException{
 
     private final ErrorCode errorCode;
@@ -20,7 +22,7 @@ public class WmsException extends RuntimeException{
 
     /**
      * @param errorCode WMS 错误分类
-     * @param detail 面向日志或响应映射的补充详情
+     * @param detail 供日志诊断的补充详情
      */
     public WmsException(ErrorCode errorCode, String detail) {
         this(errorCode, detail, null);
