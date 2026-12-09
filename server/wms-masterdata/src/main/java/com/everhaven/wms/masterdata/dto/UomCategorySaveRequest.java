@@ -1,5 +1,6 @@
 package com.everhaven.wms.masterdata.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 /**
  * 计量单位分类的创建或编辑请求。
  *
@@ -8,5 +9,5 @@ package com.everhaven.wms.masterdata.dto;
  * @param name 分类的显示名称
  * @param revision 编辑时用于并发校验的记录版本
  */
-public record UomCategorySaveRequest(Long id, String code, String name, Integer revision) {
+public record UomCategorySaveRequest(@JsonFormat(shape = JsonFormat.Shape.STRING) Long id, String code, String name, Integer revision) {
 }

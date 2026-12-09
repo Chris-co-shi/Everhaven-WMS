@@ -2,6 +2,7 @@ package com.everhaven.wms.system.i18n.service;
 
 import com.everhaven.i18n.validation.I18nRules;
 import com.everhaven.wms.common.error.WmsException;
+import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.CreateLocale;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.UpdateLocale;
 import com.everhaven.wms.system.i18n.dto.LocaleResponse;
@@ -69,7 +70,7 @@ public class LocaleManagementService {
         // 空语言表也要串行初始化默认语言，因此锁定整张小表的写入。
         locales.lockForManagementWrite();
         if (Boolean.TRUE.equals(locales.existsByLocalCode(code))) {
-            throw new WmsException(LOCALE_CODE_EXISTS);
+            throw new WmsFieldException(LOCALE_CODE_EXISTS, "localeCode");
         }
 
         var locale = new LocaleEntity();
@@ -163,7 +164,7 @@ public class LocaleManagementService {
 
     private static void requireVersion(LocaleEntity locale, Long expectedVersion) {
         if (expectedVersion == null || expectedVersion < 0) {
-            throw new WmsException(LOCALE_INVALID_EXPECTED_VERSION);
+            throw new WmsFieldException(LOCALE_INVALID_EXPECTED_VERSION, "expectedVersion");
         }
         if (locale.getRevision() != expectedVersion) {
             throw new WmsException(LOCALE_STALE);
@@ -182,9 +183,9 @@ public class LocaleManagementService {
         locale.setUpdatedAt(now);
     }
 
-    private static String name(String value, SystemErrorCode invalidName) {
+    private static String name(String field, String value, SystemErrorCode invalidName) {
         if (value == null || value.isBlank() || value.strip().length() > 100) {
-            throw new WmsException(invalidName);
+            throw new WmsFieldException(invalidName, field);
         }
         return value.strip();
     }
@@ -195,8 +196,8 @@ public class LocaleManagementService {
      */
     private record Settings(String displayName, String nativeName, boolean enabled, boolean defaultLocale, int sortOrder) {
         private Settings {
-            displayName = name(displayName, LOCALE_INVALID_DISPLAY_NAME);
-            nativeName = name(nativeName, LOCALE_INVALID_NATIVE_NAME);
+            displayName = name("displayName", displayName, LOCALE_INVALID_DISPLAY_NAME);
+            nativeName = name("nativeName", nativeName, LOCALE_INVALID_NATIVE_NAME);
             if (defaultLocale && !enabled) {
                 throw new WmsException(LOCALE_DEFAULT_MUST_BE_ENABLED);
             }

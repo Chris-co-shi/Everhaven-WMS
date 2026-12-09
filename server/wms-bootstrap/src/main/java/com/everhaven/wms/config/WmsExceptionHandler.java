@@ -30,6 +30,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.everhaven.wms.common.error.WmsFieldException;
+
+import java.util.List;
 import java.sql.SQLException;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -70,6 +73,20 @@ public class WmsExceptionHandler {
         return ResponseEntity.status(status)
                 .cacheControl(CacheControl.noStore())
                 .body(Result.failure(code.code(), message));
+    }
+
+    /** 表单输入拒绝的具体位置、机器码和本地化提示。 */
+    public record FieldViolation(String field, String code, String message) {}
+
+    /** 字段错误载荷，放入 Core Result.data。 */
+    public record FieldErrors(List<FieldViolation> violations) {}
+
+    @ExceptionHandler(WmsFieldException.class)
+    ResponseEntity<Result<FieldErrors>> handleFieldError(WmsFieldException exception, Locale locale) {
+        var error = exception.errorCode();
+        String message = localizedMessage(error, locale);
+        var violation = new FieldViolation(exception.field(), error.code(), message);
+        return ResponseEntity.ok(Result.failure(error.code(), message, new FieldErrors(List.of(violation))));
     }
 
     @ExceptionHandler(WmsException.class)

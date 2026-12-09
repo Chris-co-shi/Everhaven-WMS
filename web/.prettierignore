@@ -9,3 +9,10 @@ pnpm-lock.yaml
 *.tsbuildinfo
 *.min.js
 *.min.css
+
+# 保留已确认任务书的原始排版。
+/docs/architecture/EverHaven-WMS-Web-Implementation-Report.md
+
+# 由服务端契约生成并通过 api:check 检查。
+/openapi/wms.json
+/src/shared/api/generated/

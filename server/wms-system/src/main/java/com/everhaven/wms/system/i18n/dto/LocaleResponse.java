@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.i18n.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.everhaven.wms.system.i18n.entity.LocaleEntity;
 
 /**
@@ -16,7 +17,7 @@ import com.everhaven.wms.system.i18n.entity.LocaleEntity;
  * @param version 当前语言记录版本
  */
 public record LocaleResponse(String id, String localeCode, String displayName, String nativeName,
-                             boolean enabled, boolean defaultLocale, int sortOrder, long version) {
+                             boolean enabled, boolean defaultLocale, int sortOrder, @JsonFormat(shape = JsonFormat.Shape.STRING) long version) {
 
     public static LocaleResponse from(LocaleEntity locale) {
         return new LocaleResponse(locale.getId().toString(), locale.getLocalCode(), locale.getDisplayName(),

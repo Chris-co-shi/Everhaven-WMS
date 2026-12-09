@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.auth.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.OffsetDateTime;
 import java.util.Map;
 
@@ -18,7 +19,7 @@ public final class AuthSecurityAuditModels {
      * @param from 包含的起始时间
      * @param to 不包含的结束时间
      */
-    public record Filter(Long actorId, OffsetDateTime from, OffsetDateTime to) {
+    public record Filter(@JsonFormat(shape = JsonFormat.Shape.STRING) Long actorId, OffsetDateTime from, OffsetDateTime to) {
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.i18n.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.everhaven.i18n.model.I18nMessage;
 import com.everhaven.i18n.model.I18nMessageAggregate;
 import com.everhaven.i18n.model.Versioned;
@@ -22,7 +23,7 @@ public final class I18nManagementResponses {
      * @param enabled 消息是否参与运行时解析
      * @param version 当前消息聚合版本
      */
-    public record MessageSummary(String messageKey, String context, boolean enabled, long version) {
+    public record MessageSummary(String messageKey, String context, boolean enabled, @JsonFormat(shape = JsonFormat.Shape.STRING) long version) {
         public static MessageSummary from(Versioned<I18nMessage> saved) {
             var message = saved.value();
             return new MessageSummary(message.messageKey(), message.context(), message.enabled(), saved.version());
@@ -38,7 +39,7 @@ public final class I18nManagementResponses {
      * @param version 本次读取或保存返回的消息聚合版本
      * @param translations 整个消息下的译文列表
      */
-    public record MessageDetail(String messageKey, String context, boolean enabled, long version,
+    public record MessageDetail(String messageKey, String context, boolean enabled, @JsonFormat(shape = JsonFormat.Shape.STRING) long version,
                                 List<Translation> translations) {
         public static MessageDetail from(Versioned<I18nMessageAggregate> saved) {
             var message = saved.value().message();

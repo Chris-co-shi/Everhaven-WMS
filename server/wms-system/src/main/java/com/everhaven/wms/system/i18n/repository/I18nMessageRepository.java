@@ -1,6 +1,8 @@
 package com.everhaven.wms.system.i18n.repository;
 
 import com.everhaven.wms.system.i18n.entity.I18nMessageEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +18,13 @@ import java.util.Optional;
  * 有版本的管理查询使用投影，避免依赖调用方持久化上下文中已加载的实体。
  */
 public interface I18nMessageRepository extends JpaRepository<I18nMessageEntity, Long> {
+    @Query("""
+            select e from I18nMessageEntity e
+            where locate(lower(:keyword), lower(concat(e.messageKey, ' ', coalesce(e.context, '')))) > 0
+            order by e.messageKey
+            """)
+    Page<I18nMessageEntity> search(@Param("keyword") String keyword, Pageable pageable);
+
     Optional<I18nMessageEntity> findByMessageKey(String messageKey);
 
     /**

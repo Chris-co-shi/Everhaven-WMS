@@ -1328,7 +1328,7 @@
             "description": "需要 i18n:message:write。先读取消息详情，保存后继续使用返回的版本。",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"context\": \"描述这条消息的使用场景\",\n  \"enabled\": true,\n  \"expectedVersion\": {{expectedVersion}}\n}",
+              "raw": "{\n  \"context\": \"描述这条消息的使用场景\",\n  \"enabled\": true,\n  \"expectedVersion\": \"{{expectedVersion}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1395,7 +1395,7 @@
             "description": "需要 i18n:message:write。localeCode 须为已登记的语言。默认使用 en-US。保存后自动更新消息版本。",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"messageText\": \"{{wmsTranslationText}}\",\n  \"expectedVersion\": {{expectedVersion}}\n}",
+              "raw": "{\n  \"messageText\": \"{{wmsTranslationText}}\",\n  \"expectedVersion\": \"{{expectedVersion}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1639,7 +1639,7 @@
             "description": "需要 i18n:locale:write。先读取详情，发送前按需调整各字段。保留默认语言时应提交 enabled=true 和 defaultLocale=true。",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"displayName\": \"{{wmsLocaleDisplayName}}\",\n  \"nativeName\": \"{{wmsLocaleNativeName}}\",\n  \"enabled\": false,\n  \"defaultLocale\": false,\n  \"sortOrder\": 40,\n  \"expectedVersion\": {{managedLocaleVersion}}\n}",
+              "raw": "{\n  \"displayName\": \"{{wmsLocaleDisplayName}}\",\n  \"nativeName\": \"{{wmsLocaleNativeName}}\",\n  \"enabled\": false,\n  \"defaultLocale\": false,\n  \"sortOrder\": 40,\n  \"expectedVersion\": \"{{managedLocaleVersion}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

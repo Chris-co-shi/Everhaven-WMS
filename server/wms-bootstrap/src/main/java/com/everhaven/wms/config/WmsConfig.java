@@ -15,6 +15,13 @@ import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.JacksonModule;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.module.SimpleModule;
+
+import java.math.BigDecimal;
 import java.util.Map;
 
 /**
@@ -27,6 +34,17 @@ import java.util.Map;
  */
 @Configuration
 public class WmsConfig {
+    /** JSON 数量按十进制原文传输，保留小数位并避免科学计数法。 */
+    @Bean
+    JacksonModule decimalStrings() {
+        return new SimpleModule("WmsDecimalStrings").addSerializer(BigDecimal.class, new ValueSerializer<>() {
+            @Override
+            public void serialize(BigDecimal value, JsonGenerator output, SerializationContext context) {
+                output.writeString(value.toPlainString());
+            }
+        });
+    }
+
     private static final String PBKDF2_V1 = "pbkdf2-wms-v1";
     /**
      * 根据部署分配的节点编号创建 WMS 共享的雪花 ID 生成器。

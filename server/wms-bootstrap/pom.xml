@@ -13,6 +13,13 @@
 
 
     <dependencies>
+        <!-- 仅契约测试启动 Springdoc，生产包不暴露文档端点。 -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+            <version>3.1.1</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.everhaven.wms</groupId>
             <artifactId>wms-system</artifactId>

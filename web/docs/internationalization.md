@@ -16,25 +16,25 @@ Axios 统一设置超时、`Authorization`、`Accept-Language`，并解包 `Resu
 
 ## 管理接口
 
-| 功能       | Postman 对应路径                                                        | 要点                                               |
-| ---------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
-| 语言列表   | `GET /i18n/locales`                                                     | 搜索和分页作用于已加载的列表                       |
-| 语言详情   | `GET /i18n/locales/{id}`                                                | 雪花 ID 全程作为字符串                             |
-| 新建语言   | `POST /i18n/locales`                                                    | 提交语言标签、显示名称、状态、默认设置与排序       |
-| 修改语言   | `PUT /i18n/locales/{id}`                                                | 提交详情返回的 `expectedVersion`                   |
-| 软删除语言 | `DELETE /i18n/locales/{id}`                                             | 在查询参数提交 `expectedVersion`，默认语言需先切换 |
-| 消息列表   | `GET /i18n/messages`                                                    | 按消息键和使用场景进行本地搜索                     |
-| 消息详情   | `GET /i18n/messages/{messageKey}`                                       | 返回消息聚合、版本及所有译文                       |
-| 新建消息   | `POST /i18n/messages`                                                   | 提交小写消息键、`context` 和启用状态               |
-| 修改消息   | `PUT /i18n/messages/{messageKey}`                                       | 消息键稳定，使用聚合版本更新                       |
-| 查重       | `POST /i18n/messages/{messageKey}/translations/{localeCode}/duplicates` | 显示同语言、同译文的其他消息键，用户可确认继续     |
-| 保存译文   | `PUT /i18n/messages/{messageKey}/translations/{localeCode}`             | 提交原始纯文本和消息聚合版本，采用响应中的新版本   |
+| 功能       | HTTP 路径                                                               | 要点                                                     |
+| ---------- | ----------------------------------------------------------------------- | -------------------------------------------------------- |
+| 语言列表   | `POST /i18n/locales/page`                                               | 数据库按名称、标签过滤并分页；完整选项由 GET 读取        |
+| 语言详情   | `GET /i18n/locales/{id}`                                                | 雪花 ID 全程作为字符串                                   |
+| 新建语言   | `POST /i18n/locales`                                                    | 提交语言标签、显示名称、状态、默认设置与排序             |
+| 修改语言   | `PUT /i18n/locales/{id}`                                                | 将详情的字符串 `version` 原样作为 `expectedVersion` 提交 |
+| 软删除语言 | `DELETE /i18n/locales/{id}`                                             | 在查询参数提交 `expectedVersion`，默认语言需先切换       |
+| 消息列表   | `POST /i18n/messages/page`                                              | 数据库按消息键和使用场景过滤并分页                       |
+| 消息详情   | `GET /i18n/messages/{messageKey}`                                       | 返回消息聚合、版本及所有译文                             |
+| 新建消息   | `POST /i18n/messages`                                                   | 提交小写消息键、`context` 和启用状态                     |
+| 修改消息   | `PUT /i18n/messages/{messageKey}`                                       | 消息键稳定，使用聚合版本更新                             |
+| 查重       | `POST /i18n/messages/{messageKey}/translations/{localeCode}/duplicates` | 显示同语言、同译文的其他消息键，用户可确认继续           |
+| 保存译文   | `PUT /i18n/messages/{messageKey}/translations/{localeCode}`             | 提交原始纯文本和消息聚合版本，采用响应中的新版本         |
 
 译文以纯文本显示。位置参数形如 `{0}`、`{1}`，跨语言参数集合由后端聚合校验。409 版本过期后要求重新读取详情，通过新增、修改与删除页面可看到服务端反馈。技术依据见 [WMS System Postman 集合](../../server/wms-system/WMS-System.postman_collection.json)。
 
 ## 验证
 
-- `pnpm build` 运行 ESLint、Prettier、TypeScript 和 Vite 生产构建。
+- `pnpm check` 运行 ESLint、Prettier、TypeScript 和 Steiger。`pnpm build` 生成 Vite 生产产物。
 - 用临时 PostgreSQL 应用仓库迁移脚本，启动当前 WMS 后端，通过 Vite 代理验证了 Postman 的 11 个管理操作。验证覆盖语言 ID 字符串精度、删除后业务错误、消息版本递增及旧版本 409。部分业务失败以 HTTP 200 返回，前端仍按 `Result.code` 判定。
 - Chrome 验证了未登录跳转、界面和页面标题语言切换、真实登录、消息创建、重复译文提示与确认保存，以及语言列表加载。
 - 本次接入沿用迁入的测试文件，未新增单元测试。

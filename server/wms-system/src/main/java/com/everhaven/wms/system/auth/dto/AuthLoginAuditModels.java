@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.auth.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.net.InetAddress;
 import java.time.OffsetDateTime;
 
@@ -30,7 +31,7 @@ public final class AuthLoginAuditModels {
      * @param to 结束时间，不包含端点
      * @param outcome 执行结果，可选 SUCCESS 或 FAILURE
      */
-    public record Filter(Long userId, String username, OffsetDateTime from, OffsetDateTime to, String outcome) {
+    public record Filter(@JsonFormat(shape = JsonFormat.Shape.STRING) Long userId, String username, OffsetDateTime from, OffsetDateTime to, String outcome) {
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.everhaven.wms.system.i18n.repository;
 
 import com.everhaven.wms.system.i18n.entity.LocaleEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -19,6 +21,13 @@ import java.util.Optional;
  * @date 2026/12/07 09:47
  */
 public interface LocaleRepository extends JpaRepository<LocaleEntity, Long> {
+    @Query("""
+            select e from LocaleEntity e
+            where e.deleted = false and locate(lower(:keyword), lower(concat(e.localCode, ' ', e.displayName, ' ', e.nativeName))) > 0
+            order by e.sortOrder, e.localCode
+            """)
+    Page<LocaleEntity> search(@Param("keyword") String keyword, Pageable pageable);
+
 
     List<LocaleEntity> findAllByDeletedFalseOrderBySortOrderAscLocalCodeAsc();
 

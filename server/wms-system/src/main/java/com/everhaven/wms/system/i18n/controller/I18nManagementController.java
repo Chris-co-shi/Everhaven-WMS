@@ -1,6 +1,10 @@
 package com.everhaven.wms.system.i18n.controller;
 
+import com.everhaven.core.entity.PageQuery;
+import com.everhaven.core.entity.PageResult;
 import com.everhaven.core.entity.Result;
+import com.everhaven.wms.system.i18n.dto.DirectorySearch;
+import com.everhaven.wms.system.i18n.service.DirectoryPageService;
 import com.everhaven.i18n.management.I18nManagementService;
 import com.everhaven.i18n.validation.I18nRules;
 import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.CreateMessage;
@@ -34,8 +38,16 @@ public class I18nManagementController {
 
     private final I18nManagementService service;
 
-    public I18nManagementController(I18nManagementService service) {
+    public I18nManagementController(I18nManagementService service, DirectoryPageService pages) {
         this.service = service;
+        this.pages = pages;
+    }
+
+    private final DirectoryPageService pages;
+
+    @PostMapping("/page")
+    public Result<PageResult<MessageSummary>> page(@RequestBody PageQuery<DirectorySearch> query) {
+        return Result.success(pages.messages(query));
     }
 
     @GetMapping

@@ -76,6 +76,8 @@ public class UomCategoryService {
         }
         requireAvailableCode(request.code(), category.getId());
         category.update(request.code(), request.name());
+        // 响应包含本次写入产生的 JPA 版本。
+        repository.flush();
         return UomCategoryResponse.from(category);
     }
 

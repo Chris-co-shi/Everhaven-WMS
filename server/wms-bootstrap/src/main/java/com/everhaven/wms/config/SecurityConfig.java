@@ -73,6 +73,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, readPaths).authenticated()
                         .requestMatchers(HttpMethod.HEAD, readPaths).authenticated()
                         .requestMatchers(HttpMethod.POST, "/auth/logout", "/uom-category/page",
+                                "/i18n/locales/page", "/i18n/messages/page",
                                 "/i18n/messages/{messageKey}/translations/{localeCode}/duplicates").authenticated()
                         // 管理入口在控制器方法上检查对应的全局权限。
                         .requestMatchers(HttpMethod.POST, "/auth/admin/users", "/auth/admin/users/page",

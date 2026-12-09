@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.i18n.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 /**
  * 声明语言目录管理接口的创建和更新请求。
  * 这些请求提供语言显示信息、启用状态和默认语言设置，具体约束由应用服务校验。
@@ -35,6 +36,6 @@ public final class LocaleManagementRequests {
      * @param expectedVersion 客户端上次读取的记录版本
      */
     public record UpdateLocale(String displayName, String nativeName, Boolean enabled, Boolean defaultLocale,
-                               Integer sortOrder, Long expectedVersion) {
+                               Integer sortOrder, @JsonFormat(shape = JsonFormat.Shape.STRING) Long expectedVersion) {
     }
 }

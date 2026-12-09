@@ -1,6 +1,10 @@
 package com.everhaven.wms.system.i18n.controller;
 
+import com.everhaven.core.entity.PageQuery;
+import com.everhaven.core.entity.PageResult;
 import com.everhaven.core.entity.Result;
+import com.everhaven.wms.system.i18n.dto.DirectorySearch;
+import com.everhaven.wms.system.i18n.service.DirectoryPageService;
 import com.everhaven.core.security.CurrentUserProvider;
 import com.everhaven.wms.common.security.WmsAuthenticatedUser;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.CreateLocale;
@@ -33,6 +37,13 @@ public class LocaleManagementController {
 
     private final LocaleManagementService service;
     private final CurrentUserProvider<WmsAuthenticatedUser> currentUser;
+
+    private final DirectoryPageService pages;
+
+    @PostMapping("/page")
+    public Result<PageResult<LocaleResponse>> page(@RequestBody PageQuery<DirectorySearch> query) {
+        return Result.success(pages.locales(query));
+    }
 
     @GetMapping
     public Result<List<LocaleResponse>> list() {

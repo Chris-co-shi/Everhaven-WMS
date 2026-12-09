@@ -1,5 +1,6 @@
 package com.everhaven.wms.system.i18n.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.everhaven.i18n.validation.I18nRules;
 
 /**
@@ -34,8 +35,9 @@ public final class I18nManagementRequests {
      * @param enabled 消息的目标启用状态
      * @param expectedVersion 读取详情时取得的聚合版本
      */
-    public record UpdateMessage(String context, Boolean enabled, Long expectedVersion) {
+    public record UpdateMessage(String context, Boolean enabled, @JsonFormat(shape = JsonFormat.Shape.STRING) Long expectedVersion) {
         public UpdateMessage {
+            java.util.Objects.requireNonNull(enabled, "enabled");
             context = I18nRules.context(context);
             expectedVersion = I18nRules.version(expectedVersion);
         }
@@ -48,7 +50,7 @@ public final class I18nManagementRequests {
      * @param messageText 目标语言的译文模板
      * @param expectedVersion 读取详情时取得的聚合版本
      */
-    public record SaveTranslation(String messageText, Long expectedVersion) {
+    public record SaveTranslation(String messageText, @JsonFormat(shape = JsonFormat.Shape.STRING) Long expectedVersion) {
         public SaveTranslation {
             I18nRules.placeholders(messageText);
             expectedVersion = I18nRules.version(expectedVersion);

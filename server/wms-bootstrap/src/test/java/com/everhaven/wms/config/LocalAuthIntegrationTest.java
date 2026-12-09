@@ -125,6 +125,9 @@ class LocalAuthIntegrationTest {
     private LocaleManagementService localeManagementService;
 
     @MockitoBean
+    private com.everhaven.wms.system.i18n.service.DirectoryPageService directoryPages;
+
+    @MockitoBean
     private I18nMessageResolver messageResolver;
 
     @MockitoBean
