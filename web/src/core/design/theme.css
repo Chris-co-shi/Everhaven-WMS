@@ -1,0 +1,33 @@
+@custom-variant dark (&:where([theme-mode='dark'], [theme-mode='dark'] *));
+
+@theme inline {
+  --color-background: var(--mom-color-bg-canvas);
+  --color-surface: var(--mom-color-bg-surface);
+  --color-foreground: var(--mom-color-text-primary);
+  --color-muted: var(--mom-color-bg-subtle);
+  --color-muted-foreground: var(--mom-color-text-secondary);
+  --color-popover: var(--mom-color-bg-elevated);
+  --color-popover-foreground: var(--mom-color-text-primary);
+  --color-accent: var(--mom-color-bg-subtle);
+  --color-accent-foreground: var(--mom-color-text-primary);
+  --color-secondary: var(--mom-color-bg-subtle);
+  --color-secondary-foreground: var(--mom-color-text-primary);
+  --color-input: var(--mom-color-border);
+  --color-ring: var(--mom-color-brand);
+  --color-destructive-foreground: var(--mom-ref-white);
+  --color-border: var(--mom-color-border);
+  --color-primary: var(--mom-color-brand);
+  --color-primary-foreground: var(--mom-color-text-inverse);
+  --color-success: var(--mom-color-success);
+  --color-warning: var(--mom-color-warning);
+  --color-destructive: var(--mom-color-danger);
+  --radius-sm: var(--mom-radius-control);
+  --radius-lg: var(--mom-radius-surface);
+  --radius-xl: var(--mom-radius-overlay);
+  --radius-md: var(--mom-radius-control);
+  --radius-surface: var(--mom-radius-surface);
+  --text-page-title: var(--mom-font-size-xl);
+  --text-page-title--line-height: var(--mom-line-height-xl);
+  --text-section-title: var(--mom-font-size-md);
+  --text-section-title--line-height: var(--mom-line-height-md);
+}

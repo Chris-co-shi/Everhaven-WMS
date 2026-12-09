@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './semantic.css';
+@import './components.css';
+@import './theme.css';
+
+@layer base {
+  html,
+  body,
+  #app {
+    min-width: 0;
+    min-height: 100%;
+  }
+
+  body {
+    color: var(--mom-color-text-primary);
+    background: var(--mom-color-bg-canvas);
+    font-family: var(--mom-font-family-ui);
+    font-size: var(--mom-font-size-body);
+    line-height: var(--mom-line-height-body);
+  }
+
+  :focus-visible {
+    outline: var(--mom-focus-ring-width) solid var(--mom-color-brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    color: var(--mom-color-text-primary);
+    background: color-mix(in srgb, var(--mom-color-brand) 24%, transparent);
+  }
+}

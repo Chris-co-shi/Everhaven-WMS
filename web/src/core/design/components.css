@@ -1,0 +1,19 @@
+:root {
+  --mom-control-height-compact: 28px;
+  --mom-control-height-default: 34px;
+  --mom-control-height-comfortable: 40px;
+  --mom-control-disabled-opacity: 0.55;
+  --mom-focus-ring-width: 2px;
+  --mom-layout-sidebar-width: 240px;
+  --mom-layout-sidebar-collapsed-width: 64px;
+  --mom-layout-header-height: 68px;
+  --mom-layout-page-gutter: 28px;
+  --mom-layout-page-gutter-compact: 20px;
+  --mom-layout-content-max-width: 1500px;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --mom-layout-page-gutter: var(--mom-layout-page-gutter-compact);
+  }
+}
