@@ -1,7 +1,52 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { computed, watchEffect } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { useAuthSessionStore } from '@/shared/auth'
+import { restoreSession } from '@/shared/api'
+import { useLocale } from '@/shared/i18n'
+import { EverHavenButton } from '@/shared/ui'
+
+const session = useAuthSessionStore()
+const route = useRoute()
+const router = useRouter()
+const { t } = useLocale()
+const allowed = computed(() => !route.meta.permission || session.can(route.meta.permission))
+
+watchEffect(() => {
+  if (
+    route.matched.length &&
+    !route.meta.public &&
+    (session.status === 'expired' || session.status === 'anonymous')
+  ) {
+    void router.replace({
+      name: 'sign-in',
+      query: route.meta.menu ? { to: String(route.name) } : {},
+    })
+  }
+})
 </script>
 
 <template>
-  <RouterView />
+  <RouterView
+    v-if="route.meta.public || (session.status === 'ready' && allowed)"
+    :key="route.meta.public ? 'public' : session.generation"
+  />
+  <main v-else class="mx-auto max-w-lg p-8" aria-live="polite">
+    <template v-if="session.status === 'unavailable'">
+      <p role="alert">{{ t('common.requestFailed') }}</p>
+      <EverHavenButton v-if="session.getSession()" variant="outline" @click="restoreSession">{{
+        t('system.common.retry')
+      }}</EverHavenButton>
+      <RouterLink :to="{ name: 'sign-in' }" class="m-3 text-primary underline">{{
+        t('navigation.signIn')
+      }}</RouterLink>
+    </template>
+    <template v-else-if="session.status === 'ready'">
+      <p role="alert">{{ t('common.forbidden') }}</p>
+      <RouterLink :to="{ name: 'system' }" class="text-primary underline">{{
+        t('navigation.system')
+      }}</RouterLink>
+    </template>
+    <p v-else>{{ t('common.loading') }}</p>
+  </main>
 </template>

@@ -25,12 +25,11 @@ java -jar wms-bootstrap/target/wms-bootstrap-1.0.0.jar \
 
 ## 续登与退出
 
-1. 登录响应同时返回 `accessToken` 和 `refreshToken`。业务请求通过 `Authorization: Bearer …` 使用访问令牌。
-2. 调用 `POST /auth/refresh`，在 JSON 中提交 `refreshToken`，使用该路由的无 Bearer 请求方式。成功后同时替换两种凭据。客户端应把同一会话的刷新合并成单个请求。
-3. 刷新凭据只消费一次。确认重放会撤销该会话。响应丢失或返回 401 时，客户端清除原凭据并重新登录。
-4. 正常退出调用 `POST /auth/logout`，携带仍有效的访问令牌。令牌已过期而会话仍有效时，先刷新，再用新访问令牌退出。退出成功后清除两种凭据。
-
-Postman 集合提供登录、改密、刷新和退出请求。实际浏览器客户端的凭据存储方案需在发布前联测。若引入浏览器自动携带的 Cookie，发布计划需覆盖相应 CSRF 防护。
+1. 生产环境通过 HTTPS 同源 `/api` 代理。浏览器对 `POST /auth/login`、`/auth/refresh`、`/auth/logout` 发送 `X-WMS-CSRF: 1`；这些 Cookie 入口禁止跨源访问，代理不得开放跨源预检。业务 API 仅接受 Bearer 认证。
+2. 登录和刷新返回短期 `accessToken`、`tokenType`、`expiresIn`，页面只在内存保留访问令牌。服务端用 `Set-Cookie` 写入 `WMS_REFRESH`，设置 HttpOnly、Secure、SameSite=Strict、Path=/api/auth。开发机以 HTTP 调试时须同时启用 `local` profile 和 `WMS_AUTH_COOKIE_SECURE=false`。直接请求后端时按外部访问路径设置 `WMS_AUTH_COOKIE_PATH=/auth`。
+3. 刷新不传请求体，浏览器自动带 Cookie。新凭据的 Max-Age 使用原会话剩余时间，刷新无法延长绝对期限。服务端发现旧凭据重放会撤销整个会话。标签页内与标签页间均需串行化刷新；响应丢失时须重新登录。
+4. 退出不传请求体，即使 Access 已过期也通过 Cookie 撤销原会话并清除 Cookie。已知的撤销凭据重复退出仍成功；缺失或未知凭据会返回 401。刷新遇到无效凭据也返回 401 并清除 Cookie。服务器错误或网络中断时，客户端先隔离旧身份，向用户说明撤销结果未知。浏览器带旧 Cookie 登录另一个账号时，在成功登录的同一事务内撤销旧会话。
+5. `GET /auth/me` 使用 Bearer 查询当前身份、有效角色与权限。业务操作仍由服务端逐次鉴权。停用账号、重置密码或撤销会话后，新业务请求将收到 401；撤去角色后，对应受限操作返回 403。
 
 ## 配置与审计
 

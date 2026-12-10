@@ -7,6 +7,8 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.*;
+import io.swagger.v3.oas.models.parameters.CookieParameter;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -21,7 +23,8 @@ import java.util.Set;
 /** 为 Springdoc 补充 Jackson 字符串精度、Core 信封、可空字段和过滤链的响应语义。 */
 final class ContractDescription implements OpenApiCustomizer {
     private static final String REF = "#/components/schemas/";
-    private static final Set<String> PUBLIC = Set.of("/auth/login", "/auth/refresh", "/auth/password/complete");
+    private static final Set<String> COOKIE_ROUTES = Set.of("/auth/login", "/auth/refresh", "/auth/logout");
+    private static final Set<String> MENU_NULLABLE = Set.of("parentId", "routeName", "icon", "permissionCode");
 
     ContractDescription() {
         org.springdoc.core.utils.SpringDocUtils.getConfig().replaceWithSchema(BigDecimal.class,
@@ -66,9 +69,25 @@ final class ContractDescription implements OpenApiCustomizer {
         for (String status : List.of("400", "500")) {
             responses.addApiResponse(status, errorResponse(rejection, status.equals("400") ? "请求解析或绑定失败" : "内部错误"));
         }
-        if (PUBLIC.contains(path)) {
+        if (COOKIE_ROUTES.contains(path) || path.equals("/auth/password/complete")) {
             responses.addApiResponse("401", errorResponse(rejection, "凭据无效"));
-            responses.addApiResponse("429", errorResponse(rejection, "认证请求受限"));
+            if (path.equals("/auth/login") || path.equals("/auth/password/complete")) {
+                responses.addApiResponse("429", errorResponse(rejection, "认证请求受限"));
+            }
+            if (COOKIE_ROUTES.contains(path)) {
+                if (op.getParameters() != null) op.getParameters().removeIf(p -> "WMS_REFRESH".equals(p.getName()));
+                op.addParametersItem(new CookieParameter().name("WMS_REFRESH").schema(new StringSchema())
+                        .description("由浏览器管理的 HttpOnly 会话凭据"));
+                op.addParametersItem(new HeaderParameter().name("X-WMS-CSRF").required(true)
+                        .schema(new StringSchema()._enum(List.of("1"))));
+                responses.addApiResponse("403", new ApiResponse().description("浏览器请求来源无效或缺少 CSRF 请求头"));
+                responses.get("200").addHeaderObject("Set-Cookie", new Header().schema(new StringSchema())
+                        .description("认证成功后签发、轮换或清除 Web 会话 Cookie"));
+                if (!path.equals("/auth/login")) {
+                    responses.get("401").addHeaderObject("Set-Cookie", new Header().required(true)
+                            .schema(new StringSchema()).description("清除无效 Web 会话 Cookie"));
+                }
+            }
         } else {
             op.addSecurityItem(new SecurityRequirement().addList("bearer"));
             responses.addApiResponse("401", new ApiResponse().description("缺少有效会话"));
@@ -128,11 +147,14 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".CreateLocale")) return List.of("defaultLocale", "enabled", "sortOrder");
         if (name.endsWith(".UpdateMessage")) return List.of("context");
         if (name.endsWith(".CreateMessage")) return List.of("context", "enabled");
+        if (name.endsWith(".MenuModels.MenuCreate") || name.endsWith(".MenuModels.MenuUpdate"))
+            return List.copyOf(MENU_NULLABLE);
         if (name.endsWith(".UomCategorySaveRequest")) return List.of("id", "revision");
         return List.of();
     }
 
     private static List<String> nullableResponseFields(String name) {
+        if (name.endsWith(".MenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);
         if (name.endsWith(".MessageSummary") || name.endsWith(".MessageDetail")) return List.of("context");
         if (name.endsWith(".AuthLoginAuditModels.Entry"))
             return List.of("userId", "username", "sessionId", "sourceIp", "userAgent", "requestId");

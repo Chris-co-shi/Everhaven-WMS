@@ -28,7 +28,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import javax.crypto.SecretKey;
@@ -52,16 +56,24 @@ public class SecurityConfig {
         var localeWrite = permission(permissions, "i18n:locale:write");
         var messageWrite = permission(permissions, "i18n:message:write");
         var categoryWrite = permission(permissions, "masterdata:uom-category:write");
-        String[] readPaths = {"/i18n/locales", "/i18n/locales/{id}", "/i18n/messages", "/i18n/messages/{messageKey}",
+        var paths = PathPatternRequestMatcher.withDefaults();
+        var cookieRoutes = new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/auth/login"),
+                paths.matcher(HttpMethod.POST, "/auth/refresh"), paths.matcher(HttpMethod.POST, "/auth/logout"));
+        var bearer = new BearerTokenAuthenticationConverter();
+        String[] readPaths = {"/auth/me", "/auth/me/menus", "/auth/admin/menus", "/i18n/locales", "/i18n/locales/{id}",
+                "/i18n/messages", "/i18n/messages/{messageKey}",
                 "/uom-category/{id}", "/auth/admin/users/{id}", "/auth/admin/roles",
                 "/auth/admin/permissions", "/auth/admin/roles/{roleId}", "/auth/admin/users/{userId}/roles"};
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 替代基于 HttpSession 的默认 CSRF，在同一过滤位置只保护使用 Cookie 的写入口。
                 .csrf(AbstractHttpConfigurer::disable)
+                .addFilterAt(new WebSessionCsrfFilter(cookieRoutes), CsrfFilter.class)
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/password/complete", "/auth/refresh").permitAll()
+                        .requestMatchers(cookieRoutes).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/password/complete").permitAll()
                         .requestMatchers(HttpMethod.POST, "/i18n/locales").access(localeWrite)
                         .requestMatchers(HttpMethod.PUT, "/i18n/locales/{id}").access(localeWrite)
                         .requestMatchers(HttpMethod.DELETE, "/i18n/locales/{id}").access(localeWrite)
@@ -72,21 +84,23 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/uom-category/{id}").access(categoryWrite)
                         .requestMatchers(HttpMethod.GET, readPaths).authenticated()
                         .requestMatchers(HttpMethod.HEAD, readPaths).authenticated()
-                        .requestMatchers(HttpMethod.POST, "/auth/logout", "/uom-category/page",
+                        .requestMatchers(HttpMethod.POST, "/uom-category/page",
                                 "/i18n/locales/page", "/i18n/messages/page",
                                 "/i18n/messages/{messageKey}/translations/{localeCode}/duplicates").authenticated()
                         // 管理入口在控制器方法上检查对应的全局权限。
-                        .requestMatchers(HttpMethod.POST, "/auth/admin/users", "/auth/admin/users/page",
+                        .requestMatchers(HttpMethod.POST, "/auth/admin/menus", "/auth/admin/users", "/auth/admin/users/page",
                                 "/auth/admin/users/{id}/password-reset", "/auth/admin/roles",
                                 "/auth/admin/login-history/page", "/auth/admin/authorization-history/page").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/auth/admin/users/{id}").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/auth/admin/users/{id}/enabled",
+                        .requestMatchers(HttpMethod.PUT, "/auth/admin/menus/{id}", "/auth/admin/users/{id}/enabled",
                                 "/auth/admin/roles/{roleId}", "/auth/admin/roles/{roleId}/enabled",
                                 "/auth/admin/users/{userId}/roles/{roleId}").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/auth/admin/users/{userId}/roles/{roleId}").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.accessDeniedHandler(accessDenied))
-                .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
+                .oauth2ResourceServer(resource -> resource
+                        .authenticationConverter(request -> cookieRoutes.matches(request) ? null : bearer.convert(request))
+                        .jwt(Customizer.withDefaults()))
                 .build();
     }
 

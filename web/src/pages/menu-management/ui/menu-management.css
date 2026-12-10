@@ -1,0 +1,40 @@
+.menu-management-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.menu-management-table :is(th, td) {
+  padding: var(--mom-space-3) var(--mom-space-4);
+  border-bottom: 1px solid var(--mom-color-border);
+  text-align: start;
+}
+
+.menu-management-table thead {
+  background: var(--mom-color-bg-subtle);
+}
+
+.menu-management-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.menu-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--mom-space-4);
+}
+
+.menu-editor label {
+  display: grid;
+  gap: var(--mom-space-2);
+  min-width: 0;
+}
+
+.menu-editor .menu-editor__check {
+  display: flex;
+  align-items: center;
+}
+
+.menu-editor__feedback {
+  grid-column: 1 / -1;
+}

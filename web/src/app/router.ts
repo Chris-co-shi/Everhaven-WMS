@@ -8,7 +8,9 @@ import { useAuthSessionStore } from '@/shared/auth'
 declare module 'vue-router' {
   interface RouteMeta {
     titleKey?: string
-    requiresSession?: boolean
+    public?: boolean
+    menu?: boolean
+    permission?: string
   }
 }
 
@@ -23,7 +25,7 @@ const router = createRouter({
           path: '',
           name: 'sign-in',
           component: () => import('@/pages/sign-in').then((page) => page.SignInPage),
-          meta: { titleKey: 'navigation.signIn' },
+          meta: { titleKey: 'navigation.signIn', public: true },
         },
       ],
     },
@@ -36,21 +38,28 @@ const router = createRouter({
           path: 'system',
           name: 'system',
           component: () => import('@/pages/system').then((page) => page.SystemPage),
-          meta: { titleKey: 'navigation.system' },
+          meta: { titleKey: 'navigation.system', menu: true },
         },
         {
           path: 'system/languages',
           name: 'languages',
           component: () =>
             import('@/pages/i18n-management').then((page) => page.LocaleManagementPage),
-          meta: { titleKey: 'navigation.languages', requiresSession: true },
+          meta: { titleKey: 'navigation.languages', menu: true },
         },
         {
           path: 'system/messages',
           name: 'messages',
           component: () =>
             import('@/pages/i18n-management').then((page) => page.MessageManagementPage),
-          meta: { titleKey: 'navigation.messages', requiresSession: true },
+          meta: { titleKey: 'navigation.messages', menu: true },
+        },
+        {
+          path: 'system/menus',
+          name: 'menus',
+          component: () =>
+            import('@/pages/menu-management').then((page) => page.MenuManagementPage),
+          meta: { titleKey: 'navigation.menus', menu: true, permission: 'system:menu:manage' },
         },
         {
           path: ':pathMatch(.*)*',
@@ -63,8 +72,10 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  if (to.meta.requiresSession && !useAuthSessionStore().getSession())
-    return { name: 'sign-in', query: { to: String(to.name) } }
+  const { status } = useAuthSessionStore()
+  if (!to.meta.public && (status === 'anonymous' || status === 'expired')) {
+    return { name: 'sign-in', query: to.meta.menu ? { to: String(to.name) } : {} }
+  }
 })
 
 watchEffect(() => {

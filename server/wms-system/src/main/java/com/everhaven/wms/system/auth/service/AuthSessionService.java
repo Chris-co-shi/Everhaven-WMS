@@ -14,7 +14,6 @@ import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -64,7 +63,7 @@ public class AuthSessionService {
      * 同一账号的停用、修改密码等写入也应先取得相同的账号锁。
      */
     @Transactional
-    public AuthLoginResponse login(String username, String password, Context context) {
+    public IssuedSession login(String username, String password, Context context) {
         var account = AuthUserDetailsService.authenticate(authenticationManager, username, password);
         if (!account.canSignIn()) {
             throw invalidCredentials();
@@ -81,7 +80,7 @@ public class AuthSessionService {
      * 锁定原会话后重读凭据。确认重放时提交撤销，由 HTTP 层在提交后返回认证失败。
      */
     @Transactional
-    public Optional<AuthLoginResponse> refresh(String token, Context context) {
+    public Optional<IssuedSession> refresh(String token, Context context) {
         if (token == null || token.length() != 43) {
             return Optional.empty();
         }
@@ -108,7 +107,7 @@ public class AuthSessionService {
         return Optional.of(issue(session, now));
     }
 
-    private AuthLoginResponse issue(AuthSessionEntity session, Instant now) {
+    private IssuedSession issue(AuthSessionEntity session, Instant now) {
         Instant tokenExpiresAt = now.plus(policy.accessTokenTtl());
         if (session.getExpiresAt().toInstant().isBefore(tokenExpiresAt)) {
             tokenExpiresAt = session.getExpiresAt().toInstant();
@@ -128,7 +127,22 @@ public class AuthSessionService {
                 .build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new AuthLoginResponse(token, "Bearer", Duration.between(now, tokenExpiresAt).toSeconds(), refresh);
+        var access = new AuthLoginResponse(token, "Bearer", Duration.between(now, tokenExpiresAt).toSeconds());
+        return new IssuedSession(access, refresh, session.getExpiresAt().toInstant());
+    }
+
+    /**
+     * 供受信任的 HTTP 适配器分别发送短期访问令牌和刷新凭据。
+     *
+     * @param access 对 Web 可见的令牌信息
+     * @param refreshToken 仅通过 HttpOnly Cookie 交付的凭据
+     * @param sessionExpiresAt 会话绝对到期时间
+     */
+    public record IssuedSession(AuthLoginResponse access, String refreshToken, Instant sessionExpiresAt) {
+        @Override
+        public String toString() {
+            return "IssuedSession[credentials redacted]";
+        }
     }
 
     private static String digest(String token) {
@@ -140,17 +154,26 @@ public class AuthSessionService {
     }
 
     /**
-     * 使用已经验签并完成认证的 JWT，撤销本次登录对应的会话。
+     * 凭本浏览器会话的刷新凭据撤销会话，即使访问令牌已到期。
+     * 已轮换的凭据也只能结束其原会话，已撤销的会话允许重复退出。
      */
     @Transactional
-    public void logout(Jwt jwt, Context context) {
-        var identity = WmsTokenClaims.readUser(jwt).orElseThrow(() -> new OAuth2AuthenticationException(INVALID_TOKEN));
-        var now = asUtc(Instant.now());
-        if (sessions.revokeOnLogout(identity.sessionId(), identity.userId(), Long.toString(identity.userId()), now) == 1) {
-            String username = users.findUsernameById(identity.userId()).orElse(null);
-            audit.save(AuthAuditEventEntity.logoutSucceeded(
-                    identity.userId(), username, identity.sessionId(), context, now));
+    public boolean logout(String token, Context context) {
+        if (token == null || token.length() != 43) {
+            return false;
         }
+        var session = refreshCredentials.find(digest(token)).flatMap(row -> sessions.findForUpdate(row.sessionId()));
+        if (session.isEmpty()) {
+            return false;
+        }
+        var identity = session.get();
+        var now = asUtc(Instant.now());
+        if (sessions.revokeOnLogout(identity.getId(), identity.getUserId(), identity.getUserId().toString(), now) == 1) {
+            String username = users.findUsernameById(identity.getUserId()).orElse(null);
+            audit.save(AuthAuditEventEntity.logoutSucceeded(
+                    identity.getUserId(), username, identity.getId(), context, now));
+        }
+        return true;
     }
 
     /**

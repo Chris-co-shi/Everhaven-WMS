@@ -5,14 +5,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 /**
  * 从有效账号及其全局角色授予查询业务权限，按同一授予链核对关联记录与作用域。
  */
 public interface AuthGlobalPermissionRepository extends Repository<AuthUserEntity, Long> {
 
-    @Query(value = """
-            select exists (
-                select 1
+    String EFFECTIVE_PERMISSIONS = """
                 from auth_user_role grant_row
                 join auth_user account on account.id = grant_row.user_id and account.enabled
                 join auth_role role on role.id = grant_row.role_id
@@ -21,8 +21,13 @@ public interface AuthGlobalPermissionRepository extends Repository<AuthUserEntit
                 join auth_permission permission on permission.id = link.permission_id
                     and permission.scope = link.scope
                 where grant_row.user_id = :userId and grant_row.scope = 'GLOBAL'
-                    and permission.code = :permissionCode
-            )
-            """, nativeQuery = true)
+            """;
+
+    @Query(value = "select exists (select 1 " + EFFECTIVE_PERMISSIONS
+            + " and permission.code = :permissionCode)", nativeQuery = true)
     boolean hasPermission(@Param("userId") Long userId, @Param("permissionCode") String permissionCode);
+
+    @Query(value = "select distinct permission.code " + EFFECTIVE_PERMISSIONS
+            + " order by permission.code", nativeQuery = true)
+    List<String> findPermissionCodes(@Param("userId") Long userId);
 }

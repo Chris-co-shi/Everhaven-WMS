@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { needsReload, requestFeedback } from '@/shared/api'
 import { EverHavenButton, EverHavenInput, EverHavenTextarea } from '@/shared/ui'
@@ -11,6 +12,8 @@ import { useLocaleOptions } from '../model/use-locale-options'
 import './system-i18n.css'
 
 const { t } = useLocale()
+const session = useAuthSessionStore()
+const canWrite = computed(() => session.can('i18n:message:write'))
 const { visible, search, page, pages, loading, error, reload } = useManagementList(messageApi.page)
 const { locales, localeError, loadLocales } = useLocaleOptions()
 const enabledLocales = computed(() =>
@@ -53,7 +56,7 @@ async function refresh() {
 onMounted(refresh)
 
 async function open(next: 'create' | 'edit', row: MessageSummary | undefined, event: MouseEvent) {
-  if (opening.value || needsListRefresh.value) return
+  if (!canWrite.value || opening.value || needsListRefresh.value) return
   modalTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   opening.value = true
   feedback.value = notice.value = ''
@@ -93,7 +96,7 @@ function handleWriteError(cause: unknown) {
 }
 
 async function saveDefinition() {
-  if (saving.value || blocked.value || !action.value) return
+  if (!canWrite.value || saving.value || blocked.value || !action.value) return
   saving.value = true
   feedback.value = ''
   try {
@@ -119,7 +122,8 @@ async function saveDefinition() {
 }
 
 async function saveTranslation(confirmed = false) {
-  if (saving.value || blocked.value || !detail.value || !translation.localeCode) return
+  if (!canWrite.value || saving.value || blocked.value || !detail.value || !translation.localeCode)
+    return
   const { messageKey, version: expectedVersion } = detail.value
   const { localeCode, text } = translation
   const hasControlCharacter = [...text].some((character) => {
@@ -162,6 +166,7 @@ async function saveTranslation(confirmed = false) {
     :loading="loading"
     :error="error"
     :empty="!visible.length"
+    :can-create="canWrite"
     :pages="pages"
     :busy="opening || saving || needsListRefresh"
     @refresh="refresh"
@@ -174,7 +179,7 @@ async function saveTranslation(confirmed = false) {
           <th>{{ t('system.messages.context') }}</th>
           <th>{{ t('common.enabled') }}</th>
           <th>{{ t('common.version') }}</th>
-          <th>{{ t('common.actions') }}</th>
+          <th v-if="canWrite">{{ t('common.actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -183,7 +188,7 @@ async function saveTranslation(confirmed = false) {
           <td>{{ row.context ?? '—' }}</td>
           <td>{{ t(row.enabled ? 'common.enabled' : 'common.disabled') }}</td>
           <td>{{ row.version }}</td>
-          <td>
+          <td v-if="canWrite">
             <EverHavenButton
               variant="outline"
               :disabled="opening || needsListRefresh"
@@ -207,7 +212,7 @@ async function saveTranslation(confirmed = false) {
   </div>
 
   <EverHavenModal
-    :open="!!action"
+    :open="!!action && canWrite"
     :title="action ? t('system.messages.' + action) : ''"
     :description="t('system.messages.keyHint')"
     :close-label="t('common.close')"

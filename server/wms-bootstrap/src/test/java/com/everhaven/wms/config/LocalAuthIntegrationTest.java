@@ -14,6 +14,7 @@ import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.CreateLocale;
 import com.everhaven.wms.system.i18n.service.LocaleManagementService;
 import com.everhaven.wms.web.RequestCorrelationFilter;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -35,21 +36,33 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -90,6 +103,7 @@ class LocalAuthIntegrationTest {
     private static final String USERNAME = "auth-test-operator";
     private static final String PASSWORD = "local-auth-test-fixture-only";
     private static final String LOCALES = "/i18n/locales";
+    private static final String COOKIE = "WMS_REFRESH";
     private static final String LOGIN = "/auth/login";
     private static final String ADMIN_USERS = "/auth/admin/users";
     private static final String LOGIN_HISTORY = "/auth/admin/login-history/page";
@@ -117,6 +131,9 @@ class LocalAuthIntegrationTest {
 
     @Autowired
     private JwtDecoder jwtDecoder;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
 
     @Autowired
     private PlatformTransactionManager transactions;
@@ -169,13 +186,22 @@ class LocalAuthIntegrationTest {
     void logsInWithDatabaseCredentialAndRevokesCurrentSessionOnLogout() throws Exception {
         mvc.perform(get(LOCALES)).andExpect(status().isUnauthorized());
 
-        String firstToken = login();
+        var first = loginResponse(USERNAME, PASSWORD);
+        String firstToken = bearer(first);
         String secondToken = login();
         mvc.perform(get(LOCALES).header(HttpHeaders.AUTHORIZATION, firstToken))
                 .andExpect(status().isOk());
 
-        mvc.perform(post("/auth/logout").header(HttpHeaders.AUTHORIZATION, firstToken))
-                .andExpect(status().isOk());
+        var jwt = jwtDecoder.decode(firstToken.substring(7));
+        var expired = JwtClaimsSet.builder().claims(claims -> claims.putAll(jwt.getClaims()))
+                .issuedAt(Instant.now().minusSeconds(600)).expiresAt(Instant.now().minusSeconds(300)).build();
+        String expiredBearer = "Bearer " + jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), expired)).getTokenValue();
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, expiredBearer)).andExpect(status().isUnauthorized());
+        mvc.perform(sessionPost("/auth/logout").header(HttpHeaders.AUTHORIZATION, expiredBearer).cookie(first.getCookie(COOKIE)))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+        mvc.perform(sessionPost("/auth/refresh").cookie(first.getCookie(COOKIE))).andExpect(status().isUnauthorized());
         assertEquals(1L, jdbc.queryForObject("""
                 select count(*) from auth_session where user_id = ? and revoke_reason = 'LOGOUT'
                 """, Long.class, USER_ID));
@@ -188,13 +214,13 @@ class LocalAuthIntegrationTest {
 
     @Test
     void rejectsWrongPasswordAndDisabledAccountWithoutIssuingSession() throws Exception {
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(USERNAME, "wrong-password")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
 
         jdbc.update("update auth_user set enabled = false where id = ?", USER_ID);
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(USERNAME, PASSWORD)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
@@ -224,7 +250,7 @@ class LocalAuthIntegrationTest {
     @Test
     void requiresPasswordChangeBeforeIssuingBusinessToken() throws Exception {
         jdbc.update("update auth_user_credential set must_change_password = true where user_id = ?", USER_ID);
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(USERNAME, PASSWORD)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"));
@@ -250,7 +276,7 @@ class LocalAuthIntegrationTest {
         accounts.resetPassword(id, newPassword, false, "admin-42");
         mvc.perform(get(LOCALES).header(HttpHeaders.AUTHORIZATION, firstToken))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(username, PASSWORD)))
                 .andExpect(status().isUnauthorized());
 
@@ -363,7 +389,7 @@ class LocalAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.displayName").value("仓管员"));
 
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content(loginBody(username, PASSWORD)))
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON).content(loginBody(username, PASSWORD)))
                 .andExpect(status().isUnauthorized());
         String employeeToken = loginAfterCompletingPassword(username);
         mvc.perform(post(ADMIN_USERS + "/" + id + "/password-reset").header(HttpHeaders.AUTHORIZATION, token)
@@ -792,10 +818,18 @@ class LocalAuthIntegrationTest {
         String roleId = JsonPath.read(role.getContentAsString(), "$.data.id");
         String path = ADMIN_USERS + "/" + userId + "/roles/" + roleId;
         mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, administrator)).andExpect(status().isOk());
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(userId))
+                .andExpect(jsonPath("$.data.displayName").value("语言维护员")).andExpect(jsonPath("$.data.enabled").value(true))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.permissions[0]").value("i18n:locale:write"));
         mvc.perform(post(LOCALES).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
         mvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, administrator)).andExpect(status().isOk());
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.roles").isEmpty())
+                .andExpect(jsonPath("$.data.permissions").isEmpty());
         mvc.perform(post(LOCALES).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
@@ -820,38 +854,95 @@ class LocalAuthIntegrationTest {
     }
 
     @Test
-    void refreshesExistingSessionAndRevokesItOnCredentialReplay() throws Exception {
-        var first = mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content(loginBody(USERNAME, PASSWORD)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
-                .andReturn().getResponse();
-        String oldToken = JsonPath.read(first.getContentAsString(), "$.data.accessToken");
-        String refresh = JsonPath.read(first.getContentAsString(), "$.data.refreshToken");
-        String body = "{\"refreshToken\":\"%s\"}".formatted(refresh);
-        var next = mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body))
+    void requiresSameOriginCustomHeaderBeforeCookieOperations() throws Exception {
+        var first = loginResponse(USERNAME, PASSWORD);
+        for (String path : List.of(LOGIN, "/auth/refresh", "/auth/logout")) {
+            mvc.perform(post(path).cookie(first.getCookie(COOKIE)).header(HttpHeaders.AUTHORIZATION, bearer(first)))
+                    .andExpect(status().isForbidden()).andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+            mvc.perform(sessionPost(path).cookie(first.getCookie(COOKIE)).header("Sec-Fetch-Site", "same-site"))
+                    .andExpect(status().isForbidden()).andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+        }
+        mvc.perform(get("/auth/me").cookie(first.getCookie(COOKIE))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(first))).andExpect(status().isOk());
+    }
+
+    @Test
+    void successfulAccountSwitchRevokesOnlyThePriorBrowserSession() throws Exception {
+        String nextUser = "switch-" + UUID.randomUUID();
+        accounts.create(nextUser, "另一个账号", PASSWORD, "SYSTEM");
+        var first = loginResponse(USERNAME, PASSWORD);
+        var otherBrowser = loginResponse(USERNAME, PASSWORD);
+        var switched = mvc.perform(sessionPost(LOGIN).cookie(first.getCookie(COOKIE))
+                        .contentType(MediaType.APPLICATION_JSON).content(loginBody(nextUser, PASSWORD)))
                 .andExpect(status().isOk()).andReturn().getResponse();
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(first))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(otherBrowser))).andExpect(status().isOk());
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(switched)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(nextUser));
+    }
+
+    @Test
+    void refreshesExistingSessionAndRevokesItOnCredentialReplay() throws Exception {
+        var first = loginResponse(USERNAME, PASSWORD);
+        String oldToken = JsonPath.read(first.getContentAsString(), "$.data.accessToken");
+        var originalCookie = first.getCookie(COOKIE);
+        assertTrue(originalCookie.isHttpOnly());
+        assertTrue(originalCookie.getSecure());
+        assertEquals("Strict", originalCookie.getAttribute("SameSite"));
+        assertEquals("/api/auth", originalCookie.getPath());
+        assertTrue(originalCookie.getMaxAge() > 0 && originalCookie.getMaxAge() <= 21600);
+        long sessionId = Long.parseLong(jwtDecoder.decode(oldToken).getClaimAsString("sid"));
+        jdbc.update("update auth_session set expires_at = now() + interval '2 minutes' where id = ?", sessionId);
+        var next = mvc.perform(sessionPost("/auth/refresh").cookie(originalCookie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andReturn().getResponse();
         String access = JsonPath.read(next.getContentAsString(), "$.data.accessToken");
-        assertNotEquals(refresh, JsonPath.read(next.getContentAsString(), "$.data.refreshToken"));
+        var newCookie = next.getCookie(COOKIE);
+        assertNotEquals(originalCookie.getValue(), newCookie.getValue());
+        assertTrue(newCookie.getMaxAge() > 0 && newCookie.getMaxAge() <= 120);
         assertEquals(jwtDecoder.decode(oldToken).getClaimAsString("sid"), jwtDecoder.decode(access).getClaimAsString("sid"));
-        mvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isUnauthorized());
+        mvc.perform(sessionPost("/auth/refresh").cookie(originalCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
         mvc.perform(get(LOCALES).header(HttpHeaders.AUTHORIZATION, "Bearer " + access))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
+    void concurrentConsumptionOfOneCookieRotatesOnceAndRevokesOnReplay() throws Exception {
+        var login = loginResponse(USERNAME, PASSWORD);
+        var cookie = login.getCookie(COOKIE);
+        var start = new CyclicBarrier(2);
+        Callable<Integer> refresh = () -> {
+            start.await(5, TimeUnit.SECONDS);
+            return mvc.perform(sessionPost("/auth/refresh").cookie(cookie)).andReturn().getResponse().getStatus();
+        };
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(refresh);
+            var second = workers.submit(refresh);
+            var statuses = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+            assertTrue(statuses.contains(200) && statuses.contains(401));
+        }
+        mvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(login))).andExpect(status().isUnauthorized());
+        assertEquals(1L, jdbc.queryForObject(
+                "select count(*) from auth_session where user_id = ? and revoke_reason = 'REFRESH_REPLAY'",
+                Long.class, USER_ID));
+    }
+
+    @Test
     void localizesAuthenticationErrorsAndPrefersStoredTranslations() throws Exception {
         String invalidLogin = loginBody(USERNAME, "wrong-password");
-        mvc.perform(post(LOGIN).locale(Locale.ENGLISH).contentType(MediaType.APPLICATION_JSON).content(invalidLogin))
+        mvc.perform(sessionPost(LOGIN).locale(Locale.ENGLISH).contentType(MediaType.APPLICATION_JSON).content(invalidLogin))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_INVALID_CREDENTIALS"))
                 .andExpect(jsonPath("$.message").value("Invalid username or password"));
-        mvc.perform(post(LOGIN).locale(Locale.SIMPLIFIED_CHINESE)
+        mvc.perform(sessionPost(LOGIN).locale(Locale.SIMPLIFIED_CHINESE)
                         .contentType(MediaType.APPLICATION_JSON).content(invalidLogin))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("账号或密码无效"));
 
-        var refresh = post("/auth/refresh").locale(Locale.ENGLISH)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"invalid\"}");
+        var refresh = sessionPost("/auth/refresh").locale(Locale.ENGLISH)
+                .cookie(new Cookie(COOKIE, "invalid"));
         mvc.perform(refresh).andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.code").value("AUTH_INVALID_REFRESH_TOKEN"))
@@ -873,13 +964,13 @@ class LocalAuthIntegrationTest {
         jdbc.execute("delete from auth_login_limit");
         try {
             for (int attempt = 0; attempt < 3; attempt++) {
-                mvc.perform(post(LOGIN).with(request -> {
+                mvc.perform(sessionPost(LOGIN).with(request -> {
                             request.setRemoteAddr("192.0.2.35");
                             return request;
                         }).contentType(MediaType.APPLICATION_JSON).content(loginBody(USERNAME, "wrong-password")))
                         .andExpect(status().isUnauthorized());
             }
-            mvc.perform(post(LOGIN).with(request -> {
+            mvc.perform(sessionPost(LOGIN).with(request -> {
                         request.setRemoteAddr("192.0.2.35");
                         return request;
                     }).locale(Locale.ENGLISH).contentType(MediaType.APPLICATION_JSON).content(loginBody(USERNAME, PASSWORD)))
@@ -942,11 +1033,11 @@ class LocalAuthIntegrationTest {
         String username = "audit-login-" + UUID.randomUUID();
         String userId = accounts.create(username, "审计测试", PASSWORD, "SYSTEM").id();
         String admin = roleAdministrator();
-        mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(username, "wrong-password-for-audit")))
                 .andExpect(status().isUnauthorized());
 
-        var loginResult = mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON)
+        var loginResult = mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(username.toUpperCase(Locale.ROOT), PASSWORD))
                         .header(HttpHeaders.USER_AGENT, "WMS audit verification")
                         .with(request -> {
@@ -969,7 +1060,7 @@ class LocalAuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pageNo\":1,\"pageSize\":20}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/auth/logout").header(HttpHeaders.AUTHORIZATION, token))
+        mvc.perform(sessionPost("/auth/logout").cookie(loginResult.getResponse().getCookie(COOKIE)))
                 .andExpect(status().isOk());
         jdbc.update("delete from auth_session where id = ?", Long.valueOf(sessionId));
 
@@ -1005,7 +1096,7 @@ class LocalAuthIntegrationTest {
                 check (event_type <> 'LOGIN_SUCCESS' or target_id <> '860001') not valid
                 """);
         try {
-            mvc.perform(post(LOGIN).contentType(MediaType.APPLICATION_JSON).content(loginBody(USERNAME, PASSWORD)))
+            mvc.perform(sessionPost(LOGIN).contentType(MediaType.APPLICATION_JSON).content(loginBody(USERNAME, PASSWORD)))
                     .andExpect(status().isInternalServerError())
                     .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
                     .andExpect(jsonPath("$.data.accessToken").doesNotExist());
@@ -1021,7 +1112,19 @@ class LocalAuthIntegrationTest {
     }
 
     private String login(String username, String password) throws Exception {
-        var result = mvc.perform(post(LOGIN)
+        return bearer(loginResponse(username, password));
+    }
+
+    private static String bearer(MockHttpServletResponse response) throws Exception {
+        return "Bearer " + JsonPath.read(response.getContentAsString(), "$.data.accessToken");
+    }
+
+    private static MockHttpServletRequestBuilder sessionPost(String path) {
+        return post(path).header("X-WMS-CSRF", "1");
+    }
+
+    private MockHttpServletResponse loginResponse(String username, String password) throws Exception {
+        var result = mvc.perform(sessionPost(LOGIN)
                         .with(request -> {
                             request.setRemoteAddr("192.0.2." + nextSource++);
                             return request;
@@ -1031,8 +1134,9 @@ class LocalAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
                 .andReturn();
-        return "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
+        return result.getResponse();
     }
 
     private String loginAfterCompletingPassword(String username) throws Exception {

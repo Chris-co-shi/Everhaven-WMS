@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { completePassword, requestFeedback, signIn } from '@/shared/api'
 import { EverHavenButton, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import './auth-entry.css'
 
 const { t } = useLocale()
+const session = useAuthSessionStore()
 const route = useRoute()
 const router = useRouter()
 const form = reactive({ username: '', password: '', newPassword: '' })
@@ -53,7 +55,12 @@ async function submit() {
       form.password = ''
       const target = route.query.to
       await router.replace({
-        name: target === 'languages' || target === 'messages' ? target : 'system',
+        name:
+          typeof target === 'string' &&
+          router.hasRoute(target) &&
+          router.resolve({ name: target }).meta.menu
+            ? target
+            : 'system',
       })
     }
   } catch (cause) {
@@ -75,6 +82,9 @@ async function submit() {
       </div>
     </header>
 
+    <p v-if="session.logoutUnconfirmed" role="alert" class="auth-entry__error">
+      {{ t('auth.logoutUnconfirmed') }}
+    </p>
     <div v-if="feedback" class="auth-entry__error" role="alert">
       <span aria-hidden="true">!</span>
       <p>{{ feedback }}</p>

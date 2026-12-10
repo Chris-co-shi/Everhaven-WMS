@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { needsReload, requestFeedback } from '@/shared/api'
 import { EverHavenButton, EverHavenInput } from '@/shared/ui'
@@ -11,6 +12,8 @@ import { useLocaleOptions } from '../model/use-locale-options'
 import './system-i18n.css'
 
 const { t } = useLocale()
+const session = useAuthSessionStore()
+const canWrite = computed(() => session.can('i18n:locale:write'))
 const { visible, search, page, pages, loading, error, reload } = useManagementList(localeApi.page)
 const { localeError, loadLocales } = useLocaleOptions()
 const action = ref<'create' | 'edit' | 'delete'>()
@@ -45,7 +48,7 @@ async function open(
   row: LocaleRecord | undefined,
   event: MouseEvent,
 ) {
-  if (opening.value || needsListRefresh.value) return
+  if (!canWrite.value || opening.value || needsListRefresh.value) return
   modalTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   opening.value = true
   feedback.value = notice.value = ''
@@ -76,7 +79,7 @@ function close() {
 }
 
 async function submit() {
-  if (saving.value || blocked.value || !action.value) return
+  if (!canWrite.value || saving.value || blocked.value || !action.value) return
   saving.value = true
   feedback.value = ''
   const current = action.value
@@ -110,6 +113,7 @@ async function submit() {
     :loading="loading"
     :error="error || localeError"
     :empty="!visible.length"
+    :can-create="canWrite"
     :pages="pages"
     :busy="opening || saving || needsListRefresh"
     @refresh="refresh"
@@ -124,7 +128,7 @@ async function submit() {
           <th>{{ t('common.enabled') }}</th>
           <th>{{ t('system.locales.default') }}</th>
           <th>{{ t('system.locales.order') }}</th>
-          <th>{{ t('common.actions') }}</th>
+          <th v-if="canWrite">{{ t('common.actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -135,7 +139,7 @@ async function submit() {
           <td>{{ t(row.enabled ? 'common.enabled' : 'common.disabled') }}</td>
           <td>{{ row.defaultLocale ? t('system.locales.default') : '—' }}</td>
           <td>{{ row.sortOrder }}</td>
-          <td>
+          <td v-if="canWrite">
             <div class="flex gap-2">
               <EverHavenButton
                 variant="outline"
@@ -167,7 +171,7 @@ async function submit() {
   </div>
 
   <EverHavenModal
-    :open="!!action"
+    :open="!!action && canWrite"
     :title="action ? t('system.locales.' + action) : ''"
     :description="
       action === 'delete'

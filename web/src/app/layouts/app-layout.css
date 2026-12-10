@@ -312,3 +312,64 @@
 .app-nav__icon--messages i {
   height: 2px;
 }
+
+.app-nav__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-nav__list .app-nav__list {
+  padding-inline-start: var(--mom-space-3);
+}
+
+.app-nav__link :is(svg, .app-nav__chevron) {
+  flex: none;
+}
+
+.app-nav__link summary,
+summary.app-nav__link {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.app-nav__link::-webkit-details-marker {
+  display: none;
+}
+
+.app-nav__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-nav__chevron {
+  margin-inline-start: auto;
+}
+
+details:not([open]) > summary > .app-nav__chevron {
+  transform: rotate(-90deg);
+}
+
+.app-shell--collapsed :is(.app-nav__chevron, .app-nav__list .app-nav__list) {
+  padding-inline-start: 0;
+}
+
+.app-shell--collapsed .app-nav__chevron {
+  display: none;
+}
+
+.app-drawer .app-nav__label,
+.app-drawer .app-nav__chevron {
+  display: revert;
+}
+
+@media (min-width: 40rem) and (max-width: 69.999rem) {
+  .app-sidebar .app-nav__chevron {
+    display: none;
+  }
+
+  .app-sidebar .app-nav__list .app-nav__list {
+    padding-inline-start: 0;
+  }
+}

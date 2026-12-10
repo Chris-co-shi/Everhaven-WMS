@@ -41,6 +41,8 @@ wms:
     issuer: ${WMS_AUTH_ISSUER:everhaven-wms}
     audience: ${WMS_AUTH_AUDIENCE:everhaven-wms}
     access-token-minutes: ${WMS_AUTH_ACCESS_TOKEN_MINUTES:15}
+    cookie-secure: ${WMS_AUTH_COOKIE_SECURE:true}
+    cookie-path: ${WMS_AUTH_COOKIE_PATH:/api/auth}
     session-hours: ${WMS_AUTH_SESSION_HOURS:8}
     login-source-max: ${WMS_AUTH_LOGIN_SOURCE_MAX:100}
     login-account-max: ${WMS_AUTH_LOGIN_ACCOUNT_MAX:10}

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import { useLocale } from '@/shared/i18n'
 
 const { t } = useLocale()
@@ -11,13 +10,5 @@ const { t } = useLocale()
       {{ t('navigation.system') }}
     </h1>
     <p class="mb-6 text-muted-foreground">{{ t('system.description') }}</p>
-    <div class="grid gap-3 rounded-surface border border-border bg-surface p-6 shadow-sm">
-      <RouterLink :to="{ name: 'languages' }" class="text-primary underline">{{
-        t('navigation.languages')
-      }}</RouterLink>
-      <RouterLink :to="{ name: 'messages' }" class="text-primary underline">{{
-        t('navigation.messages')
-      }}</RouterLink>
-    </div>
   </section>
 </template>

@@ -50,7 +50,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:1900",
+      "value": "http://localhost:5173/api",
       "type": "string",
       "description": "WMS 服务端地址，无末尾斜杠。"
     },
@@ -86,12 +86,6 @@
     },
     {
       "key": "wmsAuthAccessToken",
-      "value": "",
-      "type": "string",
-      "description": "登录或续登后保存。"
-    },
-    {
-      "key": "wmsAuthRefreshToken",
       "value": "",
       "type": "string",
       "description": "登录或续登后保存。"
@@ -249,10 +243,14 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-WMS-CSRF",
+                "value": "1"
               }
             ],
             "url": "{{baseUrl}}/auth/login",
-            "description": "在 Body 中点 wmsAuthUsername 或 wmsAuthPassword 可设置同名变量，也可在集合 Variables 中填写。成功后保存访问令牌与刷新凭据。",
+            "description": "填写账号和密码。成功后保存访问令牌，刷新凭据由 Postman Cookie Jar 管理。baseUrl 使用 Web 同源 /api。",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{wmsAuthUsername}}\",\n  \"password\": \"{{wmsAuthPassword}}\"\n}",
@@ -291,9 +289,8 @@
                   "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
                   "    const data = pm.response.json().data;",
                   "    pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(data.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(data).to.not.have.property(\"refreshToken\");",
                   "    pm.collectionVariables.set(\"wmsAuthAccessToken\", data.accessToken);",
-                  "    pm.collectionVariables.set(\"wmsAuthRefreshToken\", data.refreshToken);",
                   "}"
                 ]
               }
@@ -315,21 +312,12 @@
                 "value": "{{acceptLanguage}}"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "X-WMS-CSRF",
+                "value": "1"
               }
             ],
             "url": "{{baseUrl}}/auth/refresh",
-            "description": "使用上次登录或刷新的刷新凭据。每次成功刷新都会轮换凭据，请逐次发送。",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refreshToken\": \"{{wmsAuthRefreshToken}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
+            "description": "使用 Cookie Jar 管理的会话 Cookie。刷新成功后自动轮换，请逐次发送。",
             "auth": {
               "type": "noauth"
             }
@@ -347,9 +335,8 @@
                   "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
                   "    const data = pm.response.json().data;",
                   "    pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(data.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(data).to.not.have.property(\"refreshToken\");",
                   "    pm.collectionVariables.set(\"wmsAuthAccessToken\", data.accessToken);",
-                  "    pm.collectionVariables.set(\"wmsAuthRefreshToken\", data.refreshToken);",
                   "}"
                 ]
               }
@@ -418,10 +405,17 @@
               {
                 "key": "Accept-Language",
                 "value": "{{acceptLanguage}}"
+              },
+              {
+                "key": "X-WMS-CSRF",
+                "value": "1"
               }
             ],
             "url": "{{baseUrl}}/auth/logout",
-            "description": "撤销当前会话。若访问令牌已过期，先刷新再退出。成功后清除集合中的两个令牌。"
+            "description": "使用会话 Cookie 直接撤销会话。成功后服务端清除 Cookie，集合删除已保存的访问令牌。",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -435,7 +429,6 @@
                   "});",
                   "if (pm.response.code === 200 && pm.response.json().code === \"success\") {",
                   "    pm.collectionVariables.unset(\"wmsAuthAccessToken\");",
-                  "    pm.collectionVariables.unset(\"wmsAuthRefreshToken\");",
                   "}"
                 ]
               }

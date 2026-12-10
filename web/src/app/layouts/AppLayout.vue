@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   DialogClose,
   DialogContent,
@@ -10,6 +10,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from 'reka-ui'
+import { useAuthSessionStore } from '@/shared/auth'
+import { signOut } from '@/shared/api'
+import { useLocale } from '@/shared/i18n'
+import { EverHavenButton } from '@/shared/ui'
+import AppNavigation from './AppNavigation.vue'
+import { buildNavigation } from './navigation-tree'
 import ThemeSwitcher from './EverHavenThemeSwitcher.vue'
 import { readNavigationCollapsed, writeNavigationCollapsed } from './navigation-preference'
 import './app-layout.css'
@@ -17,32 +23,34 @@ import './app-layout.css'
 const route = useRoute()
 const collapsed = ref(readNavigationCollapsed())
 const drawerOpen = ref(false)
-const navigation = { name: 'system', label: '系统管理' } as const
+const router = useRouter()
+const session = useAuthSessionStore()
+const { t } = useLocale()
+const navigation = computed(() =>
+  buildNavigation(session.context?.menus ?? [], (name) => {
+    return router.hasRoute(name) && router.resolve({ name }).meta.menu === true
+  }),
+)
 
 watch(collapsed, writeNavigationCollapsed)
+
+function logout() {
+  // 会话协调器在登录页显示服务端撤销结果。
+  return signOut().catch(() => undefined)
+}
 </script>
 
 <template>
   <div class="app-shell" :class="{ 'app-shell--collapsed': collapsed }">
     <a class="skip-link" href="#workspace">跳到主内容</a>
     <aside class="app-sidebar" aria-label="应用侧栏">
-      <RouterLink :to="{ name: navigation.name }" class="app-brand" aria-label="EverHaven WMS">
+      <RouterLink :to="{ name: 'system' }" class="app-brand" aria-label="EverHaven WMS">
         <span class="app-brand__mark" aria-hidden="true">E</span>
         <strong class="app-brand__copy">EverHaven WMS</strong>
       </RouterLink>
 
       <nav id="main-navigation" class="app-sidebar__navigation" aria-label="主导航">
-        <RouterLink
-          :to="{ name: navigation.name }"
-          class="app-nav__link"
-          :aria-label="navigation.label"
-          :title="navigation.label"
-        >
-          <span class="app-nav__icon" aria-hidden="true"
-            ><i v-for="cell in 4" :key="cell"></i
-          ></span>
-          <span class="app-nav__label">{{ navigation.label }}</span>
-        </RouterLink>
+        <AppNavigation :nodes="navigation" />
       </nav>
 
       <div class="app-sidebar__footer">
@@ -76,20 +84,18 @@ watch(collapsed, writeNavigationCollapsed)
                   <DialogClose class="app-icon-button" aria-label="关闭主导航">×</DialogClose>
                 </div>
                 <nav aria-label="主导航">
-                  <RouterLink
-                    :to="{ name: navigation.name }"
-                    class="app-nav__link"
-                    @click="drawerOpen = false"
-                  >
-                    {{ navigation.label }}
-                  </RouterLink>
+                  <AppNavigation :nodes="navigation" @navigate="drawerOpen = false" />
                 </nav>
               </DialogContent>
             </DialogPortal>
           </DialogRoot>
-          <strong class="app-header__title">{{ route.meta.title }}</strong>
+          <strong class="app-header__title">{{ route.meta.titleKey ? t(route.meta.titleKey) : '' }}</strong>
         </div>
-        <ThemeSwitcher />
+        <div class="app-header__controls">
+          <span v-if="session.context">{{ session.context.displayName }}</span>
+          <ThemeSwitcher />
+          <EverHavenButton variant="outline" @click="logout">{{ t('auth.signout') }}</EverHavenButton>
+        </div>
       </header>
 
       <main id="workspace" class="app-content" tabindex="-1">

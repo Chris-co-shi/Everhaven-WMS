@@ -16,6 +16,7 @@ defineProps<{
   empty: boolean
   pages: number
   busy?: boolean
+  canCreate: boolean
 }>()
 const emit = defineEmits<{ refresh: []; create: [event: MouseEvent] }>()
 const search = defineModel<string>('search', { required: true })
@@ -31,7 +32,11 @@ const { t } = useLocale()
         <EverHavenButton variant="outline" :disabled="loading || busy" @click="emit('refresh')">
           {{ t('common.refresh') }}
         </EverHavenButton>
-        <EverHavenButton :disabled="loading || busy" @click="emit('create', $event)">
+        <EverHavenButton
+          v-if="canCreate"
+          :disabled="loading || busy"
+          @click="emit('create', $event)"
+        >
           {{ t('common.create') }}
         </EverHavenButton>
       </template>

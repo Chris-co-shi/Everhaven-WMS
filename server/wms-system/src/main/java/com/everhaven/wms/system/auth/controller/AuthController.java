@@ -2,26 +2,34 @@ package com.everhaven.wms.system.auth.controller;
 
 import com.everhaven.core.entity.Result;
 import com.everhaven.wms.common.web.RequestCorrelation;
+import com.everhaven.wms.system.auth.dto.AuthCurrentUserView;
 import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
 import com.everhaven.wms.system.auth.dto.AuthLoginRequest;
 import com.everhaven.wms.system.auth.dto.AuthLoginResponse;
 import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;
 import com.everhaven.wms.system.auth.error.AuthRequestException;
+import com.everhaven.wms.system.auth.service.AuthCurrentUserService;
 import com.everhaven.wms.system.auth.service.AuthLoginService;
 import com.everhaven.wms.system.auth.service.AuthSessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.InetAddress;
+import java.time.Duration;
+import java.time.Instant;
 
 /**
  * 提供 WMS 本地密码登录和当前会话退出的 HTTP 入口。
@@ -31,30 +39,55 @@ import java.net.InetAddress;
 @RequestMapping("/auth")
 public class AuthController {
 
+    private static final String COOKIE = "WMS_REFRESH";
+
+    private final Environment environment;
+    private final AuthCurrentUserService currentUser;
     private final AuthLoginService loginService;
     private final AuthSessionService sessions;
 
+    @Value("${wms.auth.cookie-secure:true}")
+    private boolean secureCookie;
+
+    @Value("${wms.auth.cookie-path:/api/auth}")
+    private String cookiePath;
+
+    @GetMapping("/me")
+    public Result<AuthCurrentUserView> me() {
+        return Result.success(currentUser.currentUser());
+    }
+
     @PostMapping("/login")
-    public Result<AuthLoginResponse> login(@RequestBody AuthLoginRequest request, HttpServletRequest httpRequest) {
-        return Result.success(loginService.login(request.username(), request.password(), auditContext(httpRequest)));
+    public ResponseEntity<Result<AuthLoginResponse>> login(
+            @RequestBody AuthLoginRequest request, @CookieValue(name = COOKIE, required = false) String previous,
+            HttpServletRequest httpRequest) {
+        return issued(loginService.login(request.username(), request.password(), previous, auditContext(httpRequest)));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<Result<AuthLoginResponse>> refresh(
-            @RequestBody RefreshRequest request, HttpServletRequest httpRequest) {
-        var response = sessions.refresh(request.refreshToken(), auditContext(httpRequest))
-                .orElseThrow(() -> new AuthRequestException(AuthRequestErrorCode.INVALID_REFRESH_TOKEN));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Result.success(response));
+            @CookieValue(name = COOKIE, required = false) String token, HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        var session = sessions.refresh(token, auditContext(httpRequest))
+                .orElseThrow(() -> invalidCookie(httpResponse));
+        return issued(session);
     }
 
-    /**
-     * 主动提交绑定当前会话的刷新凭据。
-     */
-    public record RefreshRequest(String refreshToken) {
-        @Override
-        public String toString() {
-            return "RefreshRequest[credential redacted]";
-        }
+    private ResponseEntity<Result<AuthLoginResponse>> issued(AuthSessionService.IssuedSession session) {
+        Duration remaining = Duration.between(Instant.now(), session.sessionExpiresAt());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), remaining.isNegative() ? Duration.ZERO : remaining))
+                .body(Result.success(session.access()));
+    }
+
+    private String cookie(String value, Duration maxAge) {
+        return ResponseCookie.from(COOKIE, value).path(cookiePath).secure(secureCookie || !environment.matchesProfiles("local"))
+                .httpOnly(true).sameSite("Strict").maxAge(maxAge).build().toString();
+    }
+
+    private AuthRequestException invalidCookie(HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO));
+        return new AuthRequestException(AuthRequestErrorCode.INVALID_REFRESH_TOKEN);
     }
 
     @PostMapping("/password/complete")
@@ -75,9 +108,14 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public Result<Void> logout(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest) {
-        sessions.logout(jwt, auditContext(httpRequest));
-        return Result.success();
+    public ResponseEntity<Result<Void>> logout(
+            @CookieValue(name = COOKIE, required = false) String token, HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
+        if (!sessions.logout(token, auditContext(httpRequest))) {
+            throw invalidCookie(httpResponse);
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).body(Result.success());
     }
 
     private static Context auditContext(HttpServletRequest request) {

@@ -20,3 +20,11 @@
 - 实际 Chrome 158 连接 Spring Boot 和独立隔离 PostgreSQL，迁移前后均通过受保护路由登录回跳、有效会话刷新页面、语言新建与删除、消息列表读取、中英文和明暗切换、Esc 关闭弹窗与焦点恢复。使用独立测试语言标签，避免已有软删除记录占用标签。1366×768 与 960×720 共六张截图逐文件比对一致，证据位于本地忽略目录 `web/test-results/web-foundation-stage1/`。
 - 生产依赖审计无公告。Steiger 的间接依赖 `tsconfck` 声明支持 TypeScript 5，本仓库的 TypeScript 6.0.3 上已实测架构正反例。安装提示跳过可选的 `vue-demi` 安装脚本，当前 Vue 3 构建与浏览器验证通过。阶段 0 的开发依赖审计发现仍待处理。
 - **验收通过。** 阶段 2 的前置条件已具备，实际接口契约和生成类型在该阶段验证。
+
+## 阶段 2 · 前后端公共契约
+
+- 从 `3f4ff24` 接续。复用 Framework `Result`、`PageQuery`、`PageResult` 的现有接口，保留 HTTP 200 业务拒绝及既有 HTTP 错误状态。语言与消息管理表格采用服务端分页，Web 使用生成类型关联方法、路径、请求和响应。
+- 复用本机隔离 PostgreSQL 18.4 实例，新建空白测试库并顺序执行现有 13 个 SQL。通过 `WebContractTest` 的两项测试导出 OpenAPI 3.1，并以 `pnpm api:check-live` 校验 16 组真实 HTTP 样本、快照与生成类型。样本覆盖分页顺序与上限、超出 JS 安全整数的 Snowflake ID 和版本、可空字段、带偏移的时间点、字段错误、版本冲突、401/403 和 Request ID。纯日期和 Decimal 使用真实接口中的文本往返及序列化验证，库存数量的字段约束与舍入留待业务开发。
+- 两个 Node 契约脚本因缺少显式导入触发 ESLint `no-undef`，补齐 `node:process` 和 `node:url` 导入后，`pnpm api:check-live` 和 `pnpm check` 通过。此前 `pnpm build` 已通过，脚本修改不影响构建输入。隔离库上的 Maven 回归另有 35 项通过，含 27 项认证集成测试。
+- GitHub 已识别契约 Workflow，`actionlint` 通过。oasdiff 1.42.0 对同一快照返回成功，删除 `POST /i18n/locales/page` 的反例返回失败。远端尚无该 Workflow 的运行记录。本机 GitHub 凭据缺少 `read:packages`，包查询返回 403，因此 GitHub Runner 的 `GITHUB_TOKEN` 能否跨仓库读取 Framework SNAPSHOT 尚待实跑确认。
+- **阶段 2 本地验收通过。** 契约导出依赖 `ContractDescription.java` 对 Springdoc 的手工修正，新增或修改 DTO、路由及异常时需同步用真实报文验证。字段错误与 TanStack Form 的集成留待阶段 5，认证生命周期改造留待阶段 3。
