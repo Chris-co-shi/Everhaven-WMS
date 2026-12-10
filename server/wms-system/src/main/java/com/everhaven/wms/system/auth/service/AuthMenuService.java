@@ -25,7 +25,8 @@ public class AuthMenuService {
     // 页面基础权限由代码定义，配置项可叠加全局权限，不能降低页面准入。
     private static final Map<String, String> ROUTES = Map.of(
             "system", "", "languages", "", "messages", "",
-            "menus", "system:menu:manage");
+            "menus", "system:menu:manage",
+            "preferences-defaults", "system:preferences:manage");
     private static final Set<String> ICONS = Set.of("grid", "folder", "languages", "messages", "menu");
 
     private final AuthMenuRepository menus;

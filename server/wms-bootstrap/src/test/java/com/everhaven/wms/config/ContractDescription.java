@@ -24,6 +24,9 @@ import java.util.Set;
 final class ContractDescription implements OpenApiCustomizer {
     private static final String REF = "#/components/schemas/";
     private static final Set<String> COOKIE_ROUTES = Set.of("/auth/login", "/auth/refresh", "/auth/logout");
+    private static final Set<String> PUBLIC_RESOURCES = Set.of(
+            "/i18n/runtime/locales", "/i18n/runtime/bootstrap", "/system/preferences/startup");
+    private static final Set<String> BUNDLES = Set.of("/i18n/runtime/bootstrap", "/i18n/runtime/bundle");
     private static final Set<String> MENU_NULLABLE = Set.of("parentId", "routeName", "icon", "permissionCode");
 
     ContractDescription() {
@@ -88,10 +91,18 @@ final class ContractDescription implements OpenApiCustomizer {
                             .schema(new StringSchema()).description("清除无效 Web 会话 Cookie"));
                 }
             }
-        } else {
+        } else if (!PUBLIC_RESOURCES.contains(path)) {
             op.addSecurityItem(new SecurityRequirement().addList("bearer"));
             responses.addApiResponse("401", new ApiResponse().description("缺少有效会话"));
             responses.addApiResponse("403", new ApiResponse().description("权限不足"));
+        }
+        if (BUNDLES.contains(path)) {
+            op.addParametersItem(new HeaderParameter().name("If-None-Match").schema(new StringSchema()));
+            responses.addApiResponse("304", new ApiResponse().description("资源未变化"));
+            for (String status : List.of("200", "304")) {
+                responses.get(status).addHeaderObject("ETag", new Header().schema(new StringSchema()));
+                responses.get(status).addHeaderObject("Cache-Control", new Header().schema(new StringSchema()));
+            }
         }
         if (path.startsWith("/i18n/messages")) {
             responses.addApiResponse("404", errorResponse(rejection, "消息不存在"));
@@ -142,6 +153,9 @@ final class ContractDescription implements OpenApiCustomizer {
     }
 
     private static List<String> optionalFields(String name, Map<String, Schema> fields) {
+        if (name.endsWith(".PreferenceModels.Change")) return List.copyOf(fields.keySet());
+        if (name.endsWith(".PreferenceModels.Reset")) return List.of("expectedVersion");
+        if (name.endsWith(".PreferenceModels.Values")) return List.copyOf(fields.keySet());
         if (name.endsWith(".Filter") || name.endsWith("PageParams") || name.endsWith(".DirectorySearch"))
             return List.copyOf(fields.keySet());
         if (name.endsWith(".CreateLocale")) return List.of("defaultLocale", "enabled", "sortOrder");
@@ -154,6 +168,8 @@ final class ContractDescription implements OpenApiCustomizer {
     }
 
     private static List<String> nullableResponseFields(String name) {
+        if (name.endsWith(".I18nBundle")) return List.of("requestedLocale");
+        if (name.endsWith(".PreferenceModels.View")) return List.of("version");
         if (name.endsWith(".AuthMenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);
         if (name.endsWith(".MessageSummary") || name.endsWith(".MessageDetail")) return List.of("context");
         if (name.endsWith(".AuthLoginAuditModels.Entry"))

@@ -62,6 +62,23 @@ const router = createRouter({
           meta: { titleKey: 'navigation.menus', menu: true, permission: 'system:menu:manage' },
         },
         {
+          path: 'preferences',
+          name: 'preferences',
+          component: () => import('@/pages/settings').then((page) => page.PreferencesPage),
+          meta: { titleKey: 'navigation.preferences', menu: true },
+        },
+        {
+          path: 'system/preferences',
+          name: 'preferences-defaults',
+          component: () => import('@/pages/settings').then((page) => page.PreferencesPage),
+          props: { system: true },
+          meta: {
+            titleKey: 'navigation.preferences-defaults',
+            menu: true,
+            permission: 'system:preferences:manage',
+          },
+        },
+        {
           path: ':pathMatch(.*)*',
           component: NotFoundPage,
           meta: { titleKey: 'navigation.notFound' },

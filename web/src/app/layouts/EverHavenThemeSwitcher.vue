@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { useLocale } from '@/shared/i18n'
-import { useTheme, type ThemePreference } from '@/shared/styles'
+import { setTemporaryTheme, useTheme, type ThemePreference } from '@/shared/styles'
 
+const props = defineProps<{ temporary?: boolean }>()
 const { t } = useLocale()
 const { preference, setPreference } = useTheme()
 const options: ReadonlyArray<{ value: ThemePreference; label: string }> = [
@@ -10,6 +11,11 @@ const options: ReadonlyArray<{ value: ThemePreference; label: string }> = [
   { value: 'dark', label: 'theme.dark' },
   { value: 'system', label: 'theme.system' },
 ]
+function change(value: unknown) {
+  if (value !== 'light' && value !== 'dark' && value !== 'system') return
+  if (props.temporary) setTemporaryTheme(value)
+  else setPreference(value)
+}
 </script>
 
 <template>
@@ -18,7 +24,7 @@ const options: ReadonlyArray<{ value: ThemePreference; label: string }> = [
     :aria-label="t('theme.mode')"
     orientation="horizontal"
     :model-value="preference"
-    @update:model-value="setPreference($event as ThemePreference)"
+    @update:model-value="change"
   >
     <RadioGroupItem
       v-for="option in options"

@@ -1,6 +1,7 @@
 export {
   ApiError,
   apiRequest,
+  publicResource,
   completePassword,
   initializeSession,
   restoreSession,

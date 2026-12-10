@@ -44,6 +44,8 @@ final class JpaI18nReadStore implements I18nReadStore {
             return List.of();
         }
         return messages.findTranslations(messageKeys, localeCodes).stream()
+                // 历史库的 btrim 约束未排除仅含制表符等空白的译文，运行时按缺失处理。
+                .filter(row -> row.getMessageText() != null && !row.getMessageText().isBlank())
                 .map(row -> new I18nTranslation(row.getMessageKey(), row.getLocaleCode(), row.getMessageText()))
                 .toList();
     }

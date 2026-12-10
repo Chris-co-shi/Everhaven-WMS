@@ -22,9 +22,10 @@ export type Options<M extends Method, P extends Route<M>> = (Arguments<M, P> ext
 }
   ? { path: A }
   : { path?: never }) &
-  (Arguments<M, P> extends { query: infer A } ? { params: A } : { params?: never }) &
+  (Arguments<M, P> extends { query?: infer A } ? { params?: A } : { params?: never }) &
   ([Input<M, P>] extends [never] ? { data?: never } : { data: Input<M, P> }) & {
     signal?: AbortSignal
     headers?: Record<string, string>
+    onETag?: (value: string) => void
     onNotModified?: (() => Payload<M, P>) & (M extends 'get' ? unknown : never)
   }

@@ -1,3 +1,4 @@
+import { defaultPageSize } from '@/shared/preferences'
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { requestFeedback } from '@/shared/api'
 import type { DirectoryQuery } from '../api/management'
@@ -34,7 +35,11 @@ export function useManagementList<T>(
     error.value = ''
     try {
       const result = await read(
-        { params: { keyword: search.value.trim() }, pageNo: page.value, pageSize: 20 },
+        {
+          params: { keyword: search.value.trim() },
+          pageNo: page.value,
+          pageSize: defaultPageSize.value,
+        },
         request.signal,
       )
       if (request.signal.aborted) return false

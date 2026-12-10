@@ -4906,6 +4906,1073 @@
         ]
       }
     },
+    "/i18n/runtime/bootstrap": {
+      "get": {
+        "operationId": "get_i18n_runtime_bootstrap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.i18n.model.I18nBundle"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "资源未变化",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "i-18n-runtime-controller"
+        ]
+      }
+    },
+    "/i18n/runtime/bundle": {
+      "get": {
+        "operationId": "get_i18n_runtime_bundle",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.i18n.model.I18nBundle"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "资源未变化",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "i-18n-runtime-controller"
+        ]
+      }
+    },
+    "/i18n/runtime/locales": {
+      "get": {
+        "operationId": "get_i18n_runtime_locales",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.i18n.service.I18nRuntimeResources.Language"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "i-18n-runtime-controller"
+        ]
+      }
+    },
+    "/system/preferences/defaults": {
+      "get": {
+        "operationId": "get_system_preferences_defaults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_system_preferences_defaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      }
+    },
+    "/system/preferences/me": {
+      "get": {
+        "operationId": "get_system_preferences_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_system_preferences_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      }
+    },
+    "/system/preferences/me/reset": {
+      "post": {
+        "operationId": "post_system_preferences_me_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Reset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      }
+    },
+    "/system/preferences/options": {
+      "get": {
+        "operationId": "get_system_preferences_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.Options"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "preference-controller"
+        ]
+      }
+    },
+    "/system/preferences/startup": {
+      "get": {
+        "operationId": "get_system_preferences_startup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.Startup"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "preference-controller"
+        ]
+      }
+    },
     "/uom-category/page": {
       "post": {
         "operationId": "post_uom_category_page",
@@ -5879,6 +6946,28 @@
           "message"
         ]
       },
+      "com.everhaven.core.entity.ResultCom.everhaven.i18n.model.I18nBundle": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.i18n.model.I18nBundle"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
       "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomCategoryResponse": {
         "type": "object",
         "properties": {
@@ -6077,6 +7166,72 @@
           "message"
         ]
       },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.Options": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Options"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.Startup": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Startup"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.system.preferences.dto.PreferenceModels.View": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.View"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
       "com.everhaven.core.entity.ResultJava.lang.Void": {
         "type": "object",
         "properties": {
@@ -6224,6 +7379,31 @@
           "message"
         ]
       },
+      "com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.i18n.service.I18nRuntimeResources.Language": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.everhaven.wms.system.i18n.service.I18nRuntimeResources.Language"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
       "com.everhaven.core.entity.ResultJava.util.ListJava.lang.String": {
         "type": "object",
         "properties": {
@@ -6247,6 +7427,35 @@
           "code",
           "data",
           "message"
+        ]
+      },
+      "com.everhaven.i18n.model.I18nBundle": {
+        "type": "object",
+        "properties": {
+          "effectiveLocale": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "requestedLocale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "effectiveLocale",
+          "messages",
+          "requestedLocale"
         ]
       },
       "com.everhaven.wms.config.WmsExceptionHandler.FieldErrors": {
@@ -7498,6 +8707,288 @@
           "localeCode",
           "nativeName",
           "sortOrder",
+          "version"
+        ]
+      },
+      "com.everhaven.wms.system.i18n.service.I18nRuntimeResources.Language": {
+        "type": "object",
+        "properties": {
+          "defaultLocale": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "localeCode": {
+            "type": "string"
+          },
+          "nativeName": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "defaultLocale",
+          "displayName",
+          "localeCode",
+          "nativeName",
+          "sortOrder"
+        ]
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.Change": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inherit": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "locale",
+                    "timeZone",
+                    "dateFormat",
+                    "timeFormat",
+                    "numberFormat",
+                    "theme",
+                    "density",
+                    "defaultPageSize"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Values"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.Options": {
+        "type": "object",
+        "properties": {
+          "dateFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "densities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "numberFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pageSizes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeZones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dateFormats",
+          "densities",
+          "locales",
+          "numberFormats",
+          "pageSizes",
+          "themes",
+          "timeFormats",
+          "timeZones"
+        ]
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.Reset": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.Startup": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale",
+          "theme"
+        ]
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.Values": {
+        "type": "object",
+        "properties": {
+          "dateFormat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaultPageSize": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "density": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "numberFormat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeFormat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeZone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "com.everhaven.wms.system.preferences.dto.PreferenceModels.View": {
+        "type": "object",
+        "properties": {
+          "effective": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Values"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.preferences.dto.PreferenceModels.Values"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "effective",
+          "overrides",
           "version"
         ]
       }

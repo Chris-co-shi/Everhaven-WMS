@@ -55,6 +55,7 @@ public class SecurityConfig {
                                      AdminAccessDeniedHandler accessDenied) throws Exception {
         var localeWrite = permission(permissions, "i18n:locale:write");
         var messageWrite = permission(permissions, "i18n:message:write");
+        var preferenceAdmin = permission(permissions, "system:preferences:manage");
         var categoryWrite = permission(permissions, "masterdata:uom-category:write");
         var paths = PathPatternRequestMatcher.withDefaults();
         var cookieRoutes = new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/auth/login"),
@@ -74,6 +75,14 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(cookieRoutes).permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/password/complete").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/i18n/runtime/locales", "/i18n/runtime/bootstrap").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/i18n/runtime/bundle").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/system/preferences/startup").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/system/preferences/defaults").access(preferenceAdmin)
+                        .requestMatchers(HttpMethod.PATCH, "/system/preferences/defaults").access(preferenceAdmin)
+                        .requestMatchers(HttpMethod.GET, "/system/preferences/me", "/system/preferences/options").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/system/preferences/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/system/preferences/me/reset").authenticated()
                         .requestMatchers(HttpMethod.POST, "/i18n/locales").access(localeWrite)
                         .requestMatchers(HttpMethod.PUT, "/i18n/locales/{id}").access(localeWrite)
                         .requestMatchers(HttpMethod.DELETE, "/i18n/locales/{id}").access(localeWrite)

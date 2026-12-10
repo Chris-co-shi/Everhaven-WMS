@@ -4,6 +4,7 @@
   "exclude": ["src/**/__tests__/*"],
   "compilerOptions": {
     "strict": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
 
     // Extra safety for array and object lookups, but may have false positives.
     "noUncheckedIndexedAccess": true,

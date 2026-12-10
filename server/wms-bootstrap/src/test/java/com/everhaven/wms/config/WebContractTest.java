@@ -70,6 +70,8 @@ class WebContractTest {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthAccountService accounts;
+    @Autowired com.everhaven.i18n.management.I18nManagementService messages;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     private final List<WireExchange> exchanges = new ArrayList<>();
     private String refreshCookie;
 
@@ -113,9 +115,17 @@ class WebContractTest {
         assertEquals(403, request("GET", "/auth/admin/menus", null, token).statusCode());
         assertEquals(401, request("POST", "/i18n/messages/page", page, null).statusCode());
         assertEquals(403, request("POST", "/i18n/messages", Map.of("messageKey", key), token).statusCode());
+        assertEquals(403, request("PATCH", "/system/preferences/defaults", Map.of(), token).statusCode());
+        assertEquals(401, request("GET", "/i18n/runtime/bundle", null, null).statusCode());
+        assertFalse(body(request("GET", "/i18n/runtime/locales", null, null), 200, "success").isEmpty());
+        body(request("GET", "/system/preferences/startup", null, null), 200, "success");
+        var bootstrap = body(request("GET", "/i18n/runtime/bootstrap", null, null), 200, "success");
+        assertTrue(bootstrap.get("messages").has("auth.username"));
+        assertFalse(bootstrap.get("messages").has("navigation.messages"));
         jdbc.update("insert into auth_user_role(user_id,role_id,granted_by) select ?,id,'SYSTEM' from auth_role where code='SYSTEM_ADMIN'",
                 Long.parseLong(accountId));
         verifyMenuContract(token, key);
+        verifyPreferencesContract(token);
         body(request("POST", "/i18n/messages", Map.of("messageKey", key + ".b"), token), 200, "success");
         body(request("POST", "/i18n/messages", Map.of("messageKey", key + ".a"), token), 200, "success");
         long version = 9007199254740993L;
@@ -145,9 +155,22 @@ class WebContractTest {
         // 现有译文接口传递原文，真实核对 HTTP 字符串精度；业务数量的精度规则由将来的业务字段定义。
         var decimal = new BigDecimal("9007199254740993.0000000000000000100");
         String locale = jdbc.queryForObject("select locale_code from i18n_locale where enabled and not deleted order by sort_order limit 1", String.class);
+        String bundlePath = "/i18n/runtime/bundle?locale=" + locale;
+        var bundleResponse = request("GET", bundlePath, null, token);
+        var resource = body(bundleResponse, 200, "success");
+        assertEquals(locale, resource.get("effectiveLocale").asString());
+        assertEquals(key + ".a", resource.get("messages").get(key + ".a").asString());
+        assertTrue(bundleResponse.headers().firstValue("Cache-Control").orElseThrow().contains("private"));
+        String etag = bundleResponse.headers().firstValue("ETag").orElseThrow();
+        assertEquals(304, request("GET", bundlePath, null, token, etag).statusCode());
         var translated = body(request("PUT", "/i18n/messages/" + key + ".a/translations/" + locale,
                 Map.of("expectedVersion", updated.get("version").asString(), "messageText", decimal), token), 200, "success");
+        var changedBundle = request("GET", bundlePath, null, token, etag);
+        assertNotEquals(etag, changedBundle.headers().firstValue("ETag").orElseThrow());
+        assertEquals(decimal.toPlainString(), body(changedBundle, 200, "success").get("messages").get(key + ".a").asString());
         assertEquals(decimal.toPlainString(), translated.get("translations").get(0).get("messageText").asString());
+        verifyRuntimeFallback(token, key + ".a", locale, decimal.toPlainString(),
+                translated.get("version").asLong(), changedBundle.headers().firstValue("ETag").orElseThrow());
         assertEquals("\"0.000000000000000001\"", json.writeValueAsString(new BigDecimal("1E-18")));
         var category = body(request("POST", "/uom-category/save", Map.of("code", key, "name", "Unit"), token), 200, "success");
         var categoryEdit = Map.of("code", key, "name", "Updated", "id", category.get("id").asString(),
@@ -164,6 +187,68 @@ class WebContractTest {
         assertTrue(body(request("POST", "/auth/logout", null, null), 200, "success").isNull());
         assertEquals(401, request("POST", "/auth/refresh", null, null).statusCode());
         Files.writeString(Path.of("target/contract-exchanges.json"), json.writeValueAsString(exchanges));
+    }
+
+    private void verifyRuntimeFallback(String token, String key, String base, String text, long version,
+                                       String tag) throws Exception {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        transaction.executeWithoutResult(status -> {
+            messages.saveTranslation(key, base, "Rollback probe", version);
+            status.setRollbackOnly();
+        });
+        assertEquals(304, request("GET", "/i18n/runtime/bundle?locale=" + base, null, token, tag).statusCode());
+
+        String newLocale = jdbc.queryForObject("""
+                SELECT 'fr-' || code FROM generate_series(100, 999) AS code
+                WHERE NOT EXISTS (SELECT FROM i18n_locale WHERE locale_code = 'fr-' || code)
+                ORDER BY code LIMIT 1
+                """, String.class);
+        var created = body(request("POST", "/i18n/locales", Map.of("localeCode", newLocale,
+                "displayName", "French", "nativeName", "Français"), token), 200, "success");
+        jdbc.update("""
+                INSERT INTO i18n_translation (id, message_id, locale_id, message_text)
+                SELECT m.id, m.id, l.id, chr(9)
+                FROM i18n_message m CROSS JOIN i18n_locale l
+                WHERE m.message_key = ? AND l.locale_code = ?
+                """, key, newLocale);
+        String path = "/i18n/runtime/bundle?locale=" + newLocale;
+        var active = body(request("GET", path, null, token), 200, "success");
+        assertEquals(newLocale, active.get("requestedLocale").asString());
+        assertEquals(newLocale, active.get("effectiveLocale").asString());
+        assertEquals(text, active.get("messages").get(key).asString());
+        body(request("PUT", "/i18n/locales/" + created.get("id").asString(), Map.of(
+                "expectedVersion", created.get("version").asString(), "displayName", "French",
+                "nativeName", "Français", "enabled", false, "defaultLocale", false, "sortOrder", 0),
+                token), 200, "success");
+        var fallback = body(request("GET", path, null, token), 200, "success");
+        assertEquals(newLocale, fallback.get("requestedLocale").asString());
+        assertEquals(base, fallback.get("effectiveLocale").asString());
+        assertEquals(text, fallback.get("messages").get(key).asString());
+    }
+
+    private void verifyPreferencesContract(String token) throws Exception {
+        String defaults = "/system/preferences/defaults";
+        String personal = "/system/preferences/me";
+        body(request("GET", "/system/preferences/options", null, token), 200, "success");
+        var initial = body(request("GET", personal, null, token), 200, "success");
+        assertTrue(initial.get("version").isNull());
+        var previousDefaults = body(request("GET", defaults, null, token), 200, "success");
+        var system = body(request("PATCH", defaults, Map.of("expectedVersion", previousDefaults.get("version").asString(),
+                "values", Map.of("defaultPageSize", 50)), token), 200, "success");
+        var update = Map.of("values", Map.of("theme", "dark"));
+        var saved = body(request("PATCH", personal, update, token), 200, "success");
+        assertEquals(50, saved.get("effective").get("defaultPageSize").asInt());
+        assertEquals("dark", saved.get("overrides").get("theme").asString());
+        body(request("PATCH", personal, update, token), 200, "DATA_VERSION_CONFLICT");
+        var invalid = body(request("PATCH", personal, Map.of("expectedVersion", saved.get("version").asString(),
+                "values", Map.of("timeZone", "Invalid/Zone")), token), 200, "system.preferences.invalid");
+        assertEquals("timeZone", invalid.get("violations").get(0).get("field").asString());
+        var reset = body(request("POST", personal + "/reset", Map.of("expectedVersion", saved.get("version").asString()),
+                token), 200, "success");
+        assertTrue(reset.get("overrides").get("theme").isNull());
+        assertEquals(system.get("effective").get("theme"), reset.get("effective").get("theme"));
+        body(request("PATCH", defaults, Map.of("expectedVersion", system.get("version").asString(),
+                "inherit", List.of("defaultPageSize")), token), 200, "success");
     }
 
     private void verifyMenuContract(String token, String key) throws Exception {
@@ -198,12 +283,17 @@ class WebContractTest {
     }
 
     private HttpResponse<String> request(String method, String path, Object payload, String token) throws Exception {
+        return request(method, path, payload, token, null);
+    }
+
+    private HttpResponse<String> request(String method, String path, Object payload, String token, String etag) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         boolean cookieRoute = List.of("/auth/login", "/auth/refresh", "/auth/logout").contains(path);
         if (cookieRoute) {
             builder.header("X-WMS-CSRF", "1");
             if (refreshCookie != null) builder.header("Cookie", refreshCookie);
         }
+        if (etag != null) builder.header("If-None-Match", etag);
         if (token != null) builder.header("Authorization", "Bearer " + token);
         if (payload != null) builder.header("Content-Type", "application/json");
         var body = payload == null ? HttpRequest.BodyPublishers.noBody()
@@ -214,7 +304,7 @@ class WebContractTest {
             refreshCookie = cookie.substring(0, cookie.indexOf(';'));
             if (refreshCookie.equals("WMS_REFRESH=")) refreshCookie = null;
         });
-        if (path.startsWith("/i18n/") || path.startsWith("/uom-category/") ||
+        if (path.startsWith("/system/preferences/") || path.startsWith("/i18n/") || path.startsWith("/uom-category/") ||
                 path.startsWith("/auth/admin/users/") || path.startsWith("/auth/admin/menus") ||
                 path.startsWith("/auth/me") || cookieRoute) {
             var data = response.body().isBlank() ? null : json.readTree(response.body());
@@ -222,7 +312,7 @@ class WebContractTest {
                     && issued.has("accessToken")) issued.put("accessToken", "redacted");
             Object safePayload = path.equals("/auth/login")
                     ? Map.of("username", "redacted", "password", "redacted") : payload;
-            exchanges.add(new WireExchange(method, path, safePayload, response.statusCode(), data));
+            exchanges.add(new WireExchange(method, URI.create(path).getPath(), safePayload, response.statusCode(), data));
         }
         return response;
     }

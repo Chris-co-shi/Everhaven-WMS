@@ -1,6 +1,8 @@
 /** 仅在国际化服务不可用或尚未加载时显示，不与数据库业务译文构成第二份权威。 */
 export const emergencyMessages = {
   'zh-CN': {
+    loading: '正在启动…',
+    preferencesFailed: '无法加载偏好，请检查连接后重试。',
     unavailable: '语言服务暂时不可用，请稍后重试。',
     eyebrow: 'WMS · 连接状态',
     bootTitle: '页面暂时无法启动',
@@ -12,6 +14,8 @@ export const emergencyMessages = {
     switchingFailed: '语言切换失败，请稍后重试。',
   },
   'en-US': {
+    loading: 'Starting…',
+    preferencesFailed: 'Could not load preferences. Check your connection and try again.',
     unavailable: 'The language service is unavailable. Please try again later.',
     eyebrow: 'WMS · Connection status',
     bootTitle: 'This page could not start',

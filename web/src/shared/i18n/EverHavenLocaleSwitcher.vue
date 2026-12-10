@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useLocale } from './locale'
 
 const { locale, supportedLocales, setLocale, t } = useLocale()
-const options = computed(() =>
-  supportedLocales.value
-    .filter((item) => item.enabled)
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.localeCode.localeCompare(b.localeCode)),
-)
+async function change(event: Event) {
+  if (!(event.target instanceof HTMLSelectElement)) return
+  await setLocale(event.target.value)
+  event.target.value = locale.value
+}
 </script>
 
 <template>
@@ -15,10 +14,10 @@ const options = computed(() =>
     class="everhaven-ui-select locale-switcher"
     :aria-label="t('locale.mode')"
     :value="locale"
-    @change="setLocale(($event.target as HTMLSelectElement).value)"
+    @change="change"
   >
     <option
-      v-for="option in options"
+      v-for="option in supportedLocales"
       :key="option.localeCode"
       :value="option.localeCode"
       :lang="option.localeCode"

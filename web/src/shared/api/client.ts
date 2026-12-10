@@ -56,6 +56,7 @@ async function send<T>(
   config: Omit<AxiosRequestConfig, 'headers'> & {
     headers?: Record<string, string>
     onNotModified?: () => T
+    onETag?: (value: string) => void
   },
   credentials?: Pick<AuthCredentials, 'accessToken' | 'tokenType'>,
 ): Promise<T> {
@@ -84,6 +85,8 @@ async function send<T>(
         requestId,
         violations(result.data),
       )
+    const etag: unknown = response.headers.etag
+    if (typeof etag === 'string') config.onETag?.(etag)
     return result.data
   } catch (error) {
     if (axios.isCancel(error)) throw error
@@ -241,6 +244,12 @@ export function initializeSession() {
     return Promise.resolve()
   }
   return restoreSession()
+}
+
+export function publicResource<
+  P extends '/i18n/runtime/locales' | '/i18n/runtime/bootstrap' | '/system/preferences/startup',
+>(route: P, options: Options<'get', P>): Promise<Payload<'get', P>> {
+  return send<Payload<'get', P>>({ ...options, method: 'get', url: route })
 }
 
 export async function apiRequest<

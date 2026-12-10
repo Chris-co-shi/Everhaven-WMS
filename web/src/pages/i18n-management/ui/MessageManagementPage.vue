@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshLocaleResources } from '@/shared/i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -113,6 +114,7 @@ async function saveDefinition() {
       detail.value = await messageApi.update(detail.value.messageKey, detail.value.version, fields)
     }
     notice.value = t('common.saved')
+    void refreshLocaleResources()
     await reload()
   } catch (cause) {
     handleWriteError(cause)
@@ -149,6 +151,7 @@ async function saveTranslation(confirmed = false) {
     detail.value = await messageApi.saveTranslation(messageKey, localeCode, text, expectedVersion)
     duplicates.value = []
     notice.value = t('common.saved')
+    void refreshLocaleResources()
     await reload()
   } catch (cause) {
     handleWriteError(cause)

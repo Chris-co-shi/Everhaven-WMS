@@ -6,6 +6,7 @@ import com.everhaven.i18n.management.I18nManagementService;
 import com.everhaven.i18n.resolver.I18nMessageResolver;
 import com.everhaven.i18n.resolver.StoreI18nMessageResolver;
 import com.everhaven.i18n.runtime.I18nLocalePolicy;
+import com.everhaven.i18n.runtime.I18nRuntimeService;
 import com.everhaven.i18n.transaction.I18nUnitOfWork;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,6 +74,12 @@ public class WmsConfig {
             I18nUnitOfWork unitOfWork,
             I18nLocalePolicy localePolicy) {
         return new StoreI18nMessageResolver(unitOfWork, localePolicy);
+    }
+
+    /** 装配 Framework 的运行时 Bundle 构建器。 */
+    @Bean
+    I18nRuntimeService i18nRuntimeService(I18nUnitOfWork work, I18nLocalePolicy locales) {
+        return new I18nRuntimeService(work, locales);
     }
 
     /**

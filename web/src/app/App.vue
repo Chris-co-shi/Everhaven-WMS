@@ -3,13 +3,16 @@ import { computed, watchEffect } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthSessionStore } from '@/shared/auth'
 import { restoreSession } from '@/shared/api'
-import { useLocale } from '@/shared/i18n'
+import { emergencyLocale, emergencyMessages, useLocale } from '@/shared/i18n'
 import { EverHavenButton } from '@/shared/ui'
 
+import { retryRuntime, runtimeState } from './runtime'
+
+const emergency = computed(() => emergencyMessages[emergencyLocale()])
 const session = useAuthSessionStore()
 const route = useRoute()
 const router = useRouter()
-const { t } = useLocale()
+const { t, switchingError } = useLocale()
 const allowed = computed(() => !route.meta.permission || session.can(route.meta.permission))
 const showSignIn = computed(
   () =>
@@ -45,11 +48,30 @@ watchEffect(() => {
 </script>
 
 <template>
+  <main v-if="runtimeState !== 'ready'" class="mx-auto max-w-lg p-8" aria-live="polite">
+    <p v-if="runtimeState === 'loading'">{{ emergency.loading }}</p>
+    <template v-else>
+      <p role="alert">
+        {{
+          runtimeState === 'preferences-error' ? emergency.preferencesFailed : emergency.unavailable
+        }}
+      </p>
+      <EverHavenButton variant="outline" @click="retryRuntime">{{
+        emergency.retry
+      }}</EverHavenButton>
+    </template>
+  </main>
+  <p v-if="switchingError && runtimeState === 'ready'" class="m-3" role="alert">
+    {{ switchingError }}
+  </p>
   <RouterView
-    v-if="route.meta.public ? showSignIn : session.status === 'ready' && allowed"
+    v-if="
+      runtimeState === 'ready' &&
+      (route.meta.public ? showSignIn : session.status === 'ready' && allowed)
+    "
     :key="route.meta.public ? 'public' : session.generation"
   />
-  <main v-else class="mx-auto max-w-lg p-8" aria-live="polite">
+  <main v-else-if="runtimeState === 'ready'" class="mx-auto max-w-lg p-8" aria-live="polite">
     <template v-if="session.status === 'unavailable'">
       <p role="alert">{{ t('common.requestFailed') }}</p>
       <EverHavenButton v-if="session.getSession()" variant="outline" @click="restoreSession">{{

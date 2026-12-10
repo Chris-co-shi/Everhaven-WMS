@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshLocaleResources } from '@/shared/i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -94,6 +95,7 @@ async function submit() {
     }
     action.value = undefined
     notice.value = t(current === 'delete' ? 'common.deleted' : 'common.saved')
+    void refreshLocaleResources()
     await refresh()
   } catch (cause) {
     blocked.value = needsReload(cause)

@@ -10,6 +10,7 @@ import com.everhaven.wms.system.i18n.entity.LocaleEntity;
 import com.everhaven.wms.system.i18n.error.SystemErrorCode;
 import com.everhaven.wms.system.i18n.repository.LocaleRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,8 +40,11 @@ import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_VERSION
 public class LocaleManagementService {
     private final LocaleRepository locales;
 
-    public LocaleManagementService(LocaleRepository locales) {
+    private final ApplicationEventPublisher events;
+
+    public LocaleManagementService(LocaleRepository locales, ApplicationEventPublisher events) {
         this.locales = locales;
+        this.events = events;
     }
 
     public List<LocaleResponse> list() {
@@ -79,7 +83,9 @@ public class LocaleManagementService {
         locale.setCreatedBy(actor);
         locale.setCreatedAt(now);
         applySettings(locale, settings, actor, now);
-        return LocaleResponse.from(locales.saveAndFlush(locale));
+        locales.saveAndFlush(locale);
+        events.publishEvent(new LocaleCatalogChanged());
+        return LocaleResponse.from(locale);
     }
 
     /**
@@ -102,6 +108,7 @@ public class LocaleManagementService {
         requireVersion(locale, request.expectedVersion());
         applySettings(locale, settings, actor, OffsetDateTime.now(ZoneOffset.UTC));
         locales.flush();
+        events.publishEvent(new LocaleCatalogChanged());
         return LocaleResponse.from(locale);
     }
 
@@ -125,7 +132,11 @@ public class LocaleManagementService {
         locale.setEnabled(false);
         markUpdated(locale, actor, OffsetDateTime.now(ZoneOffset.UTC));
         locales.flush();
+        events.publishEvent(new LocaleCatalogChanged());
     }
+
+    /** 表示语言目录有变更，由事务监听器在提交后处理。 */
+    public record LocaleCatalogChanged() {}
 
     private void applySettings(LocaleEntity locale, Settings settings, String actor, OffsetDateTime now) {
         var currentDefault = locales.findByDefaultLocaleTrue().orElse(null);

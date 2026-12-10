@@ -9,18 +9,19 @@ const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const themePreference = ref<ThemePreference>('light')
 const resolvedTheme = ref<ResolvedTheme>('light')
 let initialized = false
+let temporaryTheme: ThemePreference | undefined
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return value === 'light' || value === 'dark' || value === 'system'
 }
 
-function readStoredPreference(): ThemePreference {
+export function readStoredPreference(): ThemePreference | undefined {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return isThemePreference(stored) ? stored : 'light'
+    return isThemePreference(stored) ? stored : undefined
   } catch {
     // 隐私模式或浏览器策略可能禁用存储；主题仍可在当前标签页内工作。
-    return 'light'
+    return undefined
   }
 }
 
@@ -31,12 +32,23 @@ function resolveTheme(preference: ThemePreference): ResolvedTheme {
   return preference
 }
 
-function applyTheme(preference: ThemePreference): void {
+export function applyTheme(preference: string): void {
+  if (!isThemePreference(preference)) return
   const resolved = resolveTheme(preference)
   themePreference.value = preference
   resolvedTheme.value = resolved
   document.documentElement.setAttribute('theme-mode', resolved)
   document.documentElement.dataset.themePreference = preference
+}
+
+export function setTemporaryTheme(preference: ThemePreference) {
+  temporaryTheme = preference
+  applyTheme(preference)
+}
+
+export function applyPreferredTheme(preference: string, clearTemporary = false) {
+  if (clearTemporary) temporaryTheme = undefined
+  applyTheme(temporaryTheme ?? preference)
 }
 
 function handleSystemThemeChange(): void {
@@ -50,7 +62,7 @@ function handleSystemThemeChange(): void {
  * 方法可重复调用，事件监听器只注册一次，不依赖后端或 System 用户偏好。
  */
 export function initializeTheme(): void {
-  applyTheme(readStoredPreference())
+  applyTheme(readStoredPreference() ?? 'system')
   if (!initialized) {
     systemTheme.addEventListener('change', handleSystemThemeChange)
     initialized = true
