@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ApiError, apiRequest, requestFeedback, type Input, type Payload } from '@/shared/api'
+import {
+  ApiError,
+  apiRequest,
+  needsReload,
+  requestFeedback,
+  type Input,
+  type Payload,
+} from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import {
@@ -55,6 +62,8 @@ const version = ref<string | null>(null)
 const dirty = ref(new Set<Field>())
 const changed = computed(() => dirty.value.size > 0)
 const failure = ref('')
+const blocked = ref(false)
+const reloading = ref(false)
 const violations = ref<readonly { field: string; message: string }[]>([])
 const notice = ref('')
 const canSave = computed(() => !!data.value && changed.value)
@@ -128,12 +137,15 @@ const mutation = useMutation({
     }
   },
   onError: (error) => {
+    blocked.value = needsReload(error)
     failure.value = requestFeedback(error, true)
     if (error instanceof ApiError) violations.value = error.violations
   },
 })
 
 function save(action: 'save' | 'reset') {
+  if (mutation.isPending.value || reloading.value || blocked.value) return
+  if (action === 'save' && !canSave.value) return
   failure.value = ''
   notice.value = ''
   violations.value = []
@@ -141,17 +153,25 @@ function save(action: 'save' | 'reset') {
 }
 
 async function reload() {
-  dirty.value.clear()
-  failure.value = ''
-  violations.value = []
+  if (reloading.value || mutation.isPending.value) return
+  reloading.value = true
   const signal = session.signal()
-  const [updated] = await Promise.all([refetch(), options.refetch()])
-  if (updated.error || !updated.data || signal.aborted) return
   try {
+    const [updated, available] = await Promise.all([refetch(), options.refetch()])
+    if (updated.error || available.error || !updated.data || signal.aborted) return
     const active = props.system ? await client.fetchQuery(personalPreferencesQuery) : updated.data
     await applyPreferences(active.effective, signal)
+    if (signal.aborted) return
+    draft.value = { ...updated.data.overrides }
+    version.value = updated.data.version
+    dirty.value.clear()
+    blocked.value = false
+    failure.value = ''
+    violations.value = []
   } catch {
     if (!signal.aborted) failure.value = t('preferences.loadFailed')
+  } finally {
+    reloading.value = false
   }
 }
 </script>
@@ -163,7 +183,7 @@ async function reload() {
     </h1>
     <p v-if="isError || options.isError.value" role="alert">{{ t('preferences.loadFailed') }}</p>
     <form
-      v-else-if="data && options.data.value"
+      v-if="data && options.data.value"
       class="everhaven-form-section"
       @submit.prevent="save('save')"
     >
@@ -178,7 +198,7 @@ async function reload() {
             :id="`preference-${field}`"
             class="everhaven-ui-select w-full"
             :value="draft[field] ?? ''"
-            :disabled="mutation.isPending.value"
+            :disabled="mutation.isPending.value || reloading"
             @change="edit(field, $event)"
           >
             <option value="">{{ t('preferences.inherit') }}</option>
@@ -212,26 +232,29 @@ async function reload() {
         </div>
       </div>
       <div class="everhaven-form-actions">
-        <EverHavenButton type="submit" :disabled="!canSave || mutation.isPending.value">{{
-          t('common.save')
-        }}</EverHavenButton>
+        <EverHavenButton
+          type="submit"
+          :disabled="!canSave || mutation.isPending.value || reloading || blocked"
+          >{{ t('common.save') }}</EverHavenButton
+        >
         <EverHavenButton
           v-if="!system"
           type="button"
           variant="outline"
-          :disabled="mutation.isPending.value"
+          :disabled="mutation.isPending.value || reloading || blocked"
           @click="save('reset')"
           >{{ t('preferences.reset') }}</EverHavenButton
         >
       </div>
     </form>
-    <p v-else>{{ t('common.loading') }}</p>
+    <p v-else-if="!isError && !options.isError.value">{{ t('common.loading') }}</p>
     <p v-if="notice" class="mt-3" role="status">{{ notice }}</p>
     <p v-if="failure" class="mt-3" role="alert">{{ failure }}</p>
     <EverHavenButton
       v-if="failure || isError || options.isError.value"
       class="mt-3"
       variant="outline"
+      :disabled="reloading || mutation.isPending.value"
       @click="reload"
       >{{ t('common.reload') }}</EverHavenButton
     >

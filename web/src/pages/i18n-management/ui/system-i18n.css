@@ -25,20 +25,6 @@
   justify-content: flex-end;
 }
 
-.system-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: start;
-}
-
-.system-table :is(th, td) {
-  height: var(--everhaven-table-row-height);
-  padding: var(--everhaven-space-3);
-  border-bottom: 1px solid var(--everhaven-color-border);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.system-table thead {
-  background: var(--everhaven-color-bg-subtle);
+.directory-row-actions .everhaven-ui-button:focus-visible {
+  outline-offset: calc(-1 * var(--everhaven-focus-ring-width));
 }

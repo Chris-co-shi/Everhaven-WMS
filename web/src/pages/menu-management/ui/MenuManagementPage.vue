@@ -37,7 +37,14 @@ const blocked = ref(false)
 const notice = ref('')
 const feedback = ref('')
 
-const routes = ['system', 'languages', 'messages', 'menus', 'uom-categories']
+const routes = [
+  'system',
+  'languages',
+  'messages',
+  'menus',
+  'preferences-defaults',
+  'uom-categories',
+]
 const icons = ['grid', 'folder', 'languages', 'messages', 'menu']
 const groups = computed(() =>
   (menus.value ?? []).filter((row) => {

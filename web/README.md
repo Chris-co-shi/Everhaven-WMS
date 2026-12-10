@@ -35,3 +35,15 @@ pnpm build
 ## 登录
 
 `/sign-in` 使用从 MOM 移植的独立双栏布局，窄屏改为单列。Pinia 管理当前标签页会话，通过现有 WMS Axios 客户端登录、临时改密和退出。
+
+## 标准业务页面开发
+
+以[计量单位分类](src/pages/uom-categories/UomCategoriesPage.vue)及其[编辑表单](src/pages/uom-categories/CategoryEditor.vue)为起点。
+
+1. 在 `src/pages/<业务>` 建立 Page Slice。用 `index.ts` 导出页面入口，由[应用路由](src/app/router.ts)按路由名加载。请求和业务表单留在 Slice 内，跨层通过 Public API 引用。
+2. 参考[分类请求](src/pages/uom-categories/api.ts)用生成的 `Input` 和 `Payload` 绑定 HTTP 方法及路径。契约变化后用真实后端的 `WebContractTest` 导出 OpenAPI，再执行 `pnpm api:generate` 和 `pnpm api:check-live`。Snowflake ID 和 Decimal String 保持字符串。
+3. 用 Vue Query 将会话代次、页码、偏好页大小、筛选及排序编入查询键，向请求传递取消信号。后端通过 JPA Pageable 查询，转换成 Framework PageResult。写入成功重新拉取实际页面，当前页超过末页时回到末页。Vxe Table 负责渲染，复用分页和状态反馈组件。
+4. 用 TanStack Form 保存草稿，Zod 仅做必要校验和显式转换。提交携带读取时的版本；把 `ApiError.violations` 按字段映射到 `EverHavenFormField`，用 `submitWithFocus` 定位首个错误。写入失败保留输入。版本冲突或写入结果未知时暂停提交，重新读取记录确认状态。数据库约束和事务冲突交给服务端统一处理。
+5. 在 Auth 注册后端权限，用真正的权限守住接口。页面用同一权限决定操作入口是否展示。菜单关联已注册路由名；新增文案使用稳定 Message Key 和增量 SQL。参考[分类菜单和双语资源](../server/wms-system/src/main/resources/db/migration/V20261210_05__design_system_uom.sql)，以及[译文管理](src/pages/i18n-management/ui/MessageManagementPage.vue)成功提交后的资源刷新。
+6. 分页和界面展示从 Shared Preferences 获取有效偏好。个人覆盖与系统默认通过[偏好页面](src/pages/settings/ui/PreferencesPage.vue)和后端契约处理。会话变化时[应用初始化](src/app/runtime.ts)清理 Query 缓存并重新加载资源，[应用入口](src/app/App.vue)按会话代次重新挂载页面，避免草稿跨账号残留。
+7. 在隔离 PostgreSQL 和真实 Spring Boot 上用浏览器操作，按风险覆盖列表、写入、字段错误、版本冲突、无权限账号和语言切换。记录实际 HTTP 结果与截图，最后运行受影响的测试、`pnpm check` 和 `pnpm build`。

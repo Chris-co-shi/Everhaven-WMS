@@ -1,66 +1,49 @@
-import { defaultPageSize } from '@/shared/preferences'
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref, watch } from 'vue'
 import { requestFeedback } from '@/shared/api'
+import { useAuthSessionStore } from '@/shared/auth'
+import { defaultPageSize } from '@/shared/preferences'
 import type { DirectoryQuery } from '../api/management'
 
-/** 后端返回当前页及总页数，取消已过时的筛选和翻页请求。 */
+/** 以查询参数和会话版本隔离服务端分页结果。 */
 export function useManagementList<T>(
+  directory: 'locales' | 'messages',
   read: (
     query: DirectoryQuery,
     signal: AbortSignal,
   ) => Promise<{ records: T[]; totalPages: number }>,
 ) {
-  const visible = shallowRef<T[]>([])
-  const loading = ref(false)
-  const error = ref('')
+  const session = useAuthSessionStore()
   const search = ref('')
   const page = ref(1)
-  const pages = ref(1)
-  let controller: AbortController | undefined
+  watch([search, defaultPageSize], () => (page.value = 1), { flush: 'sync' })
 
-  watch(
-    search,
-    () => {
-      page.value = 1
-    },
-    { flush: 'sync' },
-  )
-  watch([search, page], () => void reload())
+  const query = useQuery({
+    queryKey: computed(
+      () =>
+        [
+          'i18n-management',
+          directory,
+          session.generation,
+          {
+            params: { keyword: search.value.trim() },
+            pageNo: page.value,
+            pageSize: defaultPageSize.value,
+          },
+        ] as const,
+    ),
+    queryFn: ({ queryKey, signal }) => read(queryKey[3], signal),
+  })
+  const visible = computed(() => query.data.value?.records ?? [])
+  const pages = computed(() => Math.max(1, query.data.value?.totalPages ?? page.value))
+  watch(query.data, (result) => {
+    if (result && page.value > pages.value) page.value = pages.value
+  })
 
-  async function reload(): Promise<boolean> {
-    controller?.abort()
-    const request = new AbortController()
-    controller = request
-    loading.value = true
-    error.value = ''
-    try {
-      const result = await read(
-        {
-          params: { keyword: search.value.trim() },
-          pageNo: page.value,
-          pageSize: defaultPageSize.value,
-        },
-        request.signal,
-      )
-      if (request.signal.aborted) return false
-      pages.value = Math.max(1, result.totalPages)
-      if (page.value > pages.value) {
-        visible.value = []
-        page.value = pages.value
-      } else {
-        visible.value = result.records
-      }
-      return true
-    } catch (cause) {
-      if (request.signal.aborted) return false
-      visible.value = []
-      error.value = requestFeedback(cause)
-      return false
-    } finally {
-      if (controller === request) loading.value = false
-    }
+  const error = computed(() => (query.isError.value ? requestFeedback(query.error.value) : ''))
+  async function reload() {
+    const result = await query.refetch()
+    return result.isSuccess
   }
-
-  onBeforeUnmount(() => controller?.abort())
-  return { visible, loading, error, search, page, pages, reload }
+  return { visible, loading: query.isFetching, error, search, page, pages, reload }
 }
