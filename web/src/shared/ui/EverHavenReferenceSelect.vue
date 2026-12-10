@@ -159,13 +159,11 @@ function onInput(event: Event): void {
   onSearch((event.target as HTMLInputElement).value)
 }
 
-function onSelect(value: unknown): void {
-  if (props.disabled || typeof value !== 'string' || !value) return
-  const option = options.value.find((item) => item.id === value)
-  if (!option) return
+function onSelect(option: ReferenceOption): void {
+  if (props.disabled) return
   cancelResolve()
   selected.value = option
-  emit('update:modelValue', value)
+  emit('update:modelValue', option.id)
   toggleOpen(false)
 }
 function clear(): void {
@@ -211,7 +209,6 @@ onScopeDispose(() => {
       :ignore-filter="true"
       :reset-model-value-on-clear="false"
       :open-on-focus="true"
-      @update:model-value="onSelect"
       @update:open="toggleOpen"
     >
       <ComboboxAnchor class="everhaven-reference-select__anchor">
@@ -257,6 +254,7 @@ onScopeDispose(() => {
               v-for="option in options"
               :key="option.id"
               :value="option.id"
+              @select.prevent="onSelect(option)"
               class="everhaven-reference-select__item"
             >
               <span>{{ option.name }}</span><small>{{ option.code }}</small>

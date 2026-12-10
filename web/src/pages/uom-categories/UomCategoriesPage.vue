@@ -233,7 +233,7 @@ async function saved(deleted: boolean) {
         </VxeColumn>
         <VxeColumn v-if="canWrite" :title="t('common.actions')" width="215">
           <template #default="{ row }">
-            <div class="flex gap-1">
+            <div class="category-row-actions flex gap-1">
               <EverHavenButton variant="ghost" :disabled="opening" @click="open($event, row.id)">{{
                 t('common.edit')
               }}</EverHavenButton>
@@ -253,3 +253,10 @@ async function saved(deleted: boolean) {
     <GridCheck v-if="GridCheck && route.query.gridCheck === '1'" />
   </section>
 </template>
+
+<style scoped>
+.category-row-actions :deep(.everhaven-ui-button:focus-visible) {
+  /* Vxe 的单行单元格会裁剪外侧轮廓，焦点环画在按钮内侧。 */
+  outline-offset: calc(-1 * var(--everhaven-focus-ring-width));
+}
+</style>
