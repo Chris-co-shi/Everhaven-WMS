@@ -1161,8 +1161,8 @@ class LocalAuthIntegrationTest {
      */
     @Configuration
     @EnableAutoConfiguration
-    @EntityScan("com.everhaven.wms.system.auth.entity")
-    @EnableJpaRepositories("com.everhaven.wms.system.auth.repository")
+    @EntityScan({"com.everhaven.wms.system.auth.entity", "com.everhaven.wms.system.i18n.entity"})
+    @EnableJpaRepositories({"com.everhaven.wms.system.auth.repository", "com.everhaven.wms.system.i18n.repository"})
     @ComponentScan("com.everhaven.wms.system.auth")
     @Import({SecurityConfig.class, DatabaseCredentialConfig.class, AdminAccessDeniedHandler.class,
             WmsConfig.class, WmsExceptionHandler.class,

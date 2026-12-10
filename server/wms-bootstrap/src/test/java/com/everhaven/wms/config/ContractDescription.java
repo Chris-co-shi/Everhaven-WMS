@@ -147,14 +147,14 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".CreateLocale")) return List.of("defaultLocale", "enabled", "sortOrder");
         if (name.endsWith(".UpdateMessage")) return List.of("context");
         if (name.endsWith(".CreateMessage")) return List.of("context", "enabled");
-        if (name.endsWith(".MenuModels.MenuCreate") || name.endsWith(".MenuModels.MenuUpdate"))
+        if (name.endsWith(".AuthMenuModels.MenuCreate") || name.endsWith(".AuthMenuModels.MenuUpdate"))
             return List.copyOf(MENU_NULLABLE);
         if (name.endsWith(".UomCategorySaveRequest")) return List.of("id", "revision");
         return List.of();
     }
 
     private static List<String> nullableResponseFields(String name) {
-        if (name.endsWith(".MenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);
+        if (name.endsWith(".AuthMenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);
         if (name.endsWith(".MessageSummary") || name.endsWith(".MessageDetail")) return List.of("context");
         if (name.endsWith(".AuthLoginAuditModels.Entry"))
             return List.of("userId", "username", "sessionId", "sourceIp", "userAgent", "requestId");

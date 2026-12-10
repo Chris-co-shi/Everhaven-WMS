@@ -143,7 +143,8 @@ export const messages = {
     'menu.root': 'Top level',
     'menu.icon': 'Icon',
     'menu.permission': 'Additional permission code',
-    'menu.messagehelp': 'Use an enabled message key as the title. Select a registered route for page menus.',
+    'menu.messagehelp':
+      'Use an enabled message key as the title. Select a registered route for page menus.',
     'navigation.system': 'System',
     'navigation.languages': 'Languages',
     'navigation.messages': 'Messages and translations',
@@ -210,7 +211,8 @@ export const messages = {
     'auth.username': 'Username',
     'auth.password': 'Password',
     'auth.signout': 'Sign out',
-    'auth.logoutunconfirmed': 'You are signed out of this page. Server-side revocation could not be confirmed.',
+    'auth.logoutunconfirmed':
+      'You are signed out of this page. Server-side revocation could not be confirmed.',
     'auth.temporarypassword': 'Temporary password',
     'auth.newpassword': 'New password',
     'auth.changepassword': 'Change temporary password',

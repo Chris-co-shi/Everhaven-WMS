@@ -1,4 +1,4 @@
-package com.everhaven.wms.system.menu;
+package com.everhaven.wms.system.auth.error;
 
 import com.everhaven.core.error.ErrorCode;
 import lombok.Getter;
@@ -9,7 +9,7 @@ import lombok.experimental.Accessors;
 @Getter
 @Accessors(fluent = true)
 @RequiredArgsConstructor
-enum MenuError implements ErrorCode {
+public enum AuthMenuErrorCode implements ErrorCode {
     INVALID("MENU_INVALID", "system.menu.invalid", "菜单字段不合法"),
     INVALID_PARENT("MENU_INVALID_PARENT", "system.menu.invalid_parent", "请选用不属于当前子树的现有父分组"),
     NOT_FOUND("MENU_NOT_FOUND", "system.menu.not_found", "菜单不存在");

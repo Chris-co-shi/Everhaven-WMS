@@ -23,6 +23,11 @@ public interface AuthGlobalPermissionRepository extends Repository<AuthUserEntit
                 where grant_row.user_id = :userId and grant_row.scope = 'GLOBAL'
             """;
 
+    /** 判断菜单附加权限是否属于全局权限目录。 */
+    @Query(value = "select exists (select 1 from auth_permission where scope = 'GLOBAL' and code = :code)",
+            nativeQuery = true)
+    boolean existsGlobalPermission(@Param("code") String code);
+
     @Query(value = "select exists (select 1 " + EFFECTIVE_PERMISSIONS
             + " and permission.code = :permissionCode)", nativeQuery = true)
     boolean hasPermission(@Param("userId") Long userId, @Param("permissionCode") String permissionCode);

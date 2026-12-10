@@ -236,6 +236,356 @@
         ]
       }
     },
+    "/auth/admin/menus": {
+      "get": {
+        "operationId": "get_auth_admin_menus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth-menu-controller"
+        ]
+      },
+      "post": {
+        "operationId": "post_auth_admin_menus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "业务拒绝",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth-menu-controller"
+        ]
+      }
+    },
+    "/auth/admin/menus/{id}": {
+      "put": {
+        "operationId": "put_auth_admin_menus_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth-menu-controller"
+        ]
+      }
+    },
     "/auth/admin/permissions": {
       "get": {
         "operationId": "get_auth_admin_permissions",
@@ -2019,6 +2369,27 @@
     "/auth/login": {
       "post": {
         "operationId": "post_auth_login",
+        "parameters": [
+          {
+            "description": "由浏览器管理的 HttpOnly 会话凭据",
+            "in": "cookie",
+            "name": "WMS_REFRESH",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-WMS-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2047,6 +2418,12 @@
             },
             "description": "OK",
             "headers": {
+              "Set-Cookie": {
+                "description": "认证成功后签发、轮换或清除 Web 会话 Cookie",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "X-Request-Id": {
                 "required": true,
                 "schema": {
@@ -2084,6 +2461,18 @@
               }
             },
             "description": "凭据无效",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "浏览器请求来源无效或缺少 CSRF 请求头",
             "headers": {
               "X-Request-Id": {
                 "required": true,
@@ -2141,6 +2530,27 @@
     "/auth/logout": {
       "post": {
         "operationId": "post_auth_logout",
+        "parameters": [
+          {
+            "description": "由浏览器管理的 HttpOnly 会话凭据",
+            "in": "cookie",
+            "name": "WMS_REFRESH",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-WMS-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2149,6 +2559,124 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/com.everhaven.core.entity.ResultJava.lang.Void"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "description": "认证成功后签发、轮换或清除 Web 会话 Cookie",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "凭据无效",
+            "headers": {
+              "Set-Cookie": {
+                "description": "清除无效 Web 会话 Cookie",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "浏览器请求来源无效或缺少 CSRF 请求头",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth-controller"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "get_auth_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthCurrentUserView"
                     },
                     {
                       "$ref": "#/components/schemas/WmsFailure"
@@ -2238,6 +2766,109 @@
         ],
         "tags": [
           "auth-controller"
+        ]
+      }
+    },
+    "/auth/me/menus": {
+      "get": {
+        "operationId": "get_auth_me_menus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth-menu-controller"
         ]
       }
     },
@@ -2366,16 +2997,27 @@
     "/auth/refresh": {
       "post": {
         "operationId": "post_auth_refresh",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/com.everhaven.wms.system.auth.controller.AuthController.RefreshRequest"
-              }
+        "parameters": [
+          {
+            "description": "由浏览器管理的 HttpOnly 会话凭据",
+            "in": "cookie",
+            "name": "WMS_REFRESH",
+            "schema": {
+              "type": "string"
             }
           },
-          "required": true
-        },
+          {
+            "in": "header",
+            "name": "X-WMS-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2394,6 +3036,12 @@
             },
             "description": "OK",
             "headers": {
+              "Set-Cookie": {
+                "description": "认证成功后签发、轮换或清除 Web 会话 Cookie",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "X-Request-Id": {
                 "required": true,
                 "schema": {
@@ -2432,6 +3080,13 @@
             },
             "description": "凭据无效",
             "headers": {
+              "Set-Cookie": {
+                "description": "清除无效 Web 会话 Cookie",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
               "X-Request-Id": {
                 "required": true,
                 "schema": {
@@ -2441,15 +3096,8 @@
               }
             }
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WmsFailure"
-                }
-              }
-            },
-            "description": "认证请求受限",
+          "403": {
+            "description": "浏览器请求来源无效或缺少 CSRF 请求头",
             "headers": {
               "X-Request-Id": {
                 "required": true,
@@ -5275,6 +5923,28 @@
           "message"
         ]
       },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthCurrentUserView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthCurrentUserView"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
       "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthLoginResponse": {
         "type": "object",
         "properties": {
@@ -5286,6 +5956,28 @@
           },
           "data": {
             "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthLoginResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
           },
           "message": {
             "type": "string"
@@ -5396,6 +6088,31 @@
           },
           "data": {
             "type": "null"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"
+            }
           },
           "message": {
             "type": "string"
@@ -5646,17 +6363,6 @@
           "username"
         ]
       },
-      "com.everhaven.wms.system.auth.controller.AuthController.RefreshRequest": {
-        "type": "object",
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "refreshToken"
-        ]
-      },
       "com.everhaven.wms.system.auth.dto.AuthAccountPageParams": {
         "type": "object",
         "properties": {
@@ -5773,6 +6479,43 @@
         },
         "required": [
           "displayName"
+        ]
+      },
+      "com.everhaven.wms.system.auth.dto.AuthCurrentUserView": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "displayName",
+          "enabled",
+          "id",
+          "permissions",
+          "roles",
+          "username"
         ]
       },
       "com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Entry": {
@@ -5948,9 +6691,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "refreshToken": {
-            "type": "string"
-          },
           "tokenType": {
             "type": "string",
             "enum": [
@@ -5961,8 +6701,253 @@
         "required": [
           "accessToken",
           "expiresIn",
-          "refreshToken",
           "tokenType"
+        ]
+      },
+      "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageKey": {
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routeName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GROUP",
+              "PAGE"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "enabled",
+          "messageKey",
+          "sortOrder",
+          "type",
+          "visible"
+        ]
+      },
+      "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageKey": {
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routeName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GROUP",
+              "PAGE"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "enabled",
+          "messageKey",
+          "sortOrder",
+          "type",
+          "version",
+          "visible"
+        ]
+      },
+      "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "messageKey": {
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "routeName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GROUP",
+              "PAGE"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "enabled",
+          "icon",
+          "id",
+          "messageKey",
+          "parentId",
+          "permissionCode",
+          "routeName",
+          "sortOrder",
+          "type",
+          "version",
+          "visible"
         ]
       },
       "com.everhaven.wms.system.auth.dto.AuthRoleModels.CreateRole": {

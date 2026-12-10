@@ -19,7 +19,12 @@ type Draft = Input<'post', '/auth/admin/menus'>
 const { t } = useLocale()
 const session = useAuthSessionStore()
 const canManage = computed(() => session.can('system:menu:manage'))
-const { data: menus, error, isFetching, refetch } = useQuery({
+const {
+  data: menus,
+  error,
+  isFetching,
+  refetch,
+} = useQuery({
   queryKey: ['menu-management'],
   enabled: canManage,
   queryFn: ({ signal }) => apiRequest('get', '/auth/admin/menus', { signal }),
@@ -37,7 +42,7 @@ const icons = ['grid', 'folder', 'languages', 'messages', 'menu']
 const groups = computed(() =>
   (menus.value ?? []).filter((row) => {
     if (row.type !== 'GROUP') return false
-    for (let ancestor: Menu | undefined = row; ancestor; ) {
+    for (let ancestor: Menu | undefined = row; ancestor;) {
       if (ancestor.id === target.value?.id) return false
       ancestor = ancestor.parentId ? byId.value.get(ancestor.parentId) : undefined
     }
@@ -62,7 +67,18 @@ function open(row?: Menu) {
         enabled: row.enabled,
         visible: row.visible,
       }
-    : { code: '', type: 'PAGE', messageKey: '', sortOrder: 0, enabled: true, visible: true, parentId: null, routeName: null, icon: null, permissionCode: null }
+    : {
+        code: '',
+        type: 'PAGE',
+        messageKey: '',
+        sortOrder: 0,
+        enabled: true,
+        visible: true,
+        parentId: null,
+        routeName: null,
+        icon: null,
+        permissionCode: null,
+      }
 }
 
 async function refresh() {
@@ -223,12 +239,19 @@ async function save() {
         </label>
         <label>
           {{ t('menu.order') }}
-          <input v-model.number="draft.sortOrder" class="everhaven-ui-input" type="number" required />
+          <input
+            v-model.number="draft.sortOrder"
+            class="everhaven-ui-input"
+            type="number"
+            required
+          />
         </label>
         <label>
           {{ t('menu.permission') }}
-          <EverHavenInput :model-value="draft.permissionCode ?? ''"
-            @update:model-value="(value) => (draft && (draft.permissionCode = value))" />
+          <EverHavenInput
+            :model-value="draft.permissionCode ?? ''"
+            @update:model-value="(value) => draft && (draft.permissionCode = value)"
+          />
         </label>
         <label class="menu-editor__check">
           <input v-model="draft.enabled" type="checkbox" /> {{ t('common.enabled') }}

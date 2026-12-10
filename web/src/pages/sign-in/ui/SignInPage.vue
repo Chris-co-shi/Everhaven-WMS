@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { completePassword, requestFeedback, signIn } from '@/shared/api'
@@ -9,8 +8,6 @@ import './auth-entry.css'
 
 const { t } = useLocale()
 const session = useAuthSessionStore()
-const route = useRoute()
-const router = useRouter()
 const form = reactive({ username: '', password: '', newPassword: '' })
 const errors = reactive({ username: '', password: '', newPassword: '' })
 const changing = ref(false)
@@ -53,15 +50,6 @@ async function submit() {
     } else {
       await signIn(form.username, form.password)
       form.password = ''
-      const target = route.query.to
-      await router.replace({
-        name:
-          typeof target === 'string' &&
-          router.hasRoute(target) &&
-          router.resolve({ name: target }).meta.menu
-            ? target
-            : 'system',
-      })
     }
   } catch (cause) {
     feedback.value = requestFeedback(cause)

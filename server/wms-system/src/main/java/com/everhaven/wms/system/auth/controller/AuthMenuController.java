@@ -1,11 +1,12 @@
-package com.everhaven.wms.system.menu;
+package com.everhaven.wms.system.auth.controller;
 
 import com.everhaven.core.entity.Result;
 import com.everhaven.core.security.CurrentUserProvider;
 import com.everhaven.wms.common.security.WmsAuthenticatedUser;
-import com.everhaven.wms.system.menu.MenuModels.MenuCreate;
-import com.everhaven.wms.system.menu.MenuModels.MenuUpdate;
-import com.everhaven.wms.system.menu.MenuModels.MenuView;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView;
+import com.everhaven.wms.system.auth.service.AuthMenuService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,10 +17,10 @@ import java.util.List;
 /** 当前身份导航与受全局权限保护的菜单维护 HTTP 接口。 */
 @RestController
 @RequiredArgsConstructor
-public class MenuController {
+public class AuthMenuController {
     private static final String MANAGE = "@authGlobalAuthorization.hasPermission(authentication, 'system:menu:manage')";
 
-    private final MenuService menus;
+    private final AuthMenuService menus;
     private final CurrentUserProvider<WmsAuthenticatedUser> currentUser;
 
     @GetMapping("/auth/me/menus")

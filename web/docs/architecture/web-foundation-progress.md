@@ -28,3 +28,11 @@
 - 两个 Node 契约脚本因缺少显式导入触发 ESLint `no-undef`，补齐 `node:process` 和 `node:url` 导入后，`pnpm api:check-live` 和 `pnpm check` 通过。此前 `pnpm build` 已通过，脚本修改不影响构建输入。隔离库上的 Maven 回归另有 35 项通过，含 27 项认证集成测试。
 - GitHub 已识别契约 Workflow，`actionlint` 通过。oasdiff 1.42.0 对同一快照返回成功，删除 `POST /i18n/locales/page` 的反例返回失败。远端尚无该 Workflow 的运行记录。本机 GitHub 凭据缺少 `read:packages`，包查询返回 403，因此 GitHub Runner 的 `GITHUB_TOKEN` 能否跨仓库读取 Framework SNAPSHOT 尚待实跑确认。
 - **阶段 2 本地验收通过。** 契约导出依赖 `ContractDescription.java` 对 Springdoc 的手工修正，新增或修改 DTO、路由及异常时需同步用真实报文验证。字段错误与 TanStack Form 的集成留待阶段 5，认证生命周期改造留待阶段 3。
+
+## 阶段 3 · 认证、RBAC 与动态菜单
+
+- 从 `b6a9a3e` 接续。菜单迁入 Auth 的 Controller、DTO、Entity、Error、Repository、Service 分层。JPA Repository 管理读写，`@SnowflakeId` 生成主键，`@Version` 配合客户端版本校验与统一冲突处理。更新通过受管实体的 Dirty Checking 落库，flush 后返回实际版本。字段没有变化时返回原版本。结构写入在读树之前取得 PostgreSQL 事务表锁，保留原路由、表名、权限及菜单规则。创建与更新审计复用 `JpaAuditConfig`。
+- `V20261210_01` 保留，审计列补齐集中在 `V20261210_02`。在两个隔离 PostgreSQL 18.4 库从历史脚本升级，审计增量均保留 5 条菜单和预先修改过的排序，存量审计填入 `SYSTEM` 与迁移时间。部署顺序和回退方式见[安全运维说明](../../../server/docs/security-operations.md)。
+- 认证就绪后访问登录页会按静态路由名回跳，非法目标回系统页。更新 OpenAPI 3.1 快照及 TypeScript 类型。Maven `LocalAuthIntegrationTest` 30 项、`WebContractTest` 2 项全部通过，含 CSRF、撤销、Cookie 轮换和版本冲突。首次运行发现原认证测试切片缺少 I18n Repository 装配，补齐后通过。`pnpm api:check-live` 验证 28 组真实 HTTP 报文，`pnpm check` 和 `pnpm build` 通过。
+- Chrome 158 通过本机 HTTPS 代理连接真实后端和隔离库。验证直接访问与登录回跳、页面刷新、Token 续期、跨标签页串行轮换、过期 Token 退出、账号切换、撤权 403、动态菜单显隐及维护。实际并发互挂两分组时仅一边成功，另一边被拒绝。确认旧 Bearer 被拒绝、等待续期的旧请求未发出、延迟旧响应未恢复旧身份，以及服务端已轮换但响应丢失时，跨标签页和重载没有重试，重新登录可恢复。仅日志保存在本机忽略目录 `web/test-results/web-foundation-stage3/`。
+- **阶段 3 本地验收通过（100%）。** 验收覆盖本机 Chrome 环境。正式部署需按顺序先执行 SQL；远端 CI 权限沿用阶段 2 的未决记录。

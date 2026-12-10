@@ -89,12 +89,16 @@ function logout() {
               </DialogContent>
             </DialogPortal>
           </DialogRoot>
-          <strong class="app-header__title">{{ route.meta.titleKey ? t(route.meta.titleKey) : '' }}</strong>
+          <strong class="app-header__title">{{
+            route.meta.titleKey ? t(route.meta.titleKey) : ''
+          }}</strong>
         </div>
         <div class="app-header__controls">
           <span v-if="session.context">{{ session.context.displayName }}</span>
           <ThemeSwitcher />
-          <EverHavenButton variant="outline" @click="logout">{{ t('auth.signout') }}</EverHavenButton>
+          <EverHavenButton variant="outline" @click="logout">{{
+            t('auth.signout')
+          }}</EverHavenButton>
         </div>
       </header>
 

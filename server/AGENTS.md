@@ -6,6 +6,12 @@
 - 已识别的持久化冲突通过 HTTP `200` 返回通用错误码：`DATA_DUPLICATE_KEY`、`DATA_REFERENCE_CONFLICT`、`DATA_VALUE_TOO_LONG`、`DATA_VERSION_CONFLICT`。未知持久化错误记录原始异常，通过 HTTP `500` 返回 `INTERNAL_SERVER_ERROR` 和通用文案。
 - JSON 解析、参数绑定和服务端异常使用对应的 HTTP 错误状态。注册异常处理时，确保同一 Advice 内每个异常类型及媒体类型只有一个映射。
 
+## 模块与持久化
+
+- Spring Data JPA / Hibernate 是统一的业务持久化技术。普通 CRUD 使用 JPA Repository 和受管实体，禁止新增独立的 JdbcTemplate CRUD 实现。
+- 特殊查询、数据库锁及批量操作可以使用 JPA Native Query。突破现有持久化技术边界前须取得批准。
+- 新功能遵循所在模块现有的命名、包结构、事务、审计、异常及持久化规范。Auth 统一管理认证、会话、账号、角色、权限及菜单。统一规范只约束本次新增和修改范围。
+
 ## Java 类型注释
 
 - 每个具名 Java 类型都要有中文 Javadoc，包括类、接口、枚举、注解、record 和内部类型。说明类型的用途、职责和调用边界，按需记录关键约束。

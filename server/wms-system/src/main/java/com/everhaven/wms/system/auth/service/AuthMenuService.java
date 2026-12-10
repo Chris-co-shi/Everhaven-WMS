@@ -1,12 +1,14 @@
-package com.everhaven.wms.system.menu;
+package com.everhaven.wms.system.auth.service;
 
-import cn.hutool.core.lang.Snowflake;
 import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.common.error.WmsFieldException;
+import com.everhaven.wms.system.auth.entity.AuthMenuEntity;
+import com.everhaven.wms.system.auth.error.AuthMenuErrorCode;
 import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
+import com.everhaven.wms.system.auth.repository.AuthMenuRepository;
 import com.everhaven.wms.system.i18n.entity.I18nMessageEntity;
 import com.everhaven.wms.system.i18n.repository.I18nMessageRepository;
-import com.everhaven.wms.system.menu.MenuModels.*;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class MenuService {
+public class AuthMenuService {
 
     // 页面基础权限由代码定义，配置项可叠加全局权限，不能降低页面准入。
     private static final Map<String, String> ROUTES = Map.of(
@@ -26,19 +28,18 @@ public class MenuService {
             "menus", "system:menu:manage");
     private static final Set<String> ICONS = Set.of("grid", "folder", "languages", "messages", "menu");
 
-    private final MenuRepository menus;
+    private final AuthMenuRepository menus;
     private final AuthGlobalPermissionRepository permissions;
     private final I18nMessageRepository messages;
-    private final Snowflake ids;
 
     public List<MenuView> all() {
-        return menus.all();
+        return menus.findAllByOrderBySortOrderAscIdAsc().stream().map(AuthMenuService::toView).toList();
     }
 
     public List<MenuView> current(long userId) {
         Set<String> granted = Set.copyOf(permissions.findPermissionCodes(userId));
         var children = new HashMap<String, List<MenuView>>();
-        for (var item : menus.all()) {
+        for (var item : all()) {
             if (available(item, granted)) {
                 children.computeIfAbsent(item.parentId(), ignored -> new ArrayList<>()).add(item);
             }
@@ -76,23 +77,25 @@ public class MenuService {
     @Transactional
     public MenuView create(MenuCreate request) {
         menus.lockStructure();
-        var parent = validate(request, null, menus.all());
-        return menus.insert(ids.nextId(), request, parent);
+        var parent = validate(request, null, all());
+        return toView(menus.saveAndFlush(new AuthMenuEntity(request, parent)));
     }
 
     @Transactional
     public MenuView update(long id, MenuUpdate request) {
         menus.lockStructure();
-        var items = menus.all();
-        var current = items.stream().filter(item -> item.id().equals(Long.toString(id))).findFirst()
-                .orElseThrow(() -> new WmsException(MenuError.NOT_FOUND));
+        var current = menus.findById(id)
+                .orElseThrow(() -> new WmsException(AuthMenuErrorCode.NOT_FOUND));
         if (request.version() == null || request.version() < 0) throw invalid("version");
-        if (current.version() != request.version()) {
+        if (!current.getVersion().equals(request.version())) {
             throw new OptimisticLockingFailureException("菜单版本已变化");
         }
-        if (!current.code().equals(request.code())) throw invalid("code");
-        var parent = validate(request, current.id(), items);
-        return menus.replace(id, request, parent);
+        if (!current.getCode().equals(request.code())) throw invalid("code");
+        var parent = validate(request, Long.toString(id), all());
+        current.update(request, parent);
+        // 刷新持久化上下文后读取 Hibernate 写入的版本。
+        menus.flush();
+        return toView(current);
     }
 
     private Long validate(MenuDefinition menu, String id, List<MenuView> items) {
@@ -104,7 +107,7 @@ public class MenuService {
         if (menu.icon() != null && !ICONS.contains(menu.icon())) throw invalid("icon");
         if (menu.messageKey() == null || messages.findByMessageKey(menu.messageKey())
                 .filter(I18nMessageEntity::isEnabled).isEmpty()) throw invalid("messageKey");
-        if (menu.permissionCode() != null && !menus.hasGlobalPermission(menu.permissionCode())) {
+        if (menu.permissionCode() != null && !permissions.existsGlobalPermission(menu.permissionCode())) {
             throw invalid("permissionCode");
         }
         if (menu.type() == MenuType.PAGE) {
@@ -121,14 +124,21 @@ public class MenuService {
         for (String parent = menu.parentId(); parent != null;) {
             var node = indexed.get(parent);
             if (parent.equals(id) || !visited.add(parent) || node == null || node.type() != MenuType.GROUP) {
-                throw new WmsFieldException(MenuError.INVALID_PARENT, "parentId");
+                throw new WmsFieldException(AuthMenuErrorCode.INVALID_PARENT, "parentId");
             }
             parent = node.parentId();
         }
         return Long.valueOf(menu.parentId());
     }
 
+    private static MenuView toView(AuthMenuEntity menu) {
+        return new MenuView(menu.getId().toString(), menu.getCode(), menu.getType(),
+                Objects.toString(menu.getParentId(), null), menu.getMessageKey(), menu.getRouteName(),
+                menu.getPermissionCode(), menu.getIcon(), menu.getSortOrder(), menu.isVisible(),
+                menu.isEnabled(), menu.getVersion());
+    }
+
     private WmsFieldException invalid(String field) {
-        return new WmsFieldException(MenuError.INVALID, field);
+        return new WmsFieldException(AuthMenuErrorCode.INVALID, field);
     }
 }
