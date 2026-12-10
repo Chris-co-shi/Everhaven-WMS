@@ -23,12 +23,21 @@ nginx_bin=${WMS_E2E_NGINX_BIN:-nginx}
 mime_types=${WMS_E2E_NGINX_MIME_TYPES:-/etc/nginx/mime.types}
 jar=$repo/server/wms-bootstrap/target/wms-bootstrap-1.0.0.jar
 db_created=false
+nginx_started=false
 app_pid=
+nginx_args=(-p "$scratch/" -e "$scratch/nginx-start.log" -c "$scratch/nginx.conf")
 
 cleanup() {
   local status=$?
-  if [[ -f $scratch/nginx.pid ]]; then
-    "$nginx_bin" -c "$scratch/nginx.conf" -s quit || status=1
+  if $nginx_started; then
+    local nginx_pid=
+    if [[ -s $scratch/nginx.pid ]]; then nginx_pid=$(<"$scratch/nginx.pid"); fi
+    if [[ $nginx_pid =~ ^[1-9][0-9]*$ ]] && (( nginx_pid > 1 )); then
+      "$nginx_bin" "${nginx_args[@]}" -s quit || status=1
+    else
+      echo '验收 Nginx 已启动但缺少有效 PID，无法正常停止。' >&2
+      status=1
+    fi
   fi
   if [[ -n $app_pid ]]; then
     kill "$app_pid" 2>/dev/null || true
@@ -61,17 +70,26 @@ sed -e 's/wms.example.invalid/localhost/g' \
   -e "s|/etc/nginx/tls/wms-key.pem|$scratch/tls.key|" \
   -e "s|/var/log/nginx/|$scratch/|g" \
   -e "s|127.0.0.1:1900/|127.0.0.1:$SERVER_PORT/|" deploy/nginx-wms.conf > "$scratch/site.conf"
+# 验收实例不能继承发行版的系统日志及临时目录，始终以当前用户运行。
+mkdir -p "$scratch"/{client-body,proxy,fastcgi,uwsgi,scgi}
 cat > "$scratch/nginx.conf" <<NGINX
 pid $scratch/nginx.pid;
 error_log $scratch/nginx-start.log warn;
 events {}
 http {
   include "$mime_types";
+  access_log $scratch/nginx-access.log;
+  client_body_temp_path $scratch/client-body;
+  proxy_temp_path $scratch/proxy;
+  fastcgi_temp_path $scratch/fastcgi;
+  uwsgi_temp_path $scratch/uwsgi;
+  scgi_temp_path $scratch/scgi;
   include $scratch/site.conf;
 }
 NGINX
-"$nginx_bin" -c "$scratch/nginx.conf" -t
-"$nginx_bin" -c "$scratch/nginx.conf"
+"$nginx_bin" "${nginx_args[@]}" -t
+"$nginx_bin" "${nginx_args[@]}"
+nginx_started=true
 
 export SPRING_PROFILES_ACTIVE=prod
 export POSTGRES_URL="jdbc:postgresql://127.0.0.1:$PGPORT/$PGDATABASE?currentSchema=public&connectTimeout=5"
