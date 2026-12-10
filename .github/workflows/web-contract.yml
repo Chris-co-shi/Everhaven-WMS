@@ -70,7 +70,12 @@ jobs:
           npm install --global pnpm@10.33.0
           pnpm install --frozen-lockfile
           pnpm api:check-live
-          pnpm type-check
+      - name: 前端数值回归与质量门禁
+        working-directory: web
+        run: |
+          pnpm test
+          pnpm check
+          pnpm build
       - name: 检查相对 PR 基线的不兼容变更
         if: github.event_name == 'pull_request'
         env:

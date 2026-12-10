@@ -13,8 +13,12 @@ const schema = z.object({
     z.object({
       key: z.string(),
       quantity: z
-        .string()
-        .refine((value) => validDecimal(value, rules), 'system.common.invalidDecimal'),
+        .union([z.string(), z.object({ raw: z.string(), locale: z.string() })])
+        .transform((value, ctx) => {
+          if (validDecimal(value, rules)) return value
+          ctx.addIssue({ code: 'custom', message: 'system.common.invalidDecimal' })
+          return z.NEVER
+        }),
     }),
   ),
 })
@@ -38,13 +42,24 @@ const rows = computed((previous?: { key: string }[]) => {
 const verified = ref('')
 const table = ref<HTMLElement>()
 let nextKey = 0
+let pendingFocus: string | undefined
 
-async function add() {
+function add() {
   const key = 'quantity-' + ++nextKey
+  pendingFocus = key
   draft.pushFieldValue('lines', { key, quantity: '' })
   verified.value = ''
+}
+
+// Vxe 的行渲染可能晚于表单的 nextTick；等目标单元格真正挂载后再聚焦。
+async function focusAddedRow(key: string, element: unknown) {
+  if (pendingFocus !== key || !(element instanceof HTMLElement)) return
   await nextTick()
-  document.getElementById(key)?.focus()
+  if (pendingFocus !== key || !element.isConnected) return
+  const input = element.querySelector<HTMLInputElement>('input[inputmode="decimal"]')
+  if (!input) return
+  pendingFocus = undefined
+  input.focus()
 }
 
 function remove(index: number) {
@@ -53,6 +68,9 @@ function remove(index: number) {
 }
 
 function advance(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  event.stopPropagation()
   const fields = Array.from(
     table.value?.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]') ?? [],
   )
@@ -75,25 +93,31 @@ function advance(event: KeyboardEvent) {
       <VxeTable :data="rows" :row-config="{ keyField: 'key', useKey: true }">
         <VxeColumn :title="t('stage5.grid.quantity')" min-width="220">
           <template #default="{ row, rowIndex }">
-            <draft.Field :name="`lines[${rowIndex}].quantity`" v-slot="{ field }">
-              <EverHavenDecimalInput
-                :id="row.key"
-                :aria-label="t('stage5.grid.quantity') + ' ' + (rowIndex + 1)"
-                :model-value="field.state.value"
-                v-bind="rules"
-                :error="
-                  field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined
-                "
-                @blur="field.handleBlur"
-                @keydown.enter.prevent="advance"
-                @update:model-value="
-                  (value) => {
-                    field.handleChange(value)
-                    verified = ''
-                  }
-                "
-              />
-            </draft.Field>
+            <div :ref="(element) => focusAddedRow(row.key, element)">
+              <draft.Field
+                :key="row.key + ':' + rowIndex"
+                :name="`lines[${rowIndex}].quantity`"
+                v-slot="{ field }"
+              >
+                <EverHavenDecimalInput
+                  :id="row.key"
+                  :aria-label="t('stage5.grid.quantity') + ' ' + (rowIndex + 1)"
+                  :model-value="field.state.value"
+                  v-bind="rules"
+                  :error="
+                    field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined
+                  "
+                  @blur="field.handleBlur"
+                  @keydown.enter="advance"
+                  @update:model-value="
+                    (value) => {
+                      field.handleChange(value)
+                      verified = ''
+                    }
+                  "
+                />
+              </draft.Field>
+            </div>
           </template>
         </VxeColumn>
         <VxeColumn :title="t('common.actions')" width="148">

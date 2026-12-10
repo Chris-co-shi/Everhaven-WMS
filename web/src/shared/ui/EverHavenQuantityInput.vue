@@ -2,16 +2,16 @@
 import { computed } from 'vue'
 import { useLocale } from '../i18n/locale'
 import EverHavenDecimalInput from './EverHavenDecimalInput.vue'
-import { validDecimal } from './decimal'
+import { validDecimal, type DecimalDraft } from './decimal'
 
-/** 数量始终按 Decimal String 传递；单位合法性与换算由业务层决定。 */
+/** 合法数量按 Decimal String 传递；非法草稿须在提交前拒绝，单位换算由业务层决定。 */
 export interface QuantityUnit {
   value: string
   label: string
 }
 const props = withDefaults(
   defineProps<{
-    modelValue: string
+    modelValue: DecimalDraft
     unitValue: string
     units: readonly QuantityUnit[]
     label: string
@@ -28,7 +28,7 @@ const props = withDefaults(
   {},
 )
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
+  'update:modelValue': [value: DecimalDraft]
   'update:unitValue': [value: string]
 }>()
 const { tForOwner } = useLocale()
