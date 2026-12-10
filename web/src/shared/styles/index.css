@@ -13,20 +13,20 @@
   }
 
   body {
-    color: var(--mom-color-text-primary);
-    background: var(--mom-color-bg-canvas);
-    font-family: var(--mom-font-family-ui);
-    font-size: var(--mom-font-size-body);
-    line-height: var(--mom-line-height-body);
+    color: var(--everhaven-color-text-primary);
+    background: var(--everhaven-color-bg-canvas);
+    font-family: var(--everhaven-font-family-ui);
+    font-size: var(--everhaven-font-size-body);
+    line-height: var(--everhaven-line-height-body);
   }
 
   :focus-visible {
-    outline: var(--mom-focus-ring-width) solid var(--mom-color-brand);
+    outline: var(--everhaven-focus-ring-width) solid var(--everhaven-color-brand);
     outline-offset: 2px;
   }
 
   ::selection {
-    color: var(--mom-color-text-primary);
-    background: color-mix(in srgb, var(--mom-color-brand) 24%, transparent);
+    color: var(--everhaven-color-text-primary);
+    background: color-mix(in srgb, var(--everhaven-color-brand) 24%, transparent);
   }
 }

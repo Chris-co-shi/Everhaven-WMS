@@ -5,13 +5,13 @@
 }
 
 .menu-management-table :is(th, td) {
-  padding: var(--mom-space-3) var(--mom-space-4);
-  border-bottom: 1px solid var(--mom-color-border);
+  padding: var(--everhaven-space-3) var(--everhaven-space-4);
+  border-bottom: 1px solid var(--everhaven-color-border);
   text-align: start;
 }
 
 .menu-management-table thead {
-  background: var(--mom-color-bg-subtle);
+  background: var(--everhaven-color-bg-subtle);
 }
 
 .menu-management-table tbody tr:last-child td {
@@ -21,12 +21,12 @@
 .menu-editor {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: var(--mom-space-4);
+  gap: var(--everhaven-space-4);
 }
 
 .menu-editor label {
   display: grid;
-  gap: var(--mom-space-2);
+  gap: var(--everhaven-space-2);
   min-width: 0;
 }
 

@@ -6,63 +6,64 @@
 }
 
 .everhaven-ui-button {
+  height: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--mom-space-2);
-  min-height: 36px;
-  padding: 0 var(--mom-space-4);
+  gap: var(--everhaven-space-2);
+  min-height: var(--everhaven-control-height-default);
+  padding: 0 var(--everhaven-space-4);
   border: 1px solid transparent;
-  border-radius: var(--mom-radius-control);
-  background: var(--mom-color-brand);
-  color: var(--mom-color-text-inverse);
-  font-size: var(--mom-font-size-sm);
+  border-radius: var(--everhaven-radius-control);
+  background: var(--everhaven-color-brand);
+  color: var(--everhaven-color-text-inverse);
+  font-size: var(--everhaven-font-size-sm);
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--mom-motion-fast),
-    border-color var(--mom-motion-fast),
-    box-shadow var(--mom-motion-fast),
-    transform var(--mom-motion-fast);
+    background-color var(--everhaven-motion-fast),
+    border-color var(--everhaven-motion-fast),
+    box-shadow var(--everhaven-motion-fast),
+    transform var(--everhaven-motion-fast);
 }
 .everhaven-ui-button:not(:disabled):hover {
-  background: var(--mom-color-brand-hover);
+  background: var(--everhaven-color-brand-hover);
 }
 .everhaven-ui-button:disabled {
-  opacity: var(--mom-control-disabled-opacity);
+  opacity: var(--everhaven-control-disabled-opacity);
   cursor: not-allowed;
 }
 .everhaven-ui-button--outline {
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-color-text-primary);
-  border-color: var(--mom-color-border);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-color-text-primary);
+  border-color: var(--everhaven-color-border);
 }
 .everhaven-ui-button--outline:not(:disabled):hover {
-  background: var(--mom-color-bg-subtle);
-  border-color: var(--mom-color-brand);
+  background: var(--everhaven-color-bg-subtle);
+  border-color: var(--everhaven-color-brand);
 }
 .everhaven-ui-button--ghost {
   background: transparent;
-  color: var(--mom-color-brand);
+  color: var(--everhaven-color-brand);
 }
 .everhaven-ui-button--ghost:not(:disabled):hover {
-  background: color-mix(in srgb, var(--mom-color-brand) 8%, transparent);
+  background: color-mix(in srgb, var(--everhaven-color-brand) 8%, transparent);
 }
 .everhaven-ui-button--destructive {
-  background: var(--mom-color-danger);
-  color: var(--mom-ref-white);
+  background: var(--everhaven-color-danger);
+  color: var(--everhaven-ref-white);
 }
 .everhaven-ui-button--destructive:not(:disabled):hover {
-  background: color-mix(in srgb, var(--mom-color-danger) 88%, black);
+  background: color-mix(in srgb, var(--everhaven-color-danger) 88%, black);
 }
 .everhaven-ui-button--large {
-  min-height: 46px;
-  padding-inline: var(--mom-space-6);
+  min-height: var(--everhaven-control-height-large);
+  padding-inline: var(--everhaven-space-6);
 }
 .everhaven-ui-button--icon {
-  width: 36px;
+  width: var(--everhaven-control-height-default);
   padding: 0;
 }
 .everhaven-ui-button--block {
@@ -71,84 +72,85 @@
 
 .everhaven-ui-input,
 .everhaven-ui-select {
+  height: auto;
   width: 100%;
   min-width: 0;
-  min-height: 38px;
-  padding: 0 var(--mom-space-3);
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-control);
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-color-text-primary);
+  min-height: var(--everhaven-control-height-default);
+  padding: 0 var(--everhaven-space-3);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-control);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-color-text-primary);
   outline: none;
   transition:
-    border-color var(--mom-motion-fast),
-    box-shadow var(--mom-motion-fast);
+    border-color var(--everhaven-motion-fast),
+    box-shadow var(--everhaven-motion-fast);
 }
 .everhaven-ui-input::placeholder {
-  color: var(--mom-color-text-secondary);
+  color: var(--everhaven-color-text-secondary);
   opacity: 0.8;
 }
 .everhaven-ui-input:hover:not(:disabled),
 .everhaven-ui-select:hover:not([data-disabled]) {
-  border-color: var(--mom-color-brand);
+  border-color: var(--everhaven-color-brand);
 }
 .everhaven-ui-input:focus-visible,
 .everhaven-ui-select:focus-visible,
 .everhaven-ui-checkbox:focus-visible,
 .everhaven-ui-button:focus-visible {
-  outline: var(--mom-focus-ring-width) solid var(--mom-color-brand);
+  outline: var(--everhaven-focus-ring-width) solid var(--everhaven-color-brand);
   outline-offset: 2px;
 }
 .everhaven-ui-input:disabled,
 .everhaven-ui-select[data-disabled] {
-  opacity: var(--mom-control-disabled-opacity);
+  opacity: var(--everhaven-control-disabled-opacity);
   cursor: not-allowed;
 }
 .everhaven-ui-input--large {
-  min-height: 46px;
+  min-height: var(--everhaven-control-height-large);
 }
 .everhaven-ui-textarea {
   min-height: 96px;
-  padding: var(--mom-space-3);
+  padding: var(--everhaven-space-3);
   resize: vertical;
 }
 .everhaven-ui-select {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mom-space-2);
+  gap: var(--everhaven-space-2);
   text-align: left;
   cursor: pointer;
 }
 .everhaven-ui-select__content {
-  z-index: var(--mom-z-popover);
+  z-index: var(--everhaven-z-popover);
   min-width: var(--reka-select-trigger-width);
   max-height: min(340px, var(--reka-select-content-available-height));
   overflow: hidden;
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-surface);
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-color-text-primary);
-  box-shadow: var(--mom-shadow-overlay);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-surface);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-color-text-primary);
+  box-shadow: var(--everhaven-shadow-overlay);
 }
 .everhaven-ui-select__viewport {
-  padding: var(--mom-space-1);
+  padding: var(--everhaven-space-1);
 }
 .everhaven-ui-select__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mom-space-4);
-  min-height: 36px;
-  padding: 0 var(--mom-space-3);
-  border-radius: var(--mom-radius-control);
-  font-size: var(--mom-font-size-sm);
+  gap: var(--everhaven-space-4);
+  min-height: var(--everhaven-control-height-default);
+  padding: 0 var(--everhaven-space-3);
+  border-radius: var(--everhaven-radius-control);
+  font-size: var(--everhaven-font-size-sm);
   cursor: pointer;
   outline: none;
 }
 .everhaven-ui-select__item[data-highlighted] {
-  background: var(--mom-color-bg-subtle);
-  color: var(--mom-color-brand);
+  background: var(--everhaven-color-bg-subtle);
+  color: var(--everhaven-color-brand);
 }
 .everhaven-ui-checkbox {
   display: inline-flex;
@@ -157,18 +159,18 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-control);
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-ref-white);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-control);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-ref-white);
   cursor: pointer;
 }
 .everhaven-ui-checkbox[data-state='checked'] {
-  background: var(--mom-color-brand);
-  border-color: var(--mom-color-brand);
+  background: var(--everhaven-color-brand);
+  border-color: var(--everhaven-color-brand);
 }
 .everhaven-ui-checkbox[data-disabled] {
-  opacity: var(--mom-control-disabled-opacity);
+  opacity: var(--everhaven-control-disabled-opacity);
   cursor: not-allowed;
 }
 .everhaven-ui-spinner {
@@ -188,9 +190,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--mom-space-3);
-  background: color-mix(in srgb, var(--mom-color-bg-surface) 82%, transparent);
-  color: var(--mom-color-brand);
+  gap: var(--everhaven-space-3);
+  background: color-mix(in srgb, var(--everhaven-color-bg-surface) 82%, transparent);
+  color: var(--everhaven-color-brand);
   font-weight: 600;
   backdrop-filter: blur(3px);
 }
@@ -212,66 +214,65 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: var(--mom-control-height-default);
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-control);
-  background: var(--mom-color-bg-surface);
+  min-height: var(--everhaven-control-height-default);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-control);
+  background: var(--everhaven-color-bg-surface);
 }
 .everhaven-reference-select__anchor:focus-within {
-  outline: 2px solid var(--mom-color-brand);
+  outline: 2px solid var(--everhaven-color-brand);
   outline-offset: 2px;
 }
 .everhaven-reference-select__input {
   min-width: 0;
   flex: 1;
   border: 0;
-  padding: 0 var(--mom-space-3);
+  padding: 0 var(--everhaven-space-3);
   background: transparent;
-  color: var(--mom-color-text-primary);
+  color: var(--everhaven-color-text-primary);
   outline: 0;
 }
 .everhaven-reference-select__clear {
-  margin-right: var(--mom-space-2);
+  margin-right: var(--everhaven-space-2);
   border: 0;
   background: transparent;
-  color: var(--mom-color-text-secondary);
+  color: var(--everhaven-color-text-secondary);
   cursor: pointer;
 }
 .everhaven-reference-select__content {
-  z-index: var(--mom-z-popover);
+  z-index: var(--everhaven-z-popover);
   min-width: var(--reka-combobox-trigger-width);
-  max-height: 320px;
+  max-height: min(20rem, var(--reka-combobox-content-available-height, 20rem));
   overflow: auto;
-  padding: var(--mom-space-2);
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-surface);
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-color-text-primary);
-  box-shadow: var(--mom-shadow-overlay);
+  padding: var(--everhaven-space-2);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-surface);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-color-text-primary);
+  box-shadow: var(--everhaven-shadow-overlay);
 }
 .everhaven-reference-select__content p {
-  margin: var(--mom-space-2);
-  color: var(--mom-color-text-secondary);
+  margin: var(--everhaven-space-2);
+  color: var(--everhaven-color-text-secondary);
 }
 .everhaven-reference-select__item {
   display: grid;
   gap: 2px;
-  padding: var(--mom-space-2) var(--mom-space-3);
-  border-radius: var(--mom-radius-control);
+  padding: var(--everhaven-space-2) var(--everhaven-space-3);
+  border-radius: var(--everhaven-radius-control);
   cursor: pointer;
 }
 .everhaven-reference-select__item small {
-  color: var(--mom-color-text-secondary);
+  color: var(--everhaven-color-text-secondary);
 }
 .everhaven-reference-select__item[data-highlighted] {
   outline: none;
-  background: var(--mom-color-bg-subtle);
+  background: var(--everhaven-color-bg-subtle);
 }
-.everhaven-reference-select__more,
 .everhaven-reference-select__feedback button {
   border: 0;
   background: transparent;
-  color: var(--mom-color-brand);
+  color: var(--everhaven-color-brand);
   cursor: pointer;
 }
 .everhaven-quantity-input {
@@ -280,27 +281,27 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: var(--mom-control-height-default);
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-control);
-  background: var(--mom-color-bg-surface);
-  color: var(--mom-color-text-primary);
+  min-height: var(--everhaven-control-height-default);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-control);
+  background: var(--everhaven-color-bg-surface);
+  color: var(--everhaven-color-text-primary);
 }
 .everhaven-quantity-input:focus-within {
-  outline: 2px solid var(--mom-color-brand);
+  outline: 2px solid var(--everhaven-color-brand);
   outline-offset: 2px;
 }
 .everhaven-quantity-input--invalid {
-  border-color: var(--mom-color-danger);
+  border-color: var(--everhaven-color-danger);
 }
 .everhaven-quantity-input--disabled {
-  opacity: var(--mom-control-disabled-opacity);
+  opacity: var(--everhaven-control-disabled-opacity);
 }
 .everhaven-quantity-input__number {
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 var(--mom-space-3);
+  padding: 0 var(--everhaven-space-3);
   border: 0;
   outline: 0;
   background: transparent;
@@ -311,7 +312,7 @@
   flex: 0 0 auto;
   max-width: 42%;
   min-height: 32px;
-  padding: 0 var(--mom-space-3) 0 var(--mom-space-2);
+  padding: 0 var(--everhaven-space-3) 0 var(--everhaven-space-2);
   border: 0;
   outline: 0;
   background: transparent;
@@ -326,6 +327,28 @@
   position: absolute;
   top: 100%;
   margin: 2px 0 0;
-  color: var(--mom-color-danger);
-  font-size: var(--mom-font-size-xs);
+  color: var(--everhaven-color-danger);
+  font-size: var(--everhaven-font-size-xs);
+}
+
+.everhaven-form-section {
+  display: grid;
+  gap: var(--everhaven-form-gap);
+}
+
+.everhaven-form-field {
+  display: grid;
+  gap: var(--everhaven-space-1);
+  min-width: 0;
+}
+
+.everhaven-form-field label {
+  font-weight: 600;
+}
+
+.everhaven-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--everhaven-toolbar-gap);
+  justify-content: flex-end;
 }

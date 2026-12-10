@@ -1,0 +1,16 @@
+.everhaven-data-table {
+  --vxe-ui-font-family: var(--everhaven-font-family-ui);
+  --vxe-ui-font-size-default: var(--everhaven-font-size-sm);
+  --vxe-ui-font-color: var(--everhaven-color-text-primary);
+  --vxe-ui-font-primary-color: var(--everhaven-color-brand);
+  --vxe-ui-layout-background-color: var(--everhaven-color-bg-surface);
+  --vxe-ui-table-border-color: var(--everhaven-color-border);
+  --vxe-ui-table-header-font-color: var(--everhaven-color-text-secondary);
+  --vxe-ui-table-header-background-color: var(--everhaven-color-bg-subtle);
+  --vxe-ui-table-row-hover-background-color: var(--everhaven-color-bg-subtle);
+  --vxe-ui-table-row-height-default: var(--everhaven-table-row-height);
+  --vxe-ui-table-row-line-height: var(--everhaven-line-height-body);
+  --vxe-ui-table-resizable-line-color: var(--everhaven-color-border-strong);
+  --vxe-ui-table-column-icon-border-color: var(--everhaven-color-text-muted);
+  min-width: 0;
+}

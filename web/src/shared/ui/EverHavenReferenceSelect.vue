@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
-import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxRoot } from 'reka-ui'
+import {
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxPortal,
+  ComboboxRoot,
+} from 'reka-ui'
 import { useLocale } from '../i18n/locale'
 
 /** 业务对象只读摘要；组件只负责交互，不持有任何领域 API。 */
@@ -20,6 +27,7 @@ const props = withDefaults(
     search: (keyword: string, page: number, signal: AbortSignal) => Promise<ReferencePage>
     resolve: (id: string, signal: AbortSignal) => Promise<ReferenceOption>
     parentKey?: string
+    scopeKey?: string | number
     disabled?: boolean
     placeholder?: string
     emptyText?: string
@@ -45,6 +53,9 @@ const loading = ref(false),
   resolving = ref(false),
   resolveError = ref(false)
 let listController: AbortController | undefined, detailController: AbortController | undefined
+let debounce: ReturnType<typeof setTimeout> | undefined
+let failedPage = 1
+const more = Object.freeze({})
 let listSequence = 0,
   detailSequence = 0
 const hasMore = computed(() => page.value < totalPages.value)
@@ -64,19 +75,32 @@ async function load(nextPage = 1): Promise<void> {
   try {
     const result = await props.search(keyword.value.trim(), nextPage, controller.signal)
     if (current !== listSequence || controller.signal.aborted) return
-    options.value = nextPage === 1 ? result.records : [...options.value, ...result.records]
+    const existing = new Set(options.value.map((option) => option.id))
+    options.value =
+      nextPage === 1
+        ? result.records
+        : [...options.value, ...result.records.filter((option) => !existing.has(option.id))]
     page.value = nextPage
     totalPages.value = result.totalPages
   } catch {
-    if (current === listSequence && !controller.signal.aborted) error.value = true
+    if (current === listSequence && !controller.signal.aborted) {
+      failedPage = nextPage
+      error.value = true
+    }
   } finally {
     if (current === listSequence) loading.value = false
   }
 }
-async function resolveSelected(id: string): Promise<void> {
-  const current = ++detailSequence
+function cancelResolve() {
+  ++detailSequence
   detailController?.abort()
   resolveError.value = false
+  resolving.value = false
+}
+
+async function resolveSelected(id: string): Promise<void> {
+  cancelResolve()
+  const current = detailSequence
   if (!id) {
     selected.value = undefined
     return
@@ -96,53 +120,72 @@ async function resolveSelected(id: string): Promise<void> {
     if (current === detailSequence) resolving.value = false
   }
 }
+function resetSearch() {
+  clearTimeout(debounce)
+  listController?.abort()
+  ++listSequence
+  loading.value = false
+  error.value = false
+  options.value = []
+  page.value = 0
+  totalPages.value = 1
+}
+
 function onSearch(value: string): void {
+  resetSearch()
   keyword.value = value
   open.value = true
-  void load()
+  loading.value = true
+  debounce = setTimeout(() => void load(), 250)
+}
+
+function toggleOpen(value: boolean) {
+  open.value = value
+  if (!value) {
+    resetSearch()
+    keyword.value = ''
+  } else if (!page.value && !loading.value) {
+    void load()
+  }
 }
 function onInput(event: Event): void {
+  if (event instanceof InputEvent && event.isComposing) return
   onSearch((event.target as HTMLInputElement).value)
 }
+
 function onSelect(value: unknown): void {
-  const id = String(value ?? '')
-  if (!id) return
-  selected.value = options.value.find((option) => option.id === id)
-  emit('update:modelValue', id)
-  open.value = false
+  if (typeof value !== 'string' || !value) return
+  cancelResolve()
+  selected.value = options.value.find((option) => option.id === value)
+  emit('update:modelValue', value)
+  toggleOpen(false)
 }
 function clear(): void {
+  cancelResolve()
   selected.value = undefined
   keyword.value = ''
   emit('update:modelValue', '')
-  void load()
+  resetSearch()
+  if (open.value) void load()
 }
 watch(
   () => props.modelValue,
   (value) => {
-    void resolveSelected(value)
+    if (!value || selected.value?.id !== value) void resolveSelected(value)
   },
   { immediate: true },
 )
 watch(
-  () => props.parentKey,
-  (value, previous) => {
-    if (value === previous) return
-    listController?.abort()
-    ++listSequence
-    options.value = []
-    page.value = 0
-    keyword.value = ''
-    detailController?.abort()
-    ++detailSequence
-    selected.value = undefined
-    resolving.value = false
-    resolveError.value = false
+  () => [props.parentKey, props.scopeKey, props.disabled] as const,
+  ([parent, scope], [previousParent, previousScope]) => {
+    toggleOpen(false)
+    if (parent === previousParent && scope === previousScope) return
+    void resolveSelected('')
     if (props.modelValue) emit('update:modelValue', '')
-    if (open.value) void load()
   },
 )
 onScopeDispose(() => {
+  clearTimeout(debounce)
   listController?.abort()
   detailController?.abort()
 })
@@ -158,21 +201,16 @@ onScopeDispose(() => {
       :reset-model-value-on-clear="false"
       :open-on-focus="true"
       @update:model-value="onSelect"
-      @update:open="
-        (value) => {
-          open = value
-          if (value && !page) load()
-        }
-      "
+      @update:open="toggleOpen"
     >
       <ComboboxAnchor class="everhaven-reference-select__anchor">
         <ComboboxInput
-          :key="selected?.id"
           class="everhaven-reference-select__input"
           :aria-label="label"
           :placeholder="placeholder || label"
-          :display-value="displayValue"
+          :model-value="open ? keyword : displayValue(modelValue)"
           @input="onInput"
+          @compositionend="onInput"
         />
         <button
           v-if="modelValue"
@@ -185,43 +223,44 @@ onScopeDispose(() => {
           ×
         </button>
       </ComboboxAnchor>
-      <ComboboxContent
-        class="everhaven-reference-select__content"
-        position="popper"
-        :side-offset="5"
-      >
-        <p v-if="loading || resolving" role="status">
-          {{ uiText(loadingText, 'system.common.loading') }}
-        </p>
-        <div v-if="error" role="alert" class="everhaven-reference-select__feedback">
-          {{ uiText(errorText, 'system.common.loadFailed') }}
-          <button type="button" @click="load(page || 1)">
-            {{ uiText(retryText, 'system.common.retry') }}
-          </button>
-        </div>
-        <template v-else>
-          <p v-if="!loading && !options.length">
-            {{ uiText(emptyText, 'system.common.noResults') }}
+      <ComboboxPortal>
+        <ComboboxContent
+          class="everhaven-reference-select__content"
+          position="popper"
+          :side-offset="5"
+        >
+          <p v-if="loading || resolving" role="status">
+            {{ uiText(loadingText, 'system.common.loading') }}
           </p>
-          <ComboboxItem
-            v-for="option in options"
-            :key="option.id"
-            :value="option.id"
-            class="everhaven-reference-select__item"
-          >
-            <span>{{ option.name }}</span><small>{{ option.code }}</small>
-          </ComboboxItem>
-          <button
-            v-if="hasMore && !loading"
-            type="button"
-            data-testid="reference-more"
-            class="everhaven-reference-select__more"
-            @click.prevent="load(page + 1)"
-          >
-            {{ uiText(moreText, 'system.common.loadMore') }}
-          </button>
-        </template>
-      </ComboboxContent>
+          <div v-if="error" role="alert" class="everhaven-reference-select__feedback">
+            {{ uiText(errorText, 'system.common.loadFailed') }}
+            <button type="button" @click="load(failedPage)">
+              {{ uiText(retryText, 'system.common.retry') }}
+            </button>
+          </div>
+          <template v-else>
+            <p v-if="!loading && !options.length">
+              {{ uiText(emptyText, 'system.common.noResults') }}
+            </p>
+            <ComboboxItem
+              v-for="option in options"
+              :key="option.id"
+              :value="option.id"
+              class="everhaven-reference-select__item"
+            >
+              <span>{{ option.name }}</span><small>{{ option.code }}</small>
+            </ComboboxItem>
+            <ComboboxItem
+              v-if="hasMore && !loading"
+              :value="more"
+              class="everhaven-reference-select__item"
+              @select.prevent="load(page + 1)"
+            >
+              {{ uiText(moreText, 'system.common.loadMore') }}
+            </ComboboxItem>
+          </template>
+        </ComboboxContent>
+      </ComboboxPortal>
     </ComboboxRoot>
     <div v-if="resolveError" class="everhaven-reference-select__feedback" role="alert">
       {{ uiText(errorText, 'system.common.loadFailed') }}

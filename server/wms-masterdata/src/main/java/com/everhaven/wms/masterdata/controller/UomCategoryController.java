@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -45,7 +46,7 @@ public class UomCategoryController {
     /**
      * 从 JSON 请求体绑定 Core 分页请求并查询分类。
      *
-     * @param query 分页请求，`params` 可传空对象
+     * @param query 分页请求，`params` 可传空对象，筛选及排序由后端执行
      * @return 分类记录及分页信息
      */
     @PostMapping("/page")
@@ -55,8 +56,9 @@ public class UomCategoryController {
     }
 
     @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable("id") Long id) {
-        service.delete(id);
+    public Result<Void> delete(@PathVariable("id") Long id,
+                               @RequestParam(name = "expectedRevision", required = false) Integer expectedRevision) {
+        service.delete(id, expectedRevision);
         return Result.success();
     }
 }

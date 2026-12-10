@@ -157,16 +157,20 @@ async function reload() {
 </script>
 
 <template>
-  <section class="mx-auto w-full max-w-3xl rounded-lg border p-6">
-    <h1 class="mb-6 text-xl font-semibold">
+  <section class="mx-auto w-full max-w-3xl rounded-lg border border-border bg-surface p-6">
+    <h1 class="mb-6 text-page-title font-semibold">
       {{ t(system ? 'navigation.preferences-defaults' : 'navigation.preferences') }}
     </h1>
     <p v-if="isError || options.isError.value" role="alert">{{ t('preferences.loadFailed') }}</p>
-    <form v-else-if="data && options.data.value" @submit.prevent="save('save')">
+    <form
+      v-else-if="data && options.data.value"
+      class="everhaven-form-section"
+      @submit.prevent="save('save')"
+    >
       <div
         v-for="field in fieldList"
         :key="field"
-        class="mb-4 grid gap-2 sm:grid-cols-[12rem_1fr] sm:items-center"
+        class="grid gap-2 sm:grid-cols-[12rem_1fr] sm:items-center"
       >
         <label :for="`preference-${field}`">{{ t(`preferences.${field}`) }}</label>
         <div>
@@ -207,7 +211,7 @@ async function reload() {
           </p>
         </div>
       </div>
-      <div class="mt-6 flex flex-wrap gap-2">
+      <div class="everhaven-form-actions">
         <EverHavenButton type="submit" :disabled="!canSave || mutation.isPending.value">{{
           t('common.save')
         }}</EverHavenButton>

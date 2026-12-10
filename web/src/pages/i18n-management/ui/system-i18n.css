@@ -1,24 +1,24 @@
 .system-fields {
   display: grid;
-  gap: var(--mom-space-3);
+  gap: var(--everhaven-space-3);
 }
 
 .system-fields label {
   display: grid;
-  gap: var(--mom-space-1);
+  gap: var(--everhaven-space-1);
 }
 
 .system-flags,
 .system-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mom-space-3);
+  gap: var(--everhaven-space-3);
 }
 
 .system-flags label {
   display: flex;
   align-items: center;
-  gap: var(--mom-space-2);
+  gap: var(--everhaven-space-2);
 }
 
 .system-actions {
@@ -32,12 +32,13 @@
 }
 
 .system-table :is(th, td) {
-  padding: var(--mom-space-3);
-  border-bottom: 1px solid var(--mom-color-border);
+  height: var(--everhaven-table-row-height);
+  padding: var(--everhaven-space-3);
+  border-bottom: 1px solid var(--everhaven-color-border);
   text-align: start;
   overflow-wrap: anywhere;
 }
 
 .system-table thead {
-  background: var(--mom-color-bg-subtle);
+  background: var(--everhaven-color-bg-subtle);
 }

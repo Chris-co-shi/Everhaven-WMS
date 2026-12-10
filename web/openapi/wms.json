@@ -6211,6 +6211,15 @@
               "type": "string",
               "pattern": "^-?[0-9]+$"
             }
+          },
+          {
+            "in": "query",
+            "name": "expectedRevision",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -7491,7 +7500,46 @@
           "message"
         ]
       },
-      "com.everhaven.wms.masterdata.dto.UomCategoryPageParams": {},
+      "com.everhaven.wms.masterdata.dto.UomCategoryPageParams": {
+        "type": "object",
+        "properties": {
+          "descending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CODE",
+                  "NAME",
+                  "REVISION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "com.everhaven.wms.masterdata.dto.UomCategoryResponse": {
         "type": "object",
         "properties": {

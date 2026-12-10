@@ -1,97 +1,97 @@
 :root,
 :root[theme-mode='light'] {
   color-scheme: light;
-  --mom-color-bg-canvas: var(--mom-ref-slate-50);
-  --mom-color-bg-surface: var(--mom-ref-white);
-  --mom-color-bg-subtle: var(--mom-ref-slate-100);
-  --mom-color-bg-elevated: var(--mom-ref-white);
-  --mom-color-text-primary: var(--mom-ref-slate-900);
-  --mom-color-text-secondary: var(--mom-ref-slate-600);
-  --mom-color-text-muted: var(--mom-ref-slate-500);
-  --mom-color-text-inverse: var(--mom-ref-white);
-  --mom-color-border: var(--mom-ref-slate-200);
-  --mom-color-border-strong: var(--mom-ref-slate-300);
-  --mom-color-brand: var(--mom-ref-teal-600);
-  --mom-color-brand-hover: var(--mom-ref-teal-700);
-  --mom-color-accent: var(--mom-ref-teal-400);
-  --mom-color-success: var(--mom-ref-green-600);
-  --mom-color-warning: var(--mom-ref-amber-700);
-  --mom-color-danger: var(--mom-ref-red-600);
-  --mom-color-info: var(--mom-ref-blue-600);
-  --mom-color-offline: var(--mom-ref-grey-600);
-  --mom-color-overlay-scrim: rgb(13 23 31 / 54%);
-  --mom-shadow-overlay: 0 16px 40px rgb(23 36 46 / 14%);
-  --mom-shadow-surface: 0 1px 2px rgb(23 36 46 / 4%);
+  --everhaven-color-bg-canvas: var(--everhaven-ref-slate-50);
+  --everhaven-color-bg-surface: var(--everhaven-ref-white);
+  --everhaven-color-bg-subtle: var(--everhaven-ref-slate-100);
+  --everhaven-color-bg-elevated: var(--everhaven-ref-white);
+  --everhaven-color-text-primary: var(--everhaven-ref-slate-900);
+  --everhaven-color-text-secondary: var(--everhaven-ref-slate-600);
+  --everhaven-color-text-muted: var(--everhaven-ref-slate-500);
+  --everhaven-color-text-inverse: var(--everhaven-ref-white);
+  --everhaven-color-border: var(--everhaven-ref-slate-200);
+  --everhaven-color-border-strong: var(--everhaven-ref-slate-300);
+  --everhaven-color-brand: var(--everhaven-ref-teal-600);
+  --everhaven-color-brand-hover: var(--everhaven-ref-teal-700);
+  --everhaven-color-accent: var(--everhaven-ref-teal-400);
+  --everhaven-color-success: var(--everhaven-ref-green-600);
+  --everhaven-color-warning: var(--everhaven-ref-amber-700);
+  --everhaven-color-danger: var(--everhaven-ref-red-600);
+  --everhaven-color-info: var(--everhaven-ref-blue-600);
+  --everhaven-color-offline: var(--everhaven-ref-grey-600);
+  --everhaven-color-overlay-scrim: rgb(13 23 31 / 54%);
+  --everhaven-shadow-overlay: 0 16px 40px rgb(23 36 46 / 14%);
+  --everhaven-shadow-surface: 0 1px 2px rgb(23 36 46 / 4%);
 }
 
 :root[theme-mode='dark'] {
   color-scheme: dark;
-  --mom-color-bg-canvas: var(--mom-ref-night-950);
-  --mom-color-bg-surface: var(--mom-ref-night-900);
-  --mom-color-bg-subtle: var(--mom-ref-night-800);
-  --mom-color-bg-elevated: color-mix(
+  --everhaven-color-bg-canvas: var(--everhaven-ref-night-950);
+  --everhaven-color-bg-surface: var(--everhaven-ref-night-900);
+  --everhaven-color-bg-subtle: var(--everhaven-ref-night-800);
+  --everhaven-color-bg-elevated: color-mix(
     in srgb,
-    var(--mom-ref-night-900) 88%,
-    var(--mom-ref-night-50)
+    var(--everhaven-ref-night-900) 88%,
+    var(--everhaven-ref-night-50)
   );
-  --mom-color-text-primary: var(--mom-ref-night-50);
-  --mom-color-text-secondary: var(--mom-ref-night-200);
-  --mom-color-text-muted: var(--mom-ref-night-300);
-  --mom-color-text-inverse: var(--mom-ref-night-950);
-  --mom-color-border: var(--mom-ref-night-700);
-  --mom-color-border-strong: var(--mom-ref-night-600);
-  --mom-color-brand: var(--mom-ref-teal-300);
-  --mom-color-brand-hover: var(--mom-ref-teal-200);
-  --mom-color-accent: var(--mom-ref-mint-400);
-  --mom-color-success: var(--mom-ref-green-300);
-  --mom-color-warning: var(--mom-ref-amber-400);
-  --mom-color-danger: var(--mom-ref-red-300);
-  --mom-color-info: var(--mom-ref-blue-300);
-  --mom-color-offline: var(--mom-ref-grey-300);
-  --mom-color-overlay-scrim: rgb(0 0 0 / 68%);
-  --mom-shadow-overlay: 0 18px 48px rgb(0 0 0 / 42%);
-  --mom-shadow-surface: 0 1px 2px rgb(0 0 0 / 20%);
+  --everhaven-color-text-primary: var(--everhaven-ref-night-50);
+  --everhaven-color-text-secondary: var(--everhaven-ref-night-200);
+  --everhaven-color-text-muted: var(--everhaven-ref-night-300);
+  --everhaven-color-text-inverse: var(--everhaven-ref-night-950);
+  --everhaven-color-border: var(--everhaven-ref-night-700);
+  --everhaven-color-border-strong: var(--everhaven-ref-night-600);
+  --everhaven-color-brand: var(--everhaven-ref-teal-300);
+  --everhaven-color-brand-hover: var(--everhaven-ref-teal-200);
+  --everhaven-color-accent: var(--everhaven-ref-mint-400);
+  --everhaven-color-success: var(--everhaven-ref-green-300);
+  --everhaven-color-warning: var(--everhaven-ref-amber-400);
+  --everhaven-color-danger: var(--everhaven-ref-red-300);
+  --everhaven-color-info: var(--everhaven-ref-blue-300);
+  --everhaven-color-offline: var(--everhaven-ref-grey-300);
+  --everhaven-color-overlay-scrim: rgb(0 0 0 / 68%);
+  --everhaven-shadow-overlay: 0 18px 48px rgb(0 0 0 / 42%);
+  --everhaven-shadow-surface: 0 1px 2px rgb(0 0 0 / 20%);
 }
 
 :root {
-  --mom-font-family-ui: var(--mom-ref-font-sans);
-  --mom-font-family-mono: var(--mom-ref-font-mono);
-  --mom-font-size-xs: 12px;
-  --mom-font-size-sm: 13px;
-  --mom-font-size-body: 14px;
-  --mom-font-size-md: 16px;
-  --mom-font-size-lg: 18px;
-  --mom-font-size-xl: 24px;
-  --mom-font-size-display: 32px;
-  --mom-line-height-xs: 20px;
-  --mom-line-height-body: 22px;
-  --mom-line-height-md: 24px;
-  --mom-line-height-lg: 28px;
-  --mom-line-height-xl: 32px;
-  --mom-line-height-display: 40px;
+  --everhaven-font-family-ui: var(--everhaven-ref-font-sans);
+  --everhaven-font-family-mono: var(--everhaven-ref-font-mono);
+  --everhaven-font-size-xs: 12px;
+  --everhaven-font-size-sm: 13px;
+  --everhaven-font-size-body: 14px;
+  --everhaven-font-size-md: 16px;
+  --everhaven-font-size-lg: 18px;
+  --everhaven-font-size-xl: 24px;
+  --everhaven-font-size-display: 32px;
+  --everhaven-line-height-xs: 20px;
+  --everhaven-line-height-body: 22px;
+  --everhaven-line-height-md: 24px;
+  --everhaven-line-height-lg: 28px;
+  --everhaven-line-height-xl: 32px;
+  --everhaven-line-height-display: 40px;
 
-  --mom-space-1: var(--mom-ref-size-1);
-  --mom-space-2: var(--mom-ref-size-2);
-  --mom-space-3: var(--mom-ref-size-3);
-  --mom-space-4: var(--mom-ref-size-4);
-  --mom-space-5: var(--mom-ref-size-5);
-  --mom-space-6: var(--mom-ref-size-6);
-  --mom-space-8: var(--mom-ref-size-8);
-  --mom-space-10: var(--mom-ref-size-10);
-  --mom-space-12: var(--mom-ref-size-12);
-  --mom-space-16: var(--mom-ref-size-16);
+  --everhaven-space-1: var(--everhaven-ref-size-1);
+  --everhaven-space-2: var(--everhaven-ref-size-2);
+  --everhaven-space-3: var(--everhaven-ref-size-3);
+  --everhaven-space-4: var(--everhaven-ref-size-4);
+  --everhaven-space-5: var(--everhaven-ref-size-5);
+  --everhaven-space-6: var(--everhaven-ref-size-6);
+  --everhaven-space-8: var(--everhaven-ref-size-8);
+  --everhaven-space-10: var(--everhaven-ref-size-10);
+  --everhaven-space-12: var(--everhaven-ref-size-12);
+  --everhaven-space-16: var(--everhaven-ref-size-16);
 
-  --mom-radius-control: var(--mom-ref-radius-2);
-  --mom-radius-surface: var(--mom-ref-radius-3);
-  --mom-radius-overlay: var(--mom-ref-radius-4);
-  --mom-radius-round: var(--mom-ref-radius-round);
-  --mom-motion-fast: var(--mom-ref-motion-fast) ease;
-  --mom-motion-base: var(--mom-ref-motion-base) ease;
-  --mom-motion-slow: var(--mom-ref-motion-slow) ease;
-  --mom-z-content: 0;
-  --mom-z-sticky: 100;
-  --mom-z-overlay: 2000;
-  --mom-z-modal: 2100;
-  --mom-z-popover: 2200;
-  --mom-z-notification: 3000;
+  --everhaven-radius-control: var(--everhaven-ref-radius-2);
+  --everhaven-radius-surface: var(--everhaven-ref-radius-3);
+  --everhaven-radius-overlay: var(--everhaven-ref-radius-4);
+  --everhaven-radius-round: var(--everhaven-ref-radius-round);
+  --everhaven-motion-fast: var(--everhaven-ref-motion-fast) ease;
+  --everhaven-motion-base: var(--everhaven-ref-motion-base) ease;
+  --everhaven-motion-slow: var(--everhaven-ref-motion-slow) ease;
+  --everhaven-z-content: 0;
+  --everhaven-z-sticky: 100;
+  --everhaven-z-overlay: 2000;
+  --everhaven-z-modal: 2100;
+  --everhaven-z-popover: 2200;
+  --everhaven-z-notification: 3000;
 }

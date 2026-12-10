@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useLocale } from '../i18n/locale'
+import EverHavenDecimalInput from './EverHavenDecimalInput.vue'
+import { validDecimal } from './decimal'
 
 /** 数量始终按 Decimal String 传递；单位合法性与换算由业务层决定。 */
 export interface QuantityUnit {
@@ -34,34 +36,7 @@ const unitName = computed(() => props.unitLabel ?? tForOwner('system', 'system.c
 const invalidUnit = computed(
   () => !!props.unitValue && !props.units.some((item) => item.value === props.unitValue),
 )
-function decimalParts(value: string): { integer: bigint; scale: number } | undefined {
-  if (!/^-?\d+(?:\.\d+)?$/.test(value)) return undefined
-  const negative = value.startsWith('-')
-  const [whole, fraction = ''] = (negative ? value.slice(1) : value).split('.')
-  return { integer: BigInt(`${negative ? '-' : ''}${whole}${fraction}`), scale: fraction.length }
-}
-function compareDecimal(left: string, right: string): number | undefined {
-  const a = decimalParts(left),
-    b = decimalParts(right)
-  if (!a || !b) return undefined
-  const scale = Math.max(a.scale, b.scale)
-  const value =
-    a.integer * 10n ** BigInt(scale - a.scale) - b.integer * 10n ** BigInt(scale - b.scale)
-  return value < 0n ? -1 : value > 0n ? 1 : 0
-}
-const invalidQuantity = computed(() => {
-  if (!props.modelValue) return !!props.required
-  const parsed = decimalParts(props.modelValue)
-  return (
-    !parsed ||
-    (props.precision !== undefined && parsed.scale > props.precision) ||
-    (props.min !== undefined && (compareDecimal(props.modelValue, props.min) ?? -1) < 0) ||
-    (props.max !== undefined && (compareDecimal(props.modelValue, props.max) ?? 1) > 0)
-  )
-})
-function updateQuantity(event: Event): void {
-  emit('update:modelValue', (event.target as HTMLInputElement).value)
-}
+const invalidQuantity = computed(() => !validDecimal(props.modelValue, props))
 function updateUnit(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
   if (!props.disabled && !props.unitDisabled && props.units.some((item) => item.value === value))
@@ -77,20 +52,16 @@ function updateUnit(event: Event): void {
       'everhaven-quantity-input--disabled': disabled,
     }"
   >
-    <input
-      class="everhaven-quantity-input__number"
-      type="text"
-      inputmode="decimal"
+    <EverHavenDecimalInput
       :aria-label="label"
-      :aria-invalid="!!error || invalidUnit || invalidQuantity"
-      :value="modelValue"
+      :model-value="modelValue"
       :disabled="disabled"
       :readonly="readonly"
       :required="required"
-      :data-precision="precision"
-      :data-min="min"
-      :data-max="max"
-      @input="updateQuantity"
+      :precision="precision"
+      :min="min"
+      :max="max"
+      @update:model-value="emit('update:modelValue', $event)"
     />
     <select
       class="everhaven-quantity-input__unit"
@@ -102,11 +73,7 @@ function updateUnit(event: Event): void {
     >
       <option v-for="unit in units" :key="unit.value" :value="unit.value">{{ unit.label }}</option>
     </select>
-    <p
-      v-if="error || invalidUnit || invalidQuantity"
-      class="everhaven-quantity-input__error"
-      role="alert"
-    >
+    <p v-if="error || invalidUnit" class="everhaven-quantity-input__error" role="alert">
       {{ error || tForOwner('system', 'system.common.invalidQuantity') }}
     </p>
   </div>

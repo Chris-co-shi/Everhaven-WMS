@@ -1,17 +1,17 @@
 .auth-entry {
   width: min(100%, 480px);
   padding: clamp(20px, 4vw, 40px);
-  border: 1px solid color-mix(in srgb, var(--mom-color-border) 86%, transparent);
-  border-radius: var(--mom-radius-overlay);
-  background: color-mix(in srgb, var(--mom-color-bg-surface) 96%, transparent);
-  box-shadow: var(--mom-shadow-surface);
+  border: 1px solid color-mix(in srgb, var(--everhaven-color-border) 86%, transparent);
+  border-radius: var(--everhaven-radius-overlay);
+  background: color-mix(in srgb, var(--everhaven-color-bg-surface) 96%, transparent);
+  box-shadow: var(--everhaven-shadow-surface);
   backdrop-filter: blur(24px);
 }
 
 .auth-entry__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--mom-space-5);
+  gap: var(--everhaven-space-5);
   align-items: start;
 }
 
@@ -25,7 +25,7 @@
 
 .auth-entry__heading p {
   margin: 0;
-  color: var(--mom-color-text-secondary);
+  color: var(--everhaven-color-text-secondary);
   line-height: 1.7;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .auth-field label {
-  color: var(--mom-color-text-primary);
+  color: var(--everhaven-color-text-primary);
   font-size: 13px;
   font-weight: 600;
 }
@@ -50,51 +50,55 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mom-space-4);
+  gap: var(--everhaven-space-4);
 }
 
 .auth-field__label-row > span {
-  color: var(--mom-color-text-muted);
+  color: var(--everhaven-color-text-muted);
   font-size: 11px;
 }
 
 .auth-field .everhaven-ui-input {
   height: 46px;
-  border-radius: var(--mom-radius-control);
-  background: color-mix(in srgb, var(--mom-color-bg-subtle) 58%, var(--mom-color-bg-surface));
+  border-radius: var(--everhaven-radius-control);
+  background: color-mix(
+    in srgb,
+    var(--everhaven-color-bg-subtle) 58%,
+    var(--everhaven-color-bg-surface)
+  );
   box-shadow: none;
   transition:
-    border-color var(--mom-motion-fast),
-    box-shadow var(--mom-motion-fast),
-    background var(--mom-motion-fast);
+    border-color var(--everhaven-motion-fast),
+    box-shadow var(--everhaven-motion-fast),
+    background var(--everhaven-motion-fast);
 }
 
 .auth-field .everhaven-ui-input:hover {
-  border-color: var(--mom-color-border-strong);
+  border-color: var(--everhaven-color-border-strong);
 }
 
 .auth-field .everhaven-ui-input:focus-visible {
-  border-color: var(--mom-color-brand);
-  background: var(--mom-color-bg-surface);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mom-color-brand) 11%, transparent);
+  border-color: var(--everhaven-color-brand);
+  background: var(--everhaven-color-bg-surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--everhaven-color-brand) 11%, transparent);
 }
 
 .auth-field--error .everhaven-ui-input {
-  border-color: var(--mom-color-danger);
+  border-color: var(--everhaven-color-danger);
 }
 
 .auth-field__error {
-  color: var(--mom-color-danger);
+  color: var(--everhaven-color-danger);
   font-size: 12px;
 }
 
 .auth-entry__submit.everhaven-ui-button {
   height: 48px;
   margin-top: 4px;
-  border-radius: var(--mom-radius-control);
+  border-radius: var(--everhaven-radius-control);
   font-weight: 600;
   letter-spacing: 0.04em;
-  box-shadow: var(--mom-shadow-surface);
+  box-shadow: var(--everhaven-shadow-surface);
 }
 
 .auth-entry__submit.everhaven-ui-button:hover:not(:disabled) {
@@ -107,15 +111,15 @@
   gap: 10px;
   margin-top: 24px;
   padding: 12px 14px;
-  border-radius: var(--mom-radius-surface);
+  border-radius: var(--everhaven-radius-surface);
   font-size: 12px;
   line-height: 1.6;
 }
 
 .auth-entry__error {
   align-items: flex-start;
-  color: var(--mom-color-danger);
-  background: color-mix(in srgb, var(--mom-color-danger) 9%, transparent);
+  color: var(--everhaven-color-danger);
+  background: color-mix(in srgb, var(--everhaven-color-danger) 9%, transparent);
 }
 
 .auth-entry__error > span {
@@ -126,7 +130,7 @@
   place-items: center;
   border: 1px solid currentcolor;
   border-radius: 50%;
-  font-family: var(--mom-font-family-mono);
+  font-family: var(--everhaven-font-family-mono);
   font-size: 10px;
   font-weight: 700;
 }
@@ -136,16 +140,16 @@
 }
 
 .auth-entry__notice {
-  color: var(--mom-color-warning);
-  background: color-mix(in srgb, var(--mom-color-warning) 9%, transparent);
+  color: var(--everhaven-color-warning);
+  background: color-mix(in srgb, var(--everhaven-color-warning) 9%, transparent);
 }
 
 @media (max-width: 40rem) {
   .auth-entry__heading h2 {
-    font-size: var(--mom-font-size-xl);
+    font-size: var(--everhaven-font-size-xl);
   }
   .auth-entry__form {
-    margin-top: var(--mom-space-6);
+    margin-top: var(--everhaven-space-6);
   }
 }
 

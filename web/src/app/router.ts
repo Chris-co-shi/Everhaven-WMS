@@ -79,6 +79,12 @@ const router = createRouter({
           },
         },
         {
+          path: 'masterdata/uom-categories',
+          name: 'uom-categories',
+          component: () => import('@/pages/uom-categories').then((page) => page.UomCategoriesPage),
+          meta: { titleKey: 'navigation.uom-categories', menu: true },
+        },
+        {
           path: ':pathMatch(.*)*',
           component: NotFoundPage,
           meta: { titleKey: 'navigation.notFound' },

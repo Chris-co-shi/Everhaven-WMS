@@ -178,6 +178,18 @@ class WebContractTest {
         var saved = body(request("POST", "/uom-category/save", categoryEdit, token), 200, "success");
         assertEquals(category.get("revision").asInt() + 1, saved.get("revision").asInt());
         body(request("POST", "/uom-category/save", categoryEdit, token), 200, "UOM_CATEGORY_STALE");
+        var duplicate = body(request("POST", "/uom-category/save", Map.of("code", key, "name", "Unit"), token),
+                200, "UOM_CATEGORY_CODE_EXISTS");
+        assertEquals("code", duplicate.get("violations").get(0).get("field").asString());
+        var secondCategory = body(request("POST", "/uom-category/save", Map.of("code", key + ".2", "name", "Unit"), token),
+                200, "success");
+        var categoryPage = body(request("POST", "/uom-category/page", Map.of("pageNo", 1, "pageSize", 1,
+                "params", Map.of("keyword", key.toUpperCase(java.util.Locale.ROOT), "sortBy", "CODE",
+                        "descending", true)), token), 200, "success");
+        assertEquals(2, categoryPage.get("totalPages").asInt());
+        assertEquals(secondCategory.get("id").asString(), categoryPage.get("records").get(0).get("id").asString());
+        body(request("DELETE", "/uom-category/" + saved.get("id").asString() + "?expectedRevision=0",
+                null, token), 200, "UOM_CATEGORY_STALE");
         var profile = body(request("GET", "/auth/admin/users/" + accountId, null, token), 200, "success");
         assertTrue(profile.get("id").isString());
         assertEquals(accountId, profile.get("id").asString());

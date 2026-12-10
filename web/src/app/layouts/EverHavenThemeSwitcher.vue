@@ -43,36 +43,36 @@ function change(value: unknown) {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-round);
-  background: color-mix(in srgb, var(--mom-color-bg-subtle) 72%, transparent);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-round);
+  background: color-mix(in srgb, var(--everhaven-color-bg-subtle) 72%, transparent);
 }
 
 .theme-switcher__option {
   min-width: 42px;
-  height: var(--mom-control-height-compact);
-  padding: 0 var(--mom-space-2);
+  height: var(--everhaven-control-height-compact);
+  padding: 0 var(--everhaven-space-2);
   border: 0;
-  border-radius: var(--mom-radius-round);
-  color: var(--mom-color-text-muted);
+  border-radius: var(--everhaven-radius-round);
+  color: var(--everhaven-color-text-muted);
   background: transparent;
-  font-size: var(--mom-font-size-xs);
+  font-size: var(--everhaven-font-size-xs);
   line-height: 1;
   cursor: pointer;
   transition:
-    color var(--mom-motion-fast),
-    background-color var(--mom-motion-fast),
-    box-shadow var(--mom-motion-fast);
+    color var(--everhaven-motion-fast),
+    background-color var(--everhaven-motion-fast),
+    box-shadow var(--everhaven-motion-fast);
 }
 
 .theme-switcher__option:hover {
-  color: var(--mom-color-text-primary);
+  color: var(--everhaven-color-text-primary);
 }
 
 .theme-switcher__option[aria-checked='true'] {
-  color: var(--mom-color-brand);
-  background: var(--mom-color-bg-surface);
-  box-shadow: var(--mom-shadow-surface);
+  color: var(--everhaven-color-brand);
+  background: var(--everhaven-color-bg-surface);
+  box-shadow: var(--everhaven-shadow-surface);
   font-weight: 600;
 }
 

@@ -3,13 +3,13 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
-  gap: var(--mom-space-4);
-  padding-block: var(--mom-space-2) var(--mom-space-6);
+  gap: var(--everhaven-space-4);
+  padding-block: var(--everhaven-space-2) var(--everhaven-space-6);
 }
 
 .everhaven-management-header h1 {
-  font-size: var(--mom-font-size-xl);
-  line-height: var(--mom-line-height-xl);
+  font-size: var(--everhaven-font-size-xl);
+  line-height: var(--everhaven-line-height-xl);
   font-weight: 600;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -18,25 +18,25 @@
 .everhaven-management-header__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mom-space-2);
+  gap: var(--everhaven-space-2);
 }
 
 .everhaven-list-surface {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-surface);
-  background: var(--mom-color-bg-surface);
-  box-shadow: var(--mom-shadow-surface);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-surface);
+  background: var(--everhaven-color-bg-surface);
+  box-shadow: var(--everhaven-shadow-surface);
 }
 
 .everhaven-list-surface__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mom-space-4);
-  padding: var(--mom-space-4) var(--mom-space-6);
-  border-bottom: 1px solid var(--mom-color-border);
+  gap: var(--everhaven-toolbar-gap);
+  padding: var(--everhaven-toolbar-gap) var(--everhaven-space-6);
+  border-bottom: 1px solid var(--everhaven-color-border);
 }
 
 .everhaven-list-surface__body {
@@ -50,23 +50,23 @@
   width: clamp(220px, 22vw, 320px);
   max-width: 100%;
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--everhaven-control-height-default);
   align-items: center;
-  gap: var(--mom-space-2);
-  padding-inline: var(--mom-space-3);
-  border: 1px solid var(--mom-color-border);
-  border-radius: var(--mom-radius-control);
-  color: var(--mom-color-text-muted);
-  background: var(--mom-color-bg-surface);
+  gap: var(--everhaven-space-2);
+  padding-inline: var(--everhaven-space-3);
+  border: 1px solid var(--everhaven-color-border);
+  border-radius: var(--everhaven-radius-control);
+  color: var(--everhaven-color-text-muted);
+  background: var(--everhaven-color-bg-surface);
 }
 
 .everhaven-crud-search:focus-within {
-  border-color: var(--mom-color-brand);
-  box-shadow: 0 0 0 2px var(--mom-color-brand);
+  border-color: var(--everhaven-color-brand);
+  box-shadow: 0 0 0 2px var(--everhaven-color-brand);
 }
 
 .everhaven-crud-search .everhaven-ui-input {
-  min-height: 34px;
+  min-height: calc(var(--everhaven-control-height-default) - 2px);
   padding: 0;
   border: 0;
   background: transparent;
@@ -82,9 +82,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--mom-space-3);
-  padding: var(--mom-space-3) var(--mom-space-6);
-  border-top: 1px solid var(--mom-color-border);
-  color: var(--mom-color-text-secondary);
-  font-size: var(--mom-font-size-sm);
+  gap: var(--everhaven-space-3);
+  padding: var(--everhaven-space-3) var(--everhaven-space-6);
+  border-top: 1px solid var(--everhaven-color-border);
+  color: var(--everhaven-color-text-secondary);
+  font-size: var(--everhaven-font-size-sm);
 }

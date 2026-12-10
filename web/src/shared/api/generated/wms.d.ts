@@ -927,7 +927,11 @@ export interface components {
             field: string;
             message: string;
         };
-        "com.everhaven.wms.masterdata.dto.UomCategoryPageParams": unknown;
+        "com.everhaven.wms.masterdata.dto.UomCategoryPageParams": {
+            descending?: boolean | null;
+            keyword?: string | null;
+            sortBy?: ("CODE" | "NAME" | "REVISION") | null;
+        };
         "com.everhaven.wms.masterdata.dto.UomCategoryResponse": {
             code: string;
             id: string;
@@ -4551,7 +4555,9 @@ export interface operations {
     };
     delete_uom_category_id: {
         parameters: {
-            query?: never;
+            query?: {
+                expectedRevision?: number;
+            };
             header?: never;
             path: {
                 id: string;

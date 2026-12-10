@@ -3,6 +3,7 @@ package com.everhaven.wms.masterdata.service;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
+import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.masterdata.dto.UomCategoryPageParams;
 import com.everhaven.wms.masterdata.dto.UomCategoryResponse;
 import com.everhaven.wms.masterdata.dto.UomCategorySaveRequest;
@@ -40,7 +41,7 @@ public class UomCategoryService {
     }
 
     /**
-     * 按分类 ID 升序分页查询，并保留 JPA 返回的总数和页数。
+     * 按白名单字段筛选和排序，追加分类 ID 作为稳定排序条件。
      *
      * @param query Core 分页请求，页码从 1 开始，每页最多 100 条
      * @return 映射后的分页响应数据
@@ -48,8 +49,22 @@ public class UomCategoryService {
     public PageResult<UomCategoryResponse> list(PageQuery<UomCategoryPageParams> query) {
         query.validateLimits(100, Integer.MAX_VALUE);
         // Spring Data 的页索引从 0 开始，接口页码从 1 开始。
-        var pageable = PageRequest.of((int) (query.pageNo() - 1), (int) query.pageSize(), Sort.by("id"));
-        var page = repository.findAll(pageable).map(UomCategoryResponse::from);
+        var params = query.params();
+        var sort = Sort.by("id");
+        if (params != null && params.sortBy() != null) {
+            String property = switch (params.sortBy()) {
+                case CODE -> "code";
+                case NAME -> "name";
+                case REVISION -> "revision";
+            };
+            var direction = Boolean.TRUE.equals(params.descending()) ? Sort.Direction.DESC : Sort.Direction.ASC;
+            sort = Sort.by(direction, property).and(sort);
+        }
+        var pageable = PageRequest.of((int) (query.pageNo() - 1), (int) query.pageSize(), sort);
+        String keyword = params == null || params.keyword() == null ? "" : params.keyword().strip();
+        var categories = keyword.isEmpty() ? repository.findAll(pageable)
+                : repository.findByCodeContainingIgnoreCaseOrNameContainingIgnoreCase(keyword, keyword, pageable);
+        var page = categories.map(UomCategoryResponse::from);
         return new PageResult<>(page.getContent(), query.pageNo(), page.getSize(),
                 page.getTotalElements(), page.getTotalPages());
     }
@@ -85,10 +100,15 @@ public class UomCategoryService {
      * 从计量单位分类目录删除指定记录。
      *
      * @param id 分类记录 ID
+     * @param expectedRevision 前端读取的版本，旧调用方可以省略
      */
     @Transactional
-    public void delete(Long id) {
-        repository.delete(requireCategory(id));
+    public void delete(Long id, Integer expectedRevision) {
+        var category = requireCategory(id);
+        if (expectedRevision != null && !Objects.equals(category.getRevision(), expectedRevision)) {
+            throw new WmsException(UOM_CATEGORY_STALE);
+        }
+        repository.delete(category);
     }
 
     private UomCategoryEntity requireCategory(Long id) {
@@ -100,16 +120,21 @@ public class UomCategoryService {
         repository.findByCode(code)
                 .filter(existing -> !Objects.equals(existing.getId(), categoryId))
                 .ifPresent(existing -> {
-                    throw new WmsException(UOM_CATEGORY_CODE_EXISTS);
+                    throw new WmsFieldException(UOM_CATEGORY_CODE_EXISTS, "code");
                 });
     }
 
     private static void validate(UomCategorySaveRequest request) {
-        if (!StringUtils.hasText(request.code()) || !StringUtils.hasText(request.name())) {
-            throw new WmsException(UOM_CATEGORY_INVALID);
-        }
+        validateText(request.code(), "code");
+        validateText(request.name(), "name");
         if (request.id() != null && (request.id() <= 0 || request.revision() == null || request.revision() < 0)) {
             throw new WmsException(UOM_CATEGORY_INVALID);
+        }
+    }
+
+    private static void validateText(String value, String field) {
+        if (!StringUtils.hasText(value) || value.codePointCount(0, value.length()) > 255) {
+            throw new WmsFieldException(UOM_CATEGORY_INVALID, field);
         }
     }
 }
