@@ -5,7 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'WMS_API_')
   return {
     server: {
@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [vue(), vueDevTools(), tailwindcss()],
+    plugins: [vue(), tailwindcss(), ...(command === 'serve' ? [vueDevTools()] : [])],
+    build: { sourcemap: false },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

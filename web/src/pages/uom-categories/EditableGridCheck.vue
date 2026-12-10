@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useForm } from '@tanstack/vue-form'
-import { z } from 'zod'
+import { z } from '@/shared/lib/validation'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenDecimalInput, submitWithFocus, validDecimal } from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'

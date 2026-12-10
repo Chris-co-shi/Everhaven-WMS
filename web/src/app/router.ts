@@ -1,6 +1,6 @@
 import { watchEffect } from 'vue'
+import { until } from '@vueuse/core'
 import { createRouter, createWebHistory } from 'vue-router'
-import AppLayout from './layouts/AppLayout.vue'
 import NotFoundPage from './layouts/NotFoundPage.vue'
 import { translate } from '@/shared/i18n'
 import { useAuthSessionStore } from '@/shared/auth'
@@ -31,7 +31,7 @@ const router = createRouter({
     },
     {
       path: '/',
-      component: AppLayout,
+      component: () => import('./layouts/AppLayout.vue'),
       children: [
         { path: '', redirect: { name: 'system' } },
         {
@@ -94,9 +94,12 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
-  const { status } = useAuthSessionStore()
-  if (!to.meta.public && (status === 'anonymous' || status === 'expired')) {
+router.beforeEach(async (to) => {
+  if (to.meta.public) return
+  const session = useAuthSessionStore()
+  // 首次会话判定完成后再下载受保护页面的异步模块。
+  await until(() => session.status).not.toBe('initializing')
+  if (session.status === 'anonymous' || session.status === 'expired') {
     return { name: 'sign-in', query: to.meta.menu ? { to: String(to.name) } : {} }
   }
 })

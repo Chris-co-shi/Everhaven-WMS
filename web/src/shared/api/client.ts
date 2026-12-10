@@ -1,6 +1,7 @@
 import axios, { AxiosHeaders, CanceledError, type AxiosRequestConfig } from 'axios'
 import { useAuthSessionStore, type AuthCredentials } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
+import { reportDiagnostic } from '@/shared/lib/diagnostics'
 
 import type { Input, Options, Payload, Route, Schema } from './contract'
 
@@ -75,6 +76,7 @@ async function send<T>(
       typeof result.message !== 'string' ||
       !('data' in result)
     ) {
+      reportDiagnostic('invalid-api-response', requestId)
       throw new ApiError(response.status, 'INVALID_RESPONSE', '', requestId)
     }
     if (result.code !== 'success')
@@ -93,6 +95,17 @@ async function send<T>(
     if (axios.isAxiosError<Partial<WireResult<unknown>>>(error)) {
       const response = error.response
       if (response?.status === 304 && config.onNotModified) return config.onNotModified()
+      if (!response) {
+        const kind =
+          error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+            ? 'api-timeout'
+            : navigator.onLine
+              ? 'api-network'
+              : 'api-offline'
+        reportDiagnostic(kind)
+      } else if (response.status >= 500) {
+        reportDiagnostic('api-server-error', response.headers['x-request-id'])
+      }
       const data = response?.data
       throw new ApiError(
         response?.status ?? 0,

@@ -9,6 +9,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -49,6 +52,23 @@ import java.util.Base64;
 @EnableMethodSecurity
 @EnableConfigurationProperties(AuthSessionPolicy.class)
 public class SecurityConfig {
+    /** 在独立的本机管理端口开放基础运维端点。 */
+    @Bean
+    @Profile("prod")
+    @Order(1)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    SecurityFilterChain managementChain(HttpSecurity http, @Value("${management.server.port}") int port) throws Exception {
+        return http.securityMatcher(EndpointRequest.toAnyEndpoint())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
+                                "/actuator/info",
+                                "/actuator/metrics", "/actuator/metrics/{metric}")
+                        .access((authentication, request) -> new AuthorizationDecision(
+                                request.getRequest().getLocalPort() == port))
+                        .anyRequest().denyAll())
+                .build();
+    }
+
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     public SecurityFilterChain chain(HttpSecurity http, AuthGlobalAuthorization permissions,

@@ -1,16 +1,40 @@
 name: WMS 公共契约
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'web/**'
+      - 'deploy/**'
+      - '.github/workflows/web-contract.yml'
+      - '!server/**/*.md'
+      - '!web/**/*.md'
+      - '!deploy/**/*.md'
   pull_request:
     paths:
       - 'server/**'
       - 'web/**'
+      - 'deploy/**'
       - '.github/workflows/web-contract.yml'
+      - '!server/**/*.md'
+      - '!web/**/*.md'
+      - '!deploy/**/*.md'
   workflow_dispatch:
+    inputs:
+      base_sha:
+        description: '可选的 OpenAPI 对比基线（完整提交 SHA）'
+        type: string
 permissions:
   contents: read
-  packages: read
+concurrency:
+  group: wms-contract-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   contract:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -37,33 +61,57 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: web/.node-version
+      - name: 安装 Maven 3.9.16
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive=apache-maven-3.9.16-bin.tar.gz
+          curl --retry 2 -fsSLO "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$archive"
+          echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum -c -
+          tar -xzf "$archive"
+          echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
       - name: 初始化临时 PostgreSQL
         env:
           PGPASSWORD: isolated-ci
-        run: |
-          set -euo pipefail
-          while IFS= read -r sql; do
-            psql -X -v ON_ERROR_STOP=1 --single-transaction -h localhost -U wms_test -d wms_contract -f "$sql"
-          done < <(find server -path '*/src/main/resources/db/migration/*.sql' | LC_ALL=C sort -tV -k2)
-      - name: 从实际 HTTP 导出并验证
+          PGHOST: 127.0.0.1
+          PGUSER: wms_test
+          PGDATABASE: wms_contract
+        run: bash server/scripts/apply-sql.sh
+      - name: Maven 回归、真实 HTTP 契约与生产打包
         env:
           WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract
           WMS_AUTH_TEST_JDBC_USER: wms_test
           WMS_AUTH_TEST_JDBC_PASSWORD: isolated-ci
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          JDK_JAVAC_OPTIONS: -proc:full
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cat > "$RUNNER_TEMP/contract-settings.xml" <<'XML'
-          <settings>
-            <servers><server><id>framework</id><username>${env.GITHUB_ACTOR}</username><password>${env.GITHUB_TOKEN}</password></server></servers>
-            <profiles><profile><id>contract</id><repositories>
-              <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
-              <repository><id>framework</id><url>https://maven.pkg.github.com/chris-co-shi/everhaven-framework</url><snapshots><enabled>true</enabled></snapshots></repository>
-            </repositories></profile></profiles><activeProfiles><activeProfile>contract</activeProfile></activeProfiles>
-          </settings>
-          XML
-          mvn -B -ntp -s "$RUNNER_TEMP/contract-settings.xml" -f server/pom.xml -Dmaven.compiler.fork=true \
-            -Dtest=WebContractTest -Dsurefire.failIfNoSpecifiedTests=false test
+          set -euo pipefail
+          log="$RUNNER_TEMP/wms-maven.log"
+          for attempt in 1 2 3; do
+            if mvn -B -ntp -s server/.mvn/framework-settings.xml -f server/pom.xml \
+                -Dwms.build.revision="$GITHUB_SHA" clean verify > "$log" 2>&1; then
+              break
+            fi
+            if (( attempt == 3 )) || ! grep -Eq '429|Too Many Requests' "$log"; then
+              grep -Eo '(Tests run: [0-9, A-Za-z:.]+|BUILD FAILURE|429|401|403|Failed to execute goal|Non-resolvable import POM)' "$log" | tail -25 || true
+              echo "::error::Maven 失败，请按测试摘要及状态码定位。构建日志仅保留在临时 Runner。"
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          reports = Path('server/wms-bootstrap/target/surefire-reports')
+          for name in ('LocalAuthIntegrationTest', 'WebContractTest'):
+              report = reports / f'TEST-com.everhaven.wms.config.{name}.xml'
+              suite = ElementTree.parse(report).getroot()
+              print(name, {key: suite.attrib[key] for key in ('tests', 'failures', 'errors', 'skipped')})
+              assert int(suite.attrib['tests']) > 0
+              assert all(suite.attrib[key] == '0' for key in ('failures', 'errors', 'skipped'))
+          PYCODE
+          test -s server/wms-bootstrap/target/wms-bootstrap-1.0.0.jar
       - name: 比对快照、生成类型和实际报文
         working-directory: web
         run: |
@@ -74,20 +122,63 @@ jobs:
         working-directory: web
         run: |
           pnpm test
-          pnpm check
-          pnpm build
-      - name: 检查相对 PR 基线的不兼容变更
-        if: github.event_name == 'pull_request'
+          pnpm check:static
+          VITE_WMS_BUILD_VERSION="$GITHUB_SHA" pnpm build
+          pnpm --registry=https://registry.npmjs.org audit --prod --audit-level high
+      - name: 真实 PostgreSQL、生产 JAR、Nginx HTTPS 和浏览器
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          WMS_E2E_ISOLATED: 'yes'
+          PGHOST: 127.0.0.1
+          PGUSER: wms_test
+          PGPASSWORD: isolated-ci
         run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y nginx
+          pnpm --dir web exec playwright install --with-deps chromium
+          bash deploy/verify-local.sh | tee "$RUNNER_TEMP/wms-e2e-summary.log"
+          tail -3 "$RUNNER_TEMP/wms-e2e-summary.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: 检查 OpenAPI 向后兼容性
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "OpenAPI 兼容性未比较：事件没有基线。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ ! "$BASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
+            echo "::error::基线必须是完整提交 SHA"
+            exit 1
+          fi
+          git cat-file -e "$BASE_SHA^{commit}"
           if ! git cat-file -e "$BASE_SHA:web/openapi/wms.json"; then
-            echo "基线尚无 OpenAPI，本次建立首份快照。"
+            echo "OpenAPI 兼容性未比较：基线没有快照。" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git show "$BASE_SHA:web/openapi/wms.json" > "$RUNNER_TEMP/base.json"
           cd "$RUNNER_TEMP"
-          curl -fsSLO https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz
+          curl --retry 2 -fsSLO https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz
           echo '38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462  oasdiff_1.42.0_linux_amd64.tar.gz' | sha256sum -c -
           tar -xzf oasdiff_1.42.0_linux_amd64.tar.gz oasdiff
           ./oasdiff breaking --allow-external-refs=false --fail-on ERR base.json "$GITHUB_WORKSPACE/web/openapi/wms.json"
+          echo "OpenAPI 兼容性已比较，基线 \`$BASE_SHA\`。" >> "$GITHUB_STEP_SUMMARY"
+  untrusted-pr:
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: web/.node-version
+      - name: 无构件凭据的前端检查
+        working-directory: web
+        run: |
+          echo "外部 PR：仅验证前端，私有构件、后端和实际 HTTP 契约检查未运行。" >> "$GITHUB_STEP_SUMMARY"
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm check
+          pnpm build

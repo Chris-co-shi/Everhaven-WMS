@@ -47,3 +47,5 @@ pnpm build
 5. 在 Auth 注册后端权限，用真正的权限守住接口。页面用同一权限决定操作入口是否展示。菜单关联已注册路由名；新增文案使用稳定 Message Key 和增量 SQL。参考[分类菜单和双语资源](../server/wms-system/src/main/resources/db/migration/V20261210_05__design_system_uom.sql)，以及[译文管理](src/pages/i18n-management/ui/MessageManagementPage.vue)成功提交后的资源刷新。
 6. 分页和界面展示从 Shared Preferences 获取有效偏好。个人覆盖与系统默认通过[偏好页面](src/pages/settings/ui/PreferencesPage.vue)和后端契约处理。会话变化时[应用初始化](src/app/runtime.ts)清理 Query 缓存并重新加载资源，[应用入口](src/app/App.vue)按会话代次重新挂载页面，避免草稿跨账号残留。
 7. 在隔离 PostgreSQL 和真实 Spring Boot 上用浏览器操作，按风险覆盖列表、写入、字段错误、版本冲突、无权限账号和语言切换。记录实际 HTTP 结果与截图，最后运行受影响的测试、`pnpm check` 和 `pnpm build`。
+
+生产部署、SQL 升级和恢复见 [交付手册](../server/docs/production-delivery.md)。

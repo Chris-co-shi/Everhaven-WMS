@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { refreshLocaleResources } from '@/shared/i18n'
 import { useForm } from '@tanstack/vue-form'
-import { z } from 'zod'
+import { z } from '@/shared/lib/validation'
 import { computed, ref } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'

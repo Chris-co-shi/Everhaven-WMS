@@ -1,0 +1,309 @@
+/* global document, performance, window */
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import process from 'node:process'
+import console from 'node:console'
+import { URL } from 'node:url'
+import { chromium } from 'playwright'
+
+const origin = new URL(process.env.WMS_E2E_ORIGIN || 'https://localhost')
+const username = process.env.WMS_E2E_ADMIN_USERNAME
+const password = process.env.WMS_E2E_ADMIN_PASSWORD
+assert(
+  process.env.WMS_E2E_ISOLATED === 'yes' &&
+    ['localhost', '127.0.0.1'].includes(origin.hostname) &&
+    origin.protocol === 'https:' &&
+    username &&
+    password,
+  '请指定隔离环境、本机 HTTPS 地址和验收管理员',
+)
+
+const api = (path) => new URL('/api' + path, origin).href
+const pageUrl = (path) => new URL(path, origin).href
+const categoryUrl = '/masterdata/uom-categories'
+const evidence = 'test-results/production-e2e'
+const suffix = randomUUID().slice(0, 8)
+const matches = (response, path, method) =>
+  new URL(response.url()).pathname === '/api' + path && response.request().method() === method
+
+async function success(response) {
+  assert(response.ok(), 'HTTP ' + response.status())
+  const body = await response.json()
+  assert.equal(body.code, 'success')
+  return body.data
+}
+
+async function submit(page, control, path, method) {
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => matches(candidate, path, method)),
+    control.click(),
+  ])
+  return response
+}
+
+async function login(page, user, secret) {
+  await page.locator('#login-username').fill(user)
+  await page.locator('#login-password').fill(secret)
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => matches(candidate, '/auth/login', 'POST')),
+    page.locator('#login-password').press('Enter'),
+  ])
+  assert(response.headers()['cache-control'].includes('no-store'))
+  return success(response)
+}
+
+const browser = await chromium.launch({ channel: process.env.WMS_E2E_CHROME_CHANNEL })
+try {
+  await mkdir(evidence, { recursive: true })
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: process.env.WMS_E2E_SELF_SIGNED === 'yes',
+    viewport: { width: 1366, height: 768 },
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  const errors = []
+  const timing = {}
+  page.on('pageerror', () => errors.push('javascript'))
+  await page.addInitScript(() => {
+    window.wmsCspViolations = []
+    window.addEventListener('securitypolicyviolation', (event) => {
+      window.wmsCspViolations.push(
+        event.violatedDirective +
+          ':' +
+          (event.blockedURI.startsWith('http') ? 'url' : event.blockedURI),
+      )
+    })
+  })
+  const assertCsp = async () => {
+    const violations = await page.evaluate(() => window.wmsCspViolations)
+    assert(violations.length === 0, 'CSP 拒绝 ' + [...new Set(violations)].join(', '))
+  }
+  const navigationTiming = () =>
+    page.evaluate(() => {
+      const navigation = performance.getEntriesByType('navigation')[0]
+      const resources = performance
+        .getEntriesByType('resource')
+        .filter((entry) => new URL(entry.name).pathname.startsWith('/assets/'))
+      return {
+        domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd),
+        durationToObservationMs: Math.round(performance.now()),
+        assets: resources.map((entry) => ({
+          file: new URL(entry.name).pathname,
+          transferredBytes: entry.transferSize,
+          encodedBytes: entry.encodedBodySize,
+          durationMs: Math.round(entry.duration),
+        })),
+      }
+    })
+
+  assert.equal((await context.request.get(api('/auth/me'))).status(), 401)
+  const unknown = await context.request.get(api('/unknown'))
+  assert.equal(unknown.status(), 401)
+  assert(!(unknown.headers()['content-type'] || '').startsWith('text/html'))
+  assert.equal((await context.request.get(api('/actuator/health'))).status(), 404)
+  assert.equal((await context.request.get(pageUrl('/actuator/metrics'))).status(), 404)
+  assert.equal((await context.request.get(pageUrl('/assets/nonexistent.js'))).status(), 404)
+  assert.equal((await context.request.post(api('/auth/refresh'))).status(), 403)
+  const crossOrigin = await context.request.fetch(api('/auth/login'), {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://unrelated.invalid', 'Access-Control-Request-Method': 'POST' },
+  })
+  assert.equal(crossOrigin.headers()['access-control-allow-origin'], undefined)
+
+  const shell = await page.goto(pageUrl(categoryUrl))
+  assert(shell.headers()['cache-control'].includes('no-cache'))
+  assert(shell.headers()['content-security-policy'].includes("script-src 'self'"))
+  assert(!shell.headers()['content-security-policy'].includes("'unsafe-eval'"))
+  await page.locator('#login-username').waitFor()
+  await assertCsp()
+  timing.signIn = await navigationTiming()
+  assert(!timing.signIn.assets.some((entry) => entry.file.includes('/data-table-')))
+  const auth = await login(page, username, password)
+  const headers = { Authorization: 'Bearer ' + auth.accessToken }
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  const preferences = api('/system/preferences/me')
+  const before = await success(await context.request.get(preferences, { headers }))
+  await success(
+    await context.request.patch(preferences, {
+      headers,
+      data: { expectedVersion: before.version, values: { locale: 'en-US' }, inherit: [] },
+    }),
+  )
+  const oldRefresh = (await context.cookies()).find((cookie) => cookie.name === 'WMS_REFRESH')
+  assert(oldRefresh?.secure && oldRefresh.httpOnly)
+  assert.equal(oldRefresh.sameSite, 'Strict')
+  assert.equal(oldRefresh.path, '/api/auth')
+  const refreshPromise = page.waitForResponse((response) =>
+    matches(response, '/auth/refresh', 'POST'),
+  )
+  await page.reload()
+  const refreshed = await refreshPromise
+  const renewed = await success(refreshed)
+  assert(refreshed.headers()['cache-control'].includes('no-store'))
+  const newRefresh = (await context.cookies()).find((cookie) => cookie.name === 'WMS_REFRESH')
+  assert(newRefresh && newRefresh.value !== oldRefresh.value, '刷新凭据应轮换')
+  headers.Authorization = 'Bearer ' + renewed.accessToken
+  await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
+  timing.category = await navigationTiming()
+  const assetName = timing.category.assets.find((entry) => entry.file.endsWith('.js')).file
+  const asset = await context.request.get(pageUrl(assetName))
+  assert(asset.headers()['cache-control'].includes('immutable'))
+
+  const code = 'Stage7-' + suffix
+  const dialog = page.getByRole('dialog')
+  const action = (name) => dialog.getByRole('button', { name, exact: true })
+  const savePath = '/uom-category/save'
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.locator('#category-code').fill(code)
+  await page.locator('#category-name').fill('Stage 7 browser fixture')
+  await success(await submit(page, action('Save'), savePath, 'POST'))
+  await dialog.waitFor({ state: 'hidden' })
+  await page.getByRole('searchbox').fill(code)
+  const row = page.locator('.vxe-body--row').filter({ hasText: code })
+  await row.waitFor()
+  const reference = page.getByRole('combobox', { name: 'Find a category by reference' })
+  await reference.fill(code)
+  await page.getByRole('option').filter({ hasText: code }).click()
+  assert((await reference.inputValue()).includes(code))
+  await row.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.locator('#category-name').fill('Stage 7 edited')
+  await success(await submit(page, action('Save'), savePath, 'POST'))
+  await dialog.waitFor({ state: 'hidden' })
+  await row.getByText('Stage 7 edited').waitFor()
+
+  const listing = await success(
+    await context.request.post(api('/uom-category/page'), {
+      headers,
+      data: { pageNo: 1, pageSize: 10, params: { keyword: code } },
+    }),
+  )
+  const record = listing.records.find((item) => item.code === code)
+  await row.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.locator('#category-name').fill('Retained browser draft')
+  await success(
+    await context.request.post(api(savePath), {
+      headers,
+      data: { id: record.id, code, name: 'Concurrent update', revision: record.revision },
+    }),
+  )
+  const conflict = await submit(page, action('Save'), savePath, 'POST')
+  assert.equal((await conflict.json()).code, 'UOM_CATEGORY_STALE')
+  assert.equal(await page.locator('#category-name').inputValue(), 'Retained browser draft')
+  await page.screenshot({ path: evidence + '/category-conflict.png' })
+  await assertCsp()
+  await action('Cancel').click()
+  await row.getByText('Concurrent update').waitFor()
+  await row.getByRole('button', { name: 'Delete', exact: true }).click()
+  await success(await submit(page, action('Delete'), '/uom-category/' + record.id, 'DELETE'))
+  await row.waitFor({ state: 'hidden' })
+
+  await page.goto(pageUrl('/system/messages'))
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  const messageKey = 'stage7.verify.' + suffix
+  await page.locator('#message-messageKey').fill(messageKey)
+  await page.locator('#message-context').fill('Stage 7 browser fixture')
+  await success(await submit(page, action('Save'), '/i18n/messages', 'POST'))
+  await page.locator('#translation-locale').selectOption('en-US')
+  await page.locator('#translation-text').fill('Stage 7 release translation')
+  await success(
+    await submit(
+      page,
+      action('Save translation'),
+      '/i18n/messages/' + messageKey + '/translations/en-US',
+      'PUT',
+    ),
+  )
+  const bundleUrl = api('/i18n/runtime/bundle?locale=en-US')
+  const bundle = await context.request.get(bundleUrl, { headers })
+  assert.equal((await success(bundle)).messages[messageKey], 'Stage 7 release translation')
+  assert.match(bundle.headers()['cache-control'], /private/)
+  assert.equal(
+    (
+      await context.request.get(bundleUrl, {
+        headers: { ...headers, 'If-None-Match': bundle.headers().etag },
+      })
+    ).status(),
+    304,
+  )
+  await assertCsp()
+
+  await page.goto(pageUrl('/preferences'))
+  await page.locator('#preference-theme').selectOption('dark')
+  await page.locator('#preference-locale').selectOption('zh-CN')
+  await success(
+    await submit(
+      page,
+      page.getByRole('button', { name: 'Save', exact: true }),
+      '/system/preferences/me',
+      'PATCH',
+    ),
+  )
+  await page.getByRole('button', { name: '恢复全部默认值', exact: true }).waitFor()
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#preference-theme')?.value === 'dark')
+  await page.screenshot({ path: evidence + '/preferences.png' })
+  await assertCsp()
+  await success(
+    await submit(
+      page,
+      page.getByRole('button', { name: '恢复全部默认值', exact: true }),
+      '/system/preferences/me/reset',
+      'POST',
+    ),
+  )
+  const adminSession = await success(
+    await context.request.get(preferences, {
+      headers: { Authorization: 'Bearer ' + auth.accessToken },
+    }),
+  )
+  assert.equal(adminSession.overrides.theme ?? null, null)
+
+  const reader = 'stage7_reader_' + suffix
+  const temporaryPassword = 'Wms!7-' + randomUUID()
+  const newPassword = 'Wms!7-' + randomUUID()
+  await success(
+    await context.request.post(api('/auth/admin/users'), {
+      headers: { Authorization: 'Bearer ' + auth.accessToken },
+      data: { username: reader, displayName: 'Stage 7 Reader', password: temporaryPassword },
+    }),
+  )
+  await success(
+    await context.request.post(api('/auth/password/complete'), {
+      data: { username: reader, temporaryPassword, newPassword },
+    }),
+  )
+  await success(
+    await submit(
+      page,
+      page.getByRole('button', { name: /^Sign out$|^退出登录$/ }),
+      '/auth/logout',
+      'POST',
+    ),
+  )
+  assert.equal((await context.request.get(api('/auth/me'), { headers })).status(), 401)
+  assert(!(await context.cookies()).some((cookie) => cookie.name === 'WMS_REFRESH'))
+  await page.goto(pageUrl(categoryUrl))
+  const restricted = await login(page, reader, newPassword)
+  await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
+  const denied = await context.request.post(api(savePath), {
+    headers: { Authorization: 'Bearer ' + restricted.accessToken },
+    data: { code, name: 'Forbidden' },
+  })
+  assert.equal(denied.status(), 403)
+  assert.match(denied.headers()['x-request-id'], /^[\da-f-]{36}$/i)
+  await assertCsp()
+  assert.deepEqual(errors, [])
+  await writeFile(evidence + '/resource-timing.json', JSON.stringify(timing, null, 2) + '\n')
+  console.log(browser.version(), '真实 HTTPS、会话、权限、分类、引用、译文、偏好和 CSP 验收通过。')
+} catch (error) {
+  // 避免输出浏览器动作中的输入值、HTTP 请求体和令牌。
+  console.error(
+    error.message.split('\n')[0],
+    error.stack?.match(/\n\s+at.*production-e2e\.mjs[^\n]*/)?.[0] || '',
+  )
+  process.exitCode = 1
+} finally {
+  await browser.close()
+}

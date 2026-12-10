@@ -1,6 +1,6 @@
 # WMS 安全上线与运维
 
-适用于本地账号、JWT 与 PostgreSQL 会话。先通过数据库发布流程按版本应用 `V20261209_03` 至 `V20261209_08`，然后发布应用和客户端。迁移文件位于 [系统模块](../wms-system/src/main/resources/db/migration) 与 [主数据模块](../wms-masterdata/src/main/resources/db/migration)。
+适用于本地账号、JWT 与 PostgreSQL 会话。生产初始化、全量迁移顺序与升级步骤见 [生产交付与恢复](production-delivery.md)。迁移文件位于 [系统模块](../wms-system/src/main/resources/db/migration) 与 [主数据模块](../wms-masterdata/src/main/resources/db/migration)。
 
 阶段 3 按顺序应用 `V20261210_01` 和 `V20261210_02`，已执行 `V20261210_01` 的库继续应用 `V20261210_02`。每个脚本在独立事务内执行。审计增量保留存量菜单的配置和版本，用迁移时刻及 `SYSTEM` 填充历史审计字段。应用写入菜单后由 JPA 记录实际操作者。升级前备份，执行中失败回滚当前事务，已提交的数据库升级按备份恢复。
 
@@ -26,7 +26,7 @@ psql -X -v ON_ERROR_STOP=1 \
 在部署终端为一次性进程注入 `WMS_BOOTSTRAP_ADMIN_USERNAME`、`WMS_BOOTSTRAP_ADMIN_DISPLAY_NAME`、`WMS_BOOTSTRAP_ADMIN_TEMPORARY_PASSWORD` 与上述应用配置。使用尚未登记的具名账号和满足现有密码要求的随机临时密码。运行应用包，命令行仅传模式开关。
 
 ```bash
-java -jar wms-bootstrap/target/wms-bootstrap-1.0.0.jar \
+java -jar server/wms-bootstrap/target/wms-bootstrap-1.0.0.jar \
   --spring.main.web-application-type=none --wms.auth.provision-admin=true
 ```
 

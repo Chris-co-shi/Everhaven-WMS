@@ -1,0 +1,20 @@
+[Unit]
+Description=EverHaven WMS
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=wms
+Group=wms
+WorkingDirectory=/srv/everhaven-wms
+EnvironmentFile=/etc/everhaven-wms/wms.env
+ExecStart=/usr/bin/java -jar /srv/everhaven-wms/current/wms-bootstrap.jar
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=35s
+UMask=0027
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

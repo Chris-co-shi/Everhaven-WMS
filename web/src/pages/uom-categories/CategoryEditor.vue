@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useForm } from '@tanstack/vue-form'
 import { useMutation } from '@tanstack/vue-query'
-import { z } from 'zod'
+import { z } from '@/shared/lib/validation'
 import { ApiError, needsReload, requestFeedback } from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'

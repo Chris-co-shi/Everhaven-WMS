@@ -1,0 +1,43 @@
+server:
+  address: 127.0.0.1
+  shutdown: graceful
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: '127\.0\.0\.1|::1|0:0:0:0:0:0:0:1'
+      protocol-header: X-Forwarded-Proto
+      host-header: X-Forwarded-Host
+      port-header: X-Forwarded-Port
+    connection-timeout: 5s
+    threads:
+      max: 50
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    open-in-view: false
+
+management:
+  server:
+    address: 127.0.0.1
+    port: ${WMS_MANAGEMENT_PORT:1901}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db
+
+wms:
+  auth:
+    cookie-secure: true
+    cookie-path: /api/auth

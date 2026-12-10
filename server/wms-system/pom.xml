@@ -11,6 +11,18 @@
 
     <artifactId>wms-system</artifactId>
 
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <!-- 固定联调账号保留在历史 SQL 中，应用包不分发该脚本。 -->
+                    <exclude>db/migration/V20261210_04__init_admin.sql</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
+
     <dependencies>
         <dependency>
             <groupId>com.everhaven.wms</groupId>

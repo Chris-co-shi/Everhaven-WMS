@@ -13,9 +13,9 @@ spring:
   application:
     name: EverHaven-WMS
   datasource:
-    url: ${POSTGRES_URL:jdbc:postgresql://${POSTGRES_HOST:192.168.3.2}:${POSTGRES_PORT:5432}/${POSTGRES_DATABASE:lab_pg}?currentSchema=${POSTGRES_SCHEMA:wms}&tcpKeepAlive=${POSTGRES_TCP_KEEP_ALIVE:true}&ApplicationName=${POSTGRES_APPLICATION_NAME:wms}&connectTimeout=5}
-    username: ${POSTGRES_USERNAME:lab_pg}
-    password: ${POSTGRES_PASSWORD:lab_pg}
+    url: ${POSTGRES_URL:jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5432}/${POSTGRES_DATABASE:wms}?currentSchema=${POSTGRES_SCHEMA:wms}&tcpKeepAlive=${POSTGRES_TCP_KEEP_ALIVE:true}&ApplicationName=${POSTGRES_APPLICATION_NAME:wms}&connectTimeout=5}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}
     hikari:
       pool-name: ${POSTGRES_POOL_NAME:wms-hikari}
       minimum-idle: ${POSTGRES_MINIMUM_IDLE:1}
