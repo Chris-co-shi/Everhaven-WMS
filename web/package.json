@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "type-check": "vue-tsc --build",
+    "test": "vitest run",
     "check": "pnpm api:check && pnpm lint && pnpm format:check && pnpm type-check && pnpm architecture:check",
     "build": "vite build",
     "architecture:check": "steiger ./src",

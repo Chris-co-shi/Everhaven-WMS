@@ -29,9 +29,10 @@ let debounce: ReturnType<typeof setTimeout> | undefined
 const route = useRoute()
 const router = useRouter()
 const reference = computed({
-  get: () => typeof route.query.category === 'string' && /^\d{1,19}$/.test(route.query.category)
-    ? route.query.category
-    : '',
+  get: () =>
+    typeof route.query.category === 'string' && /^\d{1,19}$/.test(route.query.category)
+      ? route.query.category
+      : '',
   set: (id: string) => {
     void router.replace({ query: { ...route.query, category: id || undefined } })
   },

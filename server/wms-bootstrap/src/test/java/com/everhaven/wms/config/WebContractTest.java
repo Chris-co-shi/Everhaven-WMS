@@ -14,6 +14,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.JsonNode;
@@ -181,6 +182,16 @@ class WebContractTest {
         var duplicate = body(request("POST", "/uom-category/save", Map.of("code", key, "name", "Unit"), token),
                 200, "UOM_CATEGORY_CODE_EXISTS");
         assertEquals("code", duplicate.get("violations").get(0).get("field").asString());
+        // 绕开应用层查重，验证数据库约束本身拒绝相同业务编码。
+        long duplicateId = -Long.parseLong(category.get("id").asString());
+        try {
+            var conflict = assertThrows(DuplicateKeyException.class, () -> jdbc.update(
+                    "insert into uom_category(id,code,name,revision) values (?,?,?,?)",
+                    duplicateId, key, "Duplicate", 0));
+            assertTrue(conflict.getMostSpecificCause().getMessage().contains("uq_uom_category_code"));
+        } finally {
+            jdbc.update("delete from uom_category where id=? and code=?", duplicateId, key);
+        }
         var secondCategory = body(request("POST", "/uom-category/save", Map.of("code", key + ".2", "name", "Unit"), token),
                 200, "success");
         var categoryPage = body(request("POST", "/uom-category/page", Map.of("pageNo", 1, "pageSize", 1,

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useLocale } from '@/shared/i18n'
 import { formatDecimal } from '@/shared/preferences'
 import EverHavenInput from './EverHavenInput.vue'
-import { decimalSymbols, validDecimal, type DecimalRules } from './decimal'
+import { decimalSymbols, validDecimal, type DecimalDraft, type DecimalRules } from './decimal'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<
   DecimalRules & { id?: string; disabled?: boolean; readonly?: boolean; error?: string }
 >()
-const value = defineModel<string>({ required: true })
+const value = defineModel<DecimalDraft>({ required: true })
 const { locale, t } = useLocale()
 const symbols = computed(() => decimalSymbols(locale.value))
 const inputLocale = ref<string>()
@@ -19,20 +19,34 @@ const invalid = computed(() => !validDecimal(value.value, props))
 const errorText = computed(
   () => props.error || (touched.value && invalid.value ? t('system.common.invalidDecimal') : ''),
 )
-const display = computed(() => (inputLocale.value ? raw.value : formatDecimal(value.value)))
+const display = computed(() => {
+  if (inputLocale.value) return raw.value
+  return typeof value.value === 'string' ? formatDecimal(value.value) : value.value.raw
+})
+let lastInput: DecimalDraft | undefined
 
 function focus() {
-  inputLocale.value = locale.value
-  raw.value = symbols.value.edit(value.value)
+  const draft = value.value
+  inputLocale.value = typeof draft === 'string' ? locale.value : draft.locale
+  raw.value = typeof draft === 'string' ? symbols.value.edit(draft) : draft.raw
 }
+
+watch(value, (draft) => {
+  // 表单重置或外部回填应覆盖旧草稿；本次输入的回传不重新格式化光标位置。
+  if (!inputLocale.value || draft === lastInput) return
+  inputLocale.value = typeof draft === 'string' ? locale.value : draft.locale
+  raw.value = typeof draft === 'string' ? symbols.value.edit(draft) : draft.raw
+  touched.value = false
+})
 
 function update(text: string) {
   raw.value = text
-  value.value = (
+  lastInput = (
     inputLocale.value === locale.value
       ? symbols.value
       : decimalSymbols(inputLocale.value ?? locale.value)
   ).parse(text)
+  value.value = lastInput
 }
 
 function blur() {

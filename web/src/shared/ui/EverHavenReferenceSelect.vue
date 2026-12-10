@@ -105,12 +105,16 @@ async function resolveSelected(id: string): Promise<void> {
     selected.value = undefined
     return
   }
+  selected.value = undefined
   const controller = new AbortController()
   detailController = controller
   resolving.value = true
   try {
     const option = await props.resolve(id, controller.signal)
-    if (current === detailSequence && !controller.signal.aborted) selected.value = option
+    if (current === detailSequence && !controller.signal.aborted) {
+      if (option.id !== id) throw new Error('Reference ID mismatch')
+      selected.value = option
+    }
   } catch {
     if (current === detailSequence && !controller.signal.aborted) {
       selected.value = undefined
@@ -132,6 +136,7 @@ function resetSearch() {
 }
 
 function onSearch(value: string): void {
+  if (props.disabled) return
   resetSearch()
   keyword.value = value
   open.value = true
@@ -140,6 +145,7 @@ function onSearch(value: string): void {
 }
 
 function toggleOpen(value: boolean) {
+  if (props.disabled) value = false
   open.value = value
   if (!value) {
     resetSearch()
@@ -154,13 +160,16 @@ function onInput(event: Event): void {
 }
 
 function onSelect(value: unknown): void {
-  if (typeof value !== 'string' || !value) return
+  if (props.disabled || typeof value !== 'string' || !value) return
+  const option = options.value.find((item) => item.id === value)
+  if (!option) return
   cancelResolve()
-  selected.value = options.value.find((option) => option.id === value)
+  selected.value = option
   emit('update:modelValue', value)
   toggleOpen(false)
 }
 function clear(): void {
+  if (props.disabled) return
   cancelResolve()
   selected.value = undefined
   keyword.value = ''
@@ -185,6 +194,8 @@ watch(
   },
 )
 onScopeDispose(() => {
+  ++listSequence
+  ++detailSequence
   clearTimeout(debounce)
   listController?.abort()
   detailController?.abort()

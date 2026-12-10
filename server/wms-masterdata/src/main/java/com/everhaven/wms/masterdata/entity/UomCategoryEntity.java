@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,7 +18,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "uom_category")
+@Table(name = "uom_category", uniqueConstraints = @UniqueConstraint(name = "uq_uom_category_code", columnNames = "code"))
 public class UomCategoryEntity {
 
     @Id
