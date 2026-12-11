@@ -66,7 +66,27 @@ jobs:
         run: |
           set -euo pipefail
           archive=apache-maven-3.9.16-bin.tar.gz
-          curl --retry 2 -fsSLO "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$archive"
+          # Central 可能对 Runner 限流；仅回退至 Apache 官方发行源，版本和固定摘要不变。
+          sources=(
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$archive"
+            "https://dlcdn.apache.org/maven/maven-3/3.9.16/binaries/$archive"
+            "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$archive"
+          )
+          downloaded=false
+          for source in "${sources[@]}"; do
+            rm -f "$archive.part"
+            if curl --retry 2 --retry-delay 5 --connect-timeout 15 --max-time 120 \
+                -fsSL --output "$archive.part" "$source"; then
+              mv "$archive.part" "$archive"
+              downloaded=true
+              break
+            fi
+          done
+          if [[ "$downloaded" != true ]]; then
+            rm -f "$archive.part"
+            echo "::error::固定版本 Maven 的官方发行源均下载失败。"
+            exit 1
+          fi
           echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum -c -
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
