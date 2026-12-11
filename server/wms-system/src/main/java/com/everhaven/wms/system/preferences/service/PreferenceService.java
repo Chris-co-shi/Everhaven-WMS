@@ -4,7 +4,14 @@ import com.everhaven.i18n.runtime.I18nLocalePolicy;
 import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.system.i18n.service.I18nRuntimeResources;
-import com.everhaven.wms.system.preferences.dto.PreferenceModels.*;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Change;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Field;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Options;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Reset;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Startup;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.Values;
+import com.everhaven.wms.system.preferences.dto.PreferenceModels.View;
+import com.everhaven.wms.system.preferences.model.PreferenceValues;
 import com.everhaven.wms.system.preferences.entity.PreferenceEntity;
 import com.everhaven.wms.system.preferences.repository.PreferenceRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +23,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-import static com.everhaven.wms.system.preferences.error.PreferenceErrorCode.*;
+import static com.everhaven.wms.system.preferences.error.PreferenceErrorCode.INVALID;
+import static com.everhaven.wms.system.preferences.error.PreferenceErrorCode.STALE;
 
 /** 校验持久化偏好并计算系统默认值与个人覆盖后的配置。 */
 @Service
@@ -59,7 +67,7 @@ public class PreferenceService {
     public View updateDefaults(Change change) {
         var row = systemRow();
         requireVersion(row, change.expectedVersion());
-        row.update(change(row.values(), change));
+        row.update(toModel(change(toDto(row.values()), change)));
         preferences.flush();
         return view(row, baseline());
     }
@@ -68,14 +76,14 @@ public class PreferenceService {
     public View updatePersonal(long userId, Change change) {
         var row = preferences.findByUserId(userId).orElse(null);
         requireVersion(row, change.expectedVersion());
-        Values updated = change(row == null ? EMPTY : row.values(), change);
+        Values updated = change(row == null ? EMPTY : toDto(row.values()), change);
         if (row == null && EMPTY.equals(updated)) return view(null, defaults().effective());
         if (row == null) {
             row = new PreferenceEntity(userId);
-            row.update(updated);
+            row.update(toModel(updated));
             row = preferences.saveAndFlush(row);
         } else {
-            row.update(updated);
+            row.update(toModel(updated));
             preferences.flush();
         }
         return view(row, defaults().effective());
@@ -87,7 +95,7 @@ public class PreferenceService {
         requireVersion(row, reset.expectedVersion());
         if (row != null) {
             // 保留版本行，旧页面不能在重置后覆盖新的配置。
-            row.update(EMPTY);
+            row.update(toModel(EMPTY));
             preferences.flush();
         }
         return view(row, defaults().effective());
@@ -103,13 +111,23 @@ public class PreferenceService {
     }
 
     private View view(PreferenceEntity row, Values parent) {
-        var values = row == null ? EMPTY : row.values();
+        var values = row == null ? EMPTY : toDto(row.values());
         return new View(version(row), values, new Values(
                 chooseLocale(values.locale(), parent.locale()),
                 or(values.timeZone(), parent.timeZone()), or(values.dateFormat(), parent.dateFormat()),
                 or(values.timeFormat(), parent.timeFormat()), or(values.numberFormat(), parent.numberFormat()),
                 or(values.theme(), parent.theme()), or(values.density(), parent.density()),
                 or(values.defaultPageSize(), parent.defaultPageSize())));
+    }
+
+    private static PreferenceValues toModel(Values values) {
+        return new PreferenceValues(values.locale(), values.timeZone(), values.dateFormat(), values.timeFormat(),
+                values.numberFormat(), values.theme(), values.density(), values.defaultPageSize());
+    }
+
+    private static Values toDto(PreferenceValues values) {
+        return new Values(values.locale(), values.timeZone(), values.dateFormat(), values.timeFormat(),
+                values.numberFormat(), values.theme(), values.density(), values.defaultPageSize());
     }
 
     private String chooseLocale(String value, String fallback) {

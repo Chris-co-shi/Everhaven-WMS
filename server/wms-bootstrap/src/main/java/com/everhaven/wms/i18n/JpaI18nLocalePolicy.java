@@ -8,7 +8,7 @@ import com.everhaven.wms.system.i18n.repository.LocaleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_NOT_FOUNT;
+import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_NOT_FOUND;
 
 /**
  * 根据 WMS 语言目录决定消息解析和翻译管理使用的语言。
@@ -24,7 +24,7 @@ public final class JpaI18nLocalePolicy implements I18nLocalePolicy {
     public String requireLocale(String localeCode) {
         String normalized = I18nRules.localeCode(localeCode);
         if (!localeRepository.existsByLocalCodeAndDeletedFalse(normalized)) {
-            throw new WmsException(LOCALE_NOT_FOUNT);
+            throw new WmsException(LOCALE_NOT_FOUND);
         }
         return normalized;
     }

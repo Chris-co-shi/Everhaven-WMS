@@ -7,13 +7,24 @@ import com.everhaven.wms.system.auth.error.AuthMenuErrorCode;
 import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthMenuRepository;
 import com.everhaven.wms.system.i18n.repository.I18nMessageRepository;
-import com.everhaven.wms.system.auth.dto.AuthMenuModels.*;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuDefinition;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuType;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate;
+import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView;
+import com.everhaven.wms.system.auth.model.MenuSettings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /** 维护系统导航结构，并根据当前授权、父节点状态及注册路由生成用户菜单。 */
 @Service
@@ -78,7 +89,7 @@ public class AuthMenuService {
     public MenuView create(MenuCreate request) {
         menus.lockStructure();
         var parent = validate(request, null, all());
-        return toView(menus.saveAndFlush(new AuthMenuEntity(request, parent)));
+        return toView(menus.saveAndFlush(new AuthMenuEntity(request.code(), toSettings(request, parent))));
     }
 
     @Transactional
@@ -92,7 +103,7 @@ public class AuthMenuService {
         }
         if (!current.getCode().equals(request.code())) throw invalid("code");
         var parent = validate(request, Long.toString(id), all());
-        current.update(request, parent);
+        current.update(toSettings(request, parent));
         // 刷新持久化上下文后读取 Hibernate 写入的版本。
         menus.flush();
         return toView(current);
@@ -131,8 +142,15 @@ public class AuthMenuService {
         return Long.valueOf(menu.parentId());
     }
 
+    /** 请求验证后再转换内部配置；HTTP 枚举与持久化枚举保持各自边界。 */
+    private static MenuSettings toSettings(MenuDefinition menu, Long parent) {
+        return new MenuSettings(MenuSettings.Type.valueOf(menu.type().name()), parent,
+                menu.messageKey(), menu.routeName(), menu.permissionCode(), menu.icon(),
+                menu.sortOrder(), menu.visible(), menu.enabled());
+    }
+
     private static MenuView toView(AuthMenuEntity menu) {
-        return new MenuView(menu.getId().toString(), menu.getCode(), menu.getType(),
+        return new MenuView(menu.getId().toString(), menu.getCode(), MenuType.valueOf(menu.getType().name()),
                 Objects.toString(menu.getParentId(), null), menu.getMessageKey(), menu.getRouteName(),
                 menu.getPermissionCode(), menu.getIcon(), menu.getSortOrder(), menu.isVisible(),
                 menu.isEnabled(), menu.getVersion());

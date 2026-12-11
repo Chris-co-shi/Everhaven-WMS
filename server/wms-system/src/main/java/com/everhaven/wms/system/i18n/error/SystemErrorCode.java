@@ -12,7 +12,7 @@ import com.everhaven.core.error.ErrorCode;
  */
 public enum SystemErrorCode implements ErrorCode {
 
-    LOCALE_NOT_FOUNT("LOCALE_NOT_FOUNT", "system.locale.error.not_found", "语言不存在"),
+    LOCALE_NOT_FOUND("LOCALE_NOT_FOUNT", "system.locale.error.not_found", "语言不存在"),
     LOCALE_INVALID("LOCALE_INVALID", "system.locale.error.invalid", "语言参数不合法"),
     LOCALE_INVALID_EXPECTED_VERSION("LOCALE_INVALID", "system.locale.error.invalid_expected_version",
             "必须提供非负的 expectedVersion"),

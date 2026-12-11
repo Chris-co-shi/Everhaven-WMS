@@ -13,6 +13,7 @@ import com.everhaven.wms.system.auth.error.AuthRequestException;
 import com.everhaven.wms.system.i18n.error.InvalidPathException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceException;
+import org.hibernate.exception.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -128,6 +129,13 @@ public class WmsExceptionHandler {
     private static String persistenceErrorCode(Throwable exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof OptimisticLockingFailureException || cause instanceof OptimisticLockException) {
+                return "DATA_VERSION_CONFLICT";
+            }
+            // 首次个人偏好写入的唯一所有者冲突等价于客户端读取的空版本已失效。
+            // 仅识别这一条约束，其他唯一键冲突保持原通用语义。
+            if (cause instanceof ConstraintViolationException violation
+                    && "23505".equals(violation.getSQLState())
+                    && "uq_system_preference_owner".equals(violation.getConstraintName())) {
                 return "DATA_VERSION_CONFLICT";
             }
             if (cause instanceof SQLException sqlException) {
