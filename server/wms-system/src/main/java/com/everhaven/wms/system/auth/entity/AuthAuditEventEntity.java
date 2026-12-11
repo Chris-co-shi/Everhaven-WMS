@@ -1,8 +1,8 @@
 package com.everhaven.wms.system.auth.entity;
 
 import com.everhaven.wms.common.id.SnowflakeId;
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -103,7 +103,7 @@ public class AuthAuditEventEntity {
     }
 
     public static AuthAuditEventEntity loginSucceeded(
-            Long userId, String username, Long sessionId, Context context, OffsetDateTime occurredAt) {
+            Long userId, String username, Long sessionId, LoginAuditContext context, OffsetDateTime occurredAt) {
         var event = accountSuccess("LOGIN_SUCCESS", userId,
                 new AuthAuditActor(userId.toString(), context.requestId()), occurredAt);
         event.setLoginContext(username, sessionId, context);
@@ -111,7 +111,7 @@ public class AuthAuditEventEntity {
     }
 
     public static AuthAuditEventEntity loginFailed(
-            Long userId, String username, Context context, OffsetDateTime occurredAt) {
+            Long userId, String username, LoginAuditContext context, OffsetDateTime occurredAt) {
         var event = new AuthAuditEventEntity();
         event.eventType = "LOGIN_FAILED";
         event.outcome = "FAILURE";
@@ -126,14 +126,14 @@ public class AuthAuditEventEntity {
     }
 
     public static AuthAuditEventEntity logoutSucceeded(
-            Long userId, String username, Long sessionId, Context context, OffsetDateTime occurredAt) {
+            Long userId, String username, Long sessionId, LoginAuditContext context, OffsetDateTime occurredAt) {
         var event = accountSuccess("LOGOUT", userId,
                 new AuthAuditActor(userId.toString(), context.requestId()), occurredAt);
         event.setLoginContext(username, sessionId, context);
         return event;
     }
 
-    private void setLoginContext(String username, Long sessionId, Context context) {
+    private void setLoginContext(String username, Long sessionId, LoginAuditContext context) {
         this.loginName = username;
         this.sessionId = sessionId;
         this.sourceIp = context.sourceIp();

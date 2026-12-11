@@ -1,7 +1,7 @@
 package com.everhaven.wms.system.auth.service;
 
 import com.everhaven.wms.system.auth.config.AuthSessionPolicy;
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
 import com.everhaven.wms.system.auth.repository.AuthRefreshCredentialRepository;
 import com.everhaven.wms.system.auth.repository.AuthSessionRepository;
@@ -39,7 +39,7 @@ class AuthSessionServiceTest {
                 mock(AuthRefreshCredentialRepository.class));
 
         assertThrows(InternalAuthenticationServiceException.class,
-                () -> service.login("operator", "password", new Context(null, null, null)));
+                () -> service.login("operator", "password", new LoginAuditContext(null, null, null)));
         verifyNoInteractions(sessions, audit, encoder);
     }
 }

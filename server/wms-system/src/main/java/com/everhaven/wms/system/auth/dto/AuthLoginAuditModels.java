@@ -1,25 +1,14 @@
 package com.everhaven.wms.system.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import java.net.InetAddress;
 import java.time.OffsetDateTime;
 
 /**
- * 描述登录审计的请求上下文、查询条件和历史记录。
+ * 描述登录历史的 HTTP 查询条件和响应记录。
  */
 public final class AuthLoginAuditModels {
 
     private AuthLoginAuditModels() {
-    }
-
-    /**
-     * 请求入口采集的网络与关联信息。
-     *
-     * @param sourceIp Servlet 提供的来源 IP
-     * @param userAgent 客户端声明的 User-Agent
-     * @param requestId 已有链路标识，可为空
-     */
-    public record Context(InetAddress sourceIp, String userAgent, String requestId) {
     }
 
     /**

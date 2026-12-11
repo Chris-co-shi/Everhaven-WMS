@@ -1,6 +1,6 @@
 package com.everhaven.wms.system.auth.service;
 
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import com.everhaven.wms.system.auth.entity.AuthUserEntity;
 import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;
 import com.everhaven.wms.system.auth.error.AuthRequestException;
@@ -35,7 +35,7 @@ class AuthLoginLimit {
         this.windowSeconds = windowSeconds;
     }
 
-    Optional<Reservation> reserve(String username, Context context) {
+    Optional<Reservation> reserve(String username, LoginAuditContext context) {
         if (take("IP:" + context.sourceIp().getHostAddress(), sourceMax).isEmpty()) {
             throw new AuthRequestException(AuthRequestErrorCode.LOGIN_RATE_EXCEEDED);
         }

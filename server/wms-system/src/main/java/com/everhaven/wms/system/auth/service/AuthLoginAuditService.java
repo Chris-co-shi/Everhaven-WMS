@@ -3,7 +3,7 @@ package com.everhaven.wms.system.auth.service;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Entry;
 import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Filter;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
@@ -36,7 +36,7 @@ public class AuthLoginAuditService {
      * 登录事务已经结束后记录失败，避免失败事件随原事务回滚。
      */
     @Transactional
-    public void recordFailure(String submittedUsername, Context context) {
+    public void recordFailure(String submittedUsername, LoginAuditContext context) {
         String username = AuthUserEntity.normalizeUsername(submittedUsername);
         if (username.isEmpty() || username.length() > AuthUserEntity.USERNAME_MAX_LENGTH) {
             audit.save(AuthAuditEventEntity.loginFailed(null, null, context, OffsetDateTime.now(ZoneOffset.UTC)));

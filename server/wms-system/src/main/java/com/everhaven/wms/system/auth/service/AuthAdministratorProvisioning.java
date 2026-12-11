@@ -1,6 +1,6 @@
 package com.everhaven.wms.system.auth.service;
 
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
 import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
