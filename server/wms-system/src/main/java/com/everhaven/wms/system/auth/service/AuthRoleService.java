@@ -1,7 +1,7 @@
 package com.everhaven.wms.system.auth.service;
 
 import com.everhaven.wms.common.error.WmsException;
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.PermissionView;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleDetail;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleView;
@@ -121,7 +121,7 @@ public class AuthRoleService {
                 throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
             }
             var now = OffsetDateTime.now(ZoneOffset.UTC);
-            role.setEnabled(enabled);
+            role.changeEnabled(enabled);
             String eventType = enabled ? "ROLE_ENABLED" : "ROLE_DISABLED";
             audit.save(AuthAuditEventEntity.roleSuccess(eventType, roleId, AuthAuditActor.current(actor), now));
         }

@@ -54,6 +54,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: 后端架构门禁及规则自测
+        run: |
+          python3 server/scripts/check-architecture.py --self-test
+          python3 server/scripts/check-architecture.py
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin

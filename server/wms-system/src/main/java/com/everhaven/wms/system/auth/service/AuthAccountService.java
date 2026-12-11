@@ -5,7 +5,7 @@ import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.system.auth.dto.AuthAccountPageParams;
 import com.everhaven.wms.system.auth.dto.AuthAccountView;
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
 import com.everhaven.wms.system.auth.entity.AuthUserEntity;
 import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;

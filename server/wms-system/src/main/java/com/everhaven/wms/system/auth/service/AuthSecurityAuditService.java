@@ -3,7 +3,7 @@ package com.everhaven.wms.system.auth.service;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Entry;
 import com.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Filter;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;

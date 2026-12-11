@@ -9,7 +9,6 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -43,7 +42,6 @@ public class AuthRoleEntity {
     @Column(nullable = false, length = 16)
     private String scope;
 
-    @Setter
     @Column(nullable = false)
     private boolean enabled;
 
@@ -74,6 +72,11 @@ public class AuthRoleEntity {
         role.enabled = true;
         role.apiManaged = true;
         return role;
+    }
+
+    /** 角色写锁覆盖下，由应用服务完成可管理性和权限集合校验后切换启用状态。 */
+    public void changeEnabled(boolean enabled) {
+        this.enabled = enabled;
     }
 
     public void rename(String name) {

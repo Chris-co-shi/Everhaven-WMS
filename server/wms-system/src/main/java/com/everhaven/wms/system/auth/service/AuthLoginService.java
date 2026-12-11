@@ -1,6 +1,6 @@
 package com.everhaven.wms.system.auth.service;
 
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
@@ -19,7 +19,7 @@ public class AuthLoginService {
     private final TransactionTemplate transactions;
     private final AuthAccountService accounts;
 
-    public AuthSessionService.IssuedSession login(String username, String password, String previousCookie, Context context) {
+    public AuthSessionService.IssuedSession login(String username, String password, String previousCookie, LoginAuditContext context) {
         var reservation = limit.reserve(username, context);
         try {
             return transactions.execute(status -> {
@@ -36,7 +36,7 @@ public class AuthLoginService {
         }
     }
 
-    public void completePasswordChange(String username, String temporaryPassword, String newPassword, Context context) {
+    public void completePasswordChange(String username, String temporaryPassword, String newPassword, LoginAuditContext context) {
         var reservation = limit.reserve(username, context);
         transactions.executeWithoutResult(status -> {
             accounts.completePasswordChange(username, temporaryPassword, newPassword);

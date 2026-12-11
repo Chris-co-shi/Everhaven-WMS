@@ -3,7 +3,7 @@ package com.everhaven.wms.system.auth.controller;
 import com.everhaven.core.entity.Result;
 import com.everhaven.wms.common.web.RequestCorrelation;
 import com.everhaven.wms.system.auth.dto.AuthCurrentUserView;
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import com.everhaven.wms.system.auth.dto.AuthLoginRequest;
 import com.everhaven.wms.system.auth.dto.AuthLoginResponse;
 import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;
@@ -118,8 +118,8 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).body(Result.success());
     }
 
-    private static Context auditContext(HttpServletRequest request) {
-        return new Context(InetAddress.ofLiteral(request.getRemoteAddr()),
+    private static LoginAuditContext auditContext(HttpServletRequest request) {
+        return new LoginAuditContext(InetAddress.ofLiteral(request.getRemoteAddr()),
                 limitCodePoints(request.getHeader(HttpHeaders.USER_AGENT), 512),
                 RequestCorrelation.currentId());
     }

@@ -1,4 +1,4 @@
-package com.everhaven.wms.system.auth.dto;
+package com.everhaven.wms.system.auth.model;
 
 import com.everhaven.wms.common.web.RequestCorrelation;
 

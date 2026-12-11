@@ -1,9 +1,9 @@
 package com.everhaven.wms.system.auth.service;
 
 import com.everhaven.wms.system.auth.config.AuthSessionPolicy;
-import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
+import com.everhaven.wms.system.auth.model.LoginAuditContext;
 import com.everhaven.wms.system.auth.dto.AuthLoginResponse;
-import com.everhaven.wms.system.auth.dto.AuthAuditActor;
+import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
 import com.everhaven.wms.system.auth.entity.AuthSessionEntity;
 import com.everhaven.wms.system.auth.entity.AuthRefreshCredentialEntity;
@@ -64,7 +64,7 @@ public class AuthSessionService {
      * 同一账号的停用、修改密码等写入也应先取得相同的账号锁。
      */
     @Transactional
-    public IssuedSession login(String username, String password, Context context) {
+    public IssuedSession login(String username, String password, LoginAuditContext context) {
         var account = AuthUserDetailsService.authenticate(authenticationManager, username, password);
         if (!account.canSignIn()) {
             throw invalidCredentials();
@@ -81,7 +81,7 @@ public class AuthSessionService {
      * 锁定原会话后重读凭据。确认重放时提交撤销，由 HTTP 层在提交后返回认证失败。
      */
     @Transactional
-    public Optional<IssuedSession> refresh(String token, Context context) {
+    public Optional<IssuedSession> refresh(String token, LoginAuditContext context) {
         if (token == null || token.length() != 43) {
             return Optional.empty();
         }
@@ -102,9 +102,7 @@ public class AuthSessionService {
             return Optional.empty();
         }
         if (credential.getConsumedAt() != null) {
-            session.setRevokedAt(asUtc(now));
-            session.setRevokedBy(session.getUserId().toString());
-            session.setRevokeReason("REFRESH_REPLAY");
+            session.revokeForRefreshReplay(asUtc(now));
             audit.save(AuthAuditEventEntity.accountSuccess("SESSION_REFRESH_REVOKED", session.getUserId(),
                     new AuthAuditActor(session.getUserId().toString(), context.requestId()), asUtc(now)));
             return Optional.empty();
@@ -166,7 +164,7 @@ public class AuthSessionService {
      * 已轮换的凭据也只能结束其原会话，已撤销的会话允许重复退出。
      */
     @Transactional
-    public boolean logout(String token, Context context) {
+    public boolean logout(String token, LoginAuditContext context) {
         if (token == null || token.length() != 43) {
             return false;
         }
