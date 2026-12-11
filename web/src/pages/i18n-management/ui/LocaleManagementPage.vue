@@ -156,6 +156,7 @@ async function submit(value: typeof values.value) {
     @create="open('create', undefined, $event)"
   >
     <VxeTable
+      class="everhaven-data-table"
       :data="visible"
       :row-config="{ keyField: 'id', useKey: true, isHover: true }"
       show-overflow="title"

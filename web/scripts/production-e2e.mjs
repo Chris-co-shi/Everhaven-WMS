@@ -204,7 +204,8 @@ try {
   await page.locator('#message-messageKey').fill(messageKey)
   await page.locator('#message-context').fill('Stage 7 browser fixture')
   await success(await submit(page, action('Save'), '/i18n/messages', 'POST'))
-  await page.locator('#translation-locale').selectOption('en-US')
+  await page.locator('#translation-locale').click()
+  await page.getByRole('option', { name: /\(en-US\)$/ }).click()
   await page.locator('#translation-text').fill('Stage 7 release translation')
   await success(
     await submit(

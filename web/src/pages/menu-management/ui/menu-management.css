@@ -5,7 +5,8 @@
 }
 
 .menu-management-table :is(th, td) {
-  padding: var(--everhaven-space-3) var(--everhaven-space-4);
+  height: var(--everhaven-table-row-height);
+  padding: var(--everhaven-space-1) var(--everhaven-list-inline-gutter);
   border-bottom: 1px solid var(--everhaven-color-border);
   text-align: start;
 }

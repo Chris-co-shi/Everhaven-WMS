@@ -67,7 +67,7 @@ function open(row?: Menu) {
         type: row.type,
         parentId: row.parentId,
         messageKey: row.messageKey,
-        routeName: row.routeName,
+        routeName: row.routeName ?? '',
         icon: row.icon,
         sortOrder: row.sortOrder,
         permissionCode: row.permissionCode,
@@ -82,7 +82,7 @@ function open(row?: Menu) {
         enabled: true,
         visible: true,
         parentId: null,
-        routeName: null,
+        routeName: '',
         icon: null,
         permissionCode: null,
       }
@@ -214,14 +214,14 @@ async function save() {
         </label>
         <label>
           {{ t('menu.type') }}
-          <select v-model="draft.type" class="everhaven-ui-input">
+          <select v-model="draft.type" class="everhaven-ui-select">
             <option value="GROUP">{{ t('menu.group') }}</option>
             <option value="PAGE">{{ t('menu.page') }}</option>
           </select>
         </label>
         <label>
           {{ t('menu.parent') }}
-          <select v-model="draft.parentId" class="everhaven-ui-input">
+          <select v-model="draft.parentId" class="everhaven-ui-select">
             <option :value="null">{{ t('menu.root') }}</option>
             <option v-for="group in groups" :key="group.id" :value="group.id">
               {{ t(group.messageKey) }} ({{ group.code }})
@@ -230,8 +230,8 @@ async function save() {
         </label>
         <label v-if="draft.type === 'PAGE'">
           {{ t('menu.route') }}
-          <select v-model="draft.routeName" class="everhaven-ui-input" required>
-            <option disabled :value="null">—</option>
+          <select v-model="draft.routeName" class="everhaven-ui-select" required>
+            <option disabled value="">—</option>
             <option v-for="routeName in routes" :key="routeName" :value="routeName">
               {{ t('navigation.' + routeName) }}
             </option>
@@ -239,7 +239,7 @@ async function save() {
         </label>
         <label>
           {{ t('menu.icon') }}
-          <select v-model="draft.icon" class="everhaven-ui-input">
+          <select v-model="draft.icon" class="everhaven-ui-select">
             <option :value="null">—</option>
             <option v-for="icon in icons" :key="icon" :value="icon">{{ icon }}</option>
           </select>

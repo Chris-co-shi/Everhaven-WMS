@@ -32,7 +32,7 @@ const forwardedProps = useForwardProps(delegatedProps)
       </SelectItemIndicator>
     </span>
 
-    <SelectItemText>
+    <SelectItemText data-slot="select-item-text">
       <slot />
     </SelectItemText>
   </SelectItem>

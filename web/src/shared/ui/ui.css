@@ -95,7 +95,7 @@
   opacity: 1;
 }
 .everhaven-ui-input:hover:not(:disabled),
-.everhaven-ui-select:hover:not([data-disabled]) {
+.everhaven-ui-select:hover:not(:disabled, [data-disabled]) {
   border-color: var(--everhaven-color-brand);
 }
 .everhaven-ui-input:focus-visible,
@@ -106,7 +106,7 @@
   outline-offset: 2px;
 }
 .everhaven-ui-input:disabled,
-.everhaven-ui-select[data-disabled] {
+.everhaven-ui-select:is(:disabled, [data-disabled]) {
   opacity: var(--everhaven-control-disabled-opacity);
   cursor: not-allowed;
 }
@@ -138,17 +138,13 @@
   border-color: var(--everhaven-color-brand);
 }
 
-.everhaven-select-trigger[aria-invalid='true'],
-.everhaven-select-trigger[aria-invalid='true']:hover {
+:is(.everhaven-ui-input, .everhaven-ui-select)[aria-invalid='true'],
+:is(.everhaven-ui-input, .everhaven-ui-select)[aria-invalid='true']:hover {
   border-color: var(--everhaven-color-danger);
 }
 
 .everhaven-select-trigger:disabled {
   cursor: not-allowed;
-}
-
-.everhaven-ui-select__content {
-  min-width: var(--reka-select-trigger-width);
 }
 
 .everhaven-ui-select__item[data-state='checked'] {
@@ -174,11 +170,12 @@
 }
 .everhaven-ui-select__content {
   z-index: var(--everhaven-z-popover);
-  min-width: var(--reka-select-trigger-width);
+  min-width: min(var(--reka-select-trigger-width), var(--reka-select-content-available-width));
+  max-width: var(--reka-select-content-available-width);
   max-height: min(340px, var(--reka-select-content-available-height));
   overflow: hidden;
   border: 1px solid var(--everhaven-color-border);
-  border-radius: var(--everhaven-radius-surface);
+  border-radius: var(--everhaven-radius-overlay);
   background: var(--everhaven-color-bg-surface);
   color: var(--everhaven-color-text-primary);
   box-shadow: var(--everhaven-shadow-overlay);
@@ -195,8 +192,17 @@
   padding: 0 var(--everhaven-space-3);
   border-radius: var(--everhaven-radius-control);
   font-size: var(--everhaven-font-size-sm);
+  padding-inline-end: var(--everhaven-space-8);
   cursor: pointer;
   outline: none;
+}
+.everhaven-ui-select__item [data-slot='select-item-text'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.everhaven-ui-select__item[data-disabled] {
+  opacity: var(--everhaven-control-disabled-opacity);
+  cursor: not-allowed;
 }
 .everhaven-ui-select__item[data-highlighted] {
   background: var(--everhaven-color-bg-subtle);
@@ -365,7 +371,7 @@
 .everhaven-quantity-input__unit {
   flex: 0 0 auto;
   max-width: 42%;
-  min-height: 32px;
+  min-height: calc(var(--everhaven-control-height-default) - 2px);
   padding: 0 var(--everhaven-space-3) 0 var(--everhaven-space-2);
   border: 0;
   outline: 0;

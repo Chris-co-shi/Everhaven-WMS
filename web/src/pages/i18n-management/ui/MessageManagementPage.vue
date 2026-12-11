@@ -10,6 +10,7 @@ import {
   EverHavenButton,
   EverHavenFormField,
   EverHavenInput,
+  EverHavenSelect,
   EverHavenTextarea,
   submitWithFocus,
 } from '@/shared/ui'
@@ -227,6 +228,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     @create="open('create', undefined, $event)"
   >
     <VxeTable
+      class="everhaven-data-table"
       :data="visible"
       :row-config="{ keyField: 'messageKey', useKey: true, isHover: true }"
       show-overflow="title"
@@ -359,22 +361,20 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
             "
             v-slot="{ id, invalid, describedBy }"
           >
-            <select
+            <EverHavenSelect
               :id="id"
-              :value="field.state.value"
+              :model-value="field.state.value"
               :aria-invalid="invalid"
               :aria-describedby="describedBy"
-              class="everhaven-ui-select"
-              @change="selectTranslation(($event.target as HTMLSelectElement).value)"
-            >
-              <option
-                v-for="option in enabledLocales"
-                :key="option.localeCode"
-                :value="option.localeCode"
-              >
-                {{ option.nativeName }} ({{ option.localeCode }})
-              </option>
-            </select>
+              :disabled="saving"
+              :options="
+                enabledLocales.map((option) => ({
+                  value: option.localeCode,
+                  label: `${option.nativeName} (${option.localeCode})`,
+                }))
+              "
+              @update:model-value="selectTranslation"
+            />
           </EverHavenFormField>
         </translationForm.Field>
         <translationForm.Field name="messageText" v-slot="{ field }">
