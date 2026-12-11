@@ -168,9 +168,7 @@ try {
   const messageLabel = nav
     .getByRole('link', { name: 'Messages and translations' })
     .locator('.app-nav__label')
-  assert(
-    await messageLabel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
-  )
+  assert(await messageLabel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.screenshot({ path: u2Evidence + '/navigation-en-1920.png' })
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -352,7 +350,10 @@ try {
   await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
   assert.equal(
-    await page.locator('#main-navigation').getByRole('link', { name: /^Menus$|^菜单管理$/ }).count(),
+    await page
+      .locator('#main-navigation')
+      .getByRole('link', { name: /^Menus$|^菜单管理$/ })
+      .count(),
     0,
   )
   await page.goto(pageUrl('/system/menus'))
