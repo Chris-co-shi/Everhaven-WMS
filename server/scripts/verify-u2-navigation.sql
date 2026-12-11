@@ -1,6 +1,22 @@
 -- 仅用于 CI 隔离库。模拟旧库已自定义父分组权限和菜单归属，验证升级不覆盖。
 BEGIN;
 UPDATE system_menu SET permission_code = 'system:menu:manage' WHERE code = 'administration';
+\ir ../wms-system/src/main/resources/db/migration/V20261211_02__u2_navigation.sql
+DO $verify$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM system_menu child JOIN system_menu parent ON parent.id = child.parent_id
+        WHERE child.code = 'uom-categories' AND child.sort_order = 50 AND child.version = 0
+          AND parent.code = 'administration' AND parent.permission_code = 'system:menu:manage'
+    ) OR EXISTS (SELECT 1 FROM system_menu WHERE code = 'masterdata') THEN
+        RAISE EXCEPTION 'U2 不得迁移客户自定义菜单或放宽父分组授权';
+    END IF;
+END
+$verify$;
+ROLLBACK;
+
+-- 仅分类自定义时亦保留其原位置。
+BEGIN;
 UPDATE system_menu SET sort_order = 77, version = 1 WHERE code = 'uom-categories';
 \ir ../wms-system/src/main/resources/db/migration/V20261211_02__u2_navigation.sql
 DO $verify$
@@ -8,9 +24,9 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM system_menu child JOIN system_menu parent ON parent.id = child.parent_id
         WHERE child.code = 'uom-categories' AND child.sort_order = 77 AND child.version = 1
-          AND parent.code = 'administration' AND parent.permission_code = 'system:menu:manage'
+          AND parent.code = 'administration'
     ) OR EXISTS (SELECT 1 FROM system_menu WHERE code = 'masterdata') THEN
-        RAISE EXCEPTION 'U2 不得迁移客户自定义菜单或放宽父分组授权';
+        RAISE EXCEPTION 'U2 不得迁移客户已编辑的分类菜单';
     END IF;
 END
 $verify$;

@@ -225,6 +225,13 @@ jobs:
           pnpm --dir web exec playwright install --with-deps chromium
           bash deploy/verify-local.sh | tee "$RUNNER_TEMP/wms-e2e-summary.log"
           tail -3 "$RUNNER_TEMP/wms-e2e-summary.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: 保存 U2 隔离浏览器验收证据
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: EverHaven-WMS-UX-U2
+          path: web/test-results/ux-u2/
+          if-no-files-found: error
+          retention-days: 7
       - name: 检查 OpenAPI 向后兼容性
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_sha }}

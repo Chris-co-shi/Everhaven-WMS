@@ -7,7 +7,7 @@ import { emergencyLocale, emergencyMessages, useLocale } from '@/shared/i18n'
 import { EverHavenButton } from '@/shared/ui'
 
 import { retryRuntime, runtimeState } from './runtime'
-import { buildNavigation, canVisitMenuRoute, firstNavigationRoute } from './layouts/navigation-tree'
+import { resolveLandingRoute } from './layouts/navigation-tree'
 
 const emergency = computed(() => emergencyMessages[emergencyLocale()])
 const session = useAuthSessionStore()
@@ -24,13 +24,12 @@ const showSignIn = computed(
 
 watchEffect(() => {
   if (session.status === 'ready' && (route.name === 'sign-in' || route.name === 'home')) {
-    const canVisit = (name: string) => canVisitMenuRoute(router, name, session.can)
-    const navigation = buildNavigation(session.context?.menus ?? [], canVisit)
-    const target = route.query.to
-    const name =
-      route.name === 'sign-in' && typeof target === 'string' && canVisit(target)
-        ? target
-        : firstNavigationRoute(navigation)
+    const name = resolveLandingRoute(
+      router,
+      session.context?.menus ?? [],
+      route.name === 'sign-in' ? route.query.to : undefined,
+      session.can,
+    )
     if (name || route.name === 'sign-in') {
       void router.replace({ name: name ?? 'home' })
     }

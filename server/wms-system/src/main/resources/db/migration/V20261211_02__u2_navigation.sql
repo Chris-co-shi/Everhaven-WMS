@@ -62,6 +62,13 @@ UPDATE system_menu SET message_key = 'navigation.system-management', version = v
 WHERE id IN (SELECT id FROM u2_original_admin)
   AND EXISTS (
       SELECT 1 FROM i18n_message WHERE message_key = 'navigation.administration' AND revision = 1 AND enable
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM i18n_message m JOIN i18n_translation t ON t.message_id = m.id
+      JOIN i18n_locale l ON l.id = t.locale_id
+      WHERE m.message_key = 'navigation.administration'
+        AND NOT ((l.locale_code = 'zh-CN' AND t.message_text IN ('系统配置', '系统设置'))
+                 OR (l.locale_code = 'en-US' AND t.message_text = 'Administration'))
   );
 
 -- 原空概览保留 ID 及历史路由兼容，仅隐藏未编辑的默认菜单。

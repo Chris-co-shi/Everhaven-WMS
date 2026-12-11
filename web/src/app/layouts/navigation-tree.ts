@@ -58,3 +58,15 @@ export function firstNavigationRoute(nodes: readonly NavigationNode[]): string |
   }
   return undefined
 }
+
+/** 恢复显式授权路由；没有目标时才按服务端菜单顺序选择工作入口。 */
+export function resolveLandingRoute(
+  router: Router,
+  menus: readonly Menu[],
+  target: unknown,
+  can: (permission: string) => boolean,
+): string | undefined {
+  const canVisit = (name: string) => canVisitMenuRoute(router, name, can)
+  if (typeof target === 'string' && canVisit(target)) return target
+  return firstNavigationRoute(buildNavigation(menus, canVisit))
+}
