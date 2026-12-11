@@ -933,6 +933,8 @@ class LocalAuthIntegrationTest {
     @Test
     void concurrentConsumptionOfOneCookieRotatesOnceAndRevokesOnReplay() throws Exception {
         var login = loginResponse(USERNAME, PASSWORD);
+        // JwtDecoder 同时校验数据库会话；必须在并发重放撤销之前取得 sid。
+        long sessionId = Long.parseLong(jwtDecoder.decode(bearer(login).substring(7)).getClaimAsString("sid"));
         var cookie = login.getCookie(COOKIE);
         var start = new CyclicBarrier(2);
         Callable<Integer> refresh = () -> {
@@ -949,7 +951,6 @@ class LocalAuthIntegrationTest {
         assertEquals(1L, jdbc.queryForObject(
                 "select count(*) from auth_session where user_id = ? and revoke_reason = 'REFRESH_REPLAY'",
                 Long.class, USER_ID));
-        long sessionId = Long.parseLong(jwtDecoder.decode(bearer(login).substring(7)).getClaimAsString("sid"));
         assertEquals(1L, jdbc.queryForObject("""
                 select count(*) from auth_refresh_credential where session_id = ? and consumed_at is null
                 """, Long.class, sessionId));
