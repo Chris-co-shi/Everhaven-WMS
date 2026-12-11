@@ -933,6 +933,8 @@ class LocalAuthIntegrationTest {
     @Test
     void concurrentConsumptionOfOneCookieRotatesOnceAndRevokesOnReplay() throws Exception {
         var login = loginResponse(USERNAME, PASSWORD);
+        // JwtDecoder 同时校验数据库会话；必须在并发重放撤销之前取得 sid。
+        long sessionId = Long.parseLong(jwtDecoder.decode(bearer(login).substring(7)).getClaimAsString("sid"));
         var cookie = login.getCookie(COOKIE);
         var start = new CyclicBarrier(2);
         Callable<Integer> refresh = () -> {
@@ -949,6 +951,12 @@ class LocalAuthIntegrationTest {
         assertEquals(1L, jdbc.queryForObject(
                 "select count(*) from auth_session where user_id = ? and revoke_reason = 'REFRESH_REPLAY'",
                 Long.class, USER_ID));
+        assertEquals(1L, jdbc.queryForObject("""
+                select count(*) from auth_refresh_credential where session_id = ? and consumed_at is null
+                """, Long.class, sessionId));
+        assertEquals(1L, jdbc.queryForObject("""
+                select count(*) from auth_refresh_credential where session_id = ? and consumed_at is not null
+                """, Long.class, sessionId));
     }
 
     @Test
@@ -1001,6 +1009,14 @@ class LocalAuthIntegrationTest {
                     .andExpect(jsonPath("$.message").value("Too many authentication requests. Try again later"));
             assertEquals(0L, jdbc.queryForObject(
                     "select count(*) from auth_session where user_id = ?", Long.class, USER_ID));
+            // 失败认证已独立提交额度；成功认证只释放本次账号额度，不清空历史失败。
+            assertEquals(3, jdbc.queryForObject("select attempts from auth_login_limit where bucket_key = ?",
+                    Integer.class, "USER:" + USERNAME));
+            assertEquals(3, jdbc.queryForObject("select attempts from auth_login_limit where bucket_key = ?",
+                    Integer.class, "IP:192.0.2.35"));
+            login();
+            assertEquals(3, jdbc.queryForObject("select attempts from auth_login_limit where bucket_key = ?",
+                    Integer.class, "USER:" + USERNAME));
         } finally {
             jdbc.execute("delete from auth_login_limit");
         }
@@ -1113,6 +1129,7 @@ class LocalAuthIntegrationTest {
 
     @Test
     void loginReturnsServerErrorAndRollsBackSessionWhenSuccessAuditCannotBeWritten() throws Exception {
+        Long credentialsBefore = jdbc.queryForObject("select count(*) from auth_refresh_credential", Long.class);
         jdbc.execute("""
                 alter table auth_audit_event add constraint test_reject_login_success
                 check (event_type <> 'LOGIN_SUCCESS' or target_id <> '860001') not valid
@@ -1124,6 +1141,10 @@ class LocalAuthIntegrationTest {
                     .andExpect(jsonPath("$.data.accessToken").doesNotExist());
             assertEquals(0L, jdbc.queryForObject(
                     "select count(*) from auth_session where user_id = ?", Long.class, USER_ID));
+            assertEquals(credentialsBefore, jdbc.queryForObject(
+                    "select count(*) from auth_refresh_credential", Long.class));
+            assertEquals(1, jdbc.queryForObject("select attempts from auth_login_limit where bucket_key = ?",
+                    Integer.class, "USER:" + USERNAME));
         } finally {
             jdbc.execute("alter table auth_audit_event drop constraint test_reject_login_success");
         }

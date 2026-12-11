@@ -92,9 +92,32 @@ jobs:
                 -Dwms.build.revision="$GITHUB_SHA" clean verify > "$log" 2>&1; then
               break
             fi
-            if (( attempt == 3 )) || ! grep -Eq '429|Too Many Requests' "$log"; then
+            if (( attempt == 3 )) || grep -Eq 'Tests run: [0-9]+, Failures: [1-9][0-9]*|Tests run: [0-9]+, Failures: [0-9]+, Errors: [1-9][0-9]*' "$log" || ! grep -Eiq 'status code: 429|status code 429|429 Too Many Requests|Too Many Requests \(429\)' "$log"; then
               grep -Eo '(Tests run: [0-9, A-Za-z:.]+|BUILD FAILURE|429|401|403|Failed to execute goal|Non-resolvable import POM)' "$log" | tail -25 || true
-              echo "::error::Maven 失败，请按测试摘要及状态码定位。构建日志仅保留在临时 Runner。"
+              # 仅输出 Surefire 失败测试标识和异常类型；不输出异常消息、堆栈、请求内容或环境属性。
+              python3 - <<'PYCODE'
+          import re
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          def safe_identifier(value):
+              return value if re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$.]*', value or '') else '<redacted>'
+
+          for report in sorted(Path('server').glob('*/target/surefire-reports/TEST-*.xml')):
+              try:
+                  suite = ElementTree.parse(report).getroot()
+              except (OSError, ElementTree.ParseError):
+                  continue
+              for case in suite.findall('testcase'):
+                  for tag in ('failure', 'error'):
+                      issue = case.find(tag)
+                      if issue is not None:
+                          # 参数化测试名可能包含参数，只保留方法名部分。
+                          method = (case.get('name') or '').split('(')[0].split('[')[0]
+                          print(f"Failed test: {safe_identifier(case.get('classname'))}#{safe_identifier(method)} "
+                                f"[{tag}: {safe_identifier(issue.get('type'))}]")
+          PYCODE
+              echo "::error::Maven 失败，请按失败测试标识及状态码定位。原始构建日志仅保留在临时 Runner。"
               exit 1
             fi
             sleep "$((attempt * 15))"
