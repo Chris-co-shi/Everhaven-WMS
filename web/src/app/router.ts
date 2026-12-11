@@ -33,13 +33,14 @@ const router = createRouter({
       path: '/',
       component: () => import('./layouts/AppLayout.vue'),
       children: [
-        { path: '', redirect: { name: 'system' } },
         {
-          path: 'system',
-          name: 'system',
+          path: '',
+          name: 'home',
           component: () => import('@/pages/system').then((page) => page.SystemPage),
-          meta: { titleKey: 'navigation.system', menu: true },
+          meta: { titleKey: 'navigation.no-entry' },
         },
+        // 保留已发布的旧地址，不再进入没有工作内容的系统概览。
+        { path: 'system', name: 'system', redirect: { name: 'home' } },
         {
           path: 'system/languages',
           name: 'languages',

@@ -145,6 +145,37 @@ try {
   assert(newRefresh && newRefresh.value !== oldRefresh.value, '刷新凭据应轮换')
   headers.Authorization = 'Bearer ' + renewed.accessToken
   await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
+  // U2：实际动态菜单与权限，不依赖前端硬编码的树。
+  const menus = await success(await context.request.get(api('/auth/me/menus'), { headers }))
+  const masterdata = menus.find((item) => item.code === 'masterdata')
+  assert(masterdata)
+  assert.equal(menus.find((item) => item.routeName === 'uom-categories').parentId, masterdata.id)
+  assert(!menus.some((item) => item.code === 'system'))
+  await page.goto(pageUrl('/'))
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
+  const nav = page.locator('#main-navigation')
+  const categoryLink = nav.getByRole('link', { name: 'Unit categories', exact: true })
+  assert.equal(await categoryLink.getAttribute('aria-current'), 'page')
+  const messageLabel = nav
+    .getByRole('link', { name: 'Messages and translations' })
+    .locator('.app-nav__label')
+  assert(await messageLabel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
+  await page.screenshot({ path: evidence + '/u2-navigation-en.png' })
+  const toggle = page.locator('.app-sidebar__toggle')
+  await toggle.click()
+  assert(await page.locator('.app-shell--collapsed').count())
+  await nav.getByRole('button', { name: 'Master data', exact: true }).press('Enter')
+  assert.equal(await page.locator('.app-shell--collapsed').count(), 0)
+  await toggle.click()
+  await page.reload()
+  await page.locator('.app-shell--collapsed').waitFor()
+  await toggle.click()
+  await page.setViewportSize({ width: 800, height: 530 })
+  await page.locator('.app-mobile-trigger').click()
+  await page.locator('.app-drawer').getByRole('link', { name: 'Unit categories' }).click()
+  await page.locator('.app-drawer').waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1366, height: 768 })
   timing.category = await navigationTiming()
   const assetName = timing.category.assets.find((entry) => entry.file.endsWith('.js')).file
   const asset = await context.request.get(pageUrl(assetName))
@@ -295,6 +326,14 @@ try {
   const restricted = await login(page, reader, newPassword)
   await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
+  assert.equal(
+    await page.locator('#main-navigation').getByRole('link', { name: /^Menus$|^菜单管理$/ }).count(),
+    0,
+  )
+  await page.goto(pageUrl('/system/menus'))
+  await page.getByRole('alert').filter({ hasText: /permission|forbidden|权限|无权/i }).waitFor()
+  await page.goto(pageUrl('/'))
+  await page.waitForURL((url) => url.pathname === categoryUrl)
   const denied = await context.request.post(api(savePath), {
     headers: { Authorization: 'Bearer ' + restricted.accessToken },
     data: { code, name: 'Forbidden' },

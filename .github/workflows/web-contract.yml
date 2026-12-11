@@ -100,7 +100,11 @@ jobs:
           PGHOST: 127.0.0.1
           PGUSER: wms_test
           PGDATABASE: wms_contract
-        run: bash server/scripts/apply-sql.sh
+        run: |
+          bash server/scripts/apply-sql.sh initial V20261211_01
+          psql -X --no-password -v ON_ERROR_STOP=1 -f server/scripts/verify-u2-navigation.sql
+          bash server/scripts/apply-sql.sh V20261211_01 latest
+          bash server/scripts/apply-sql.sh V20261211_01 latest
       - name: Maven 回归、真实 HTTP 契约与生产打包
         env:
           WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract
