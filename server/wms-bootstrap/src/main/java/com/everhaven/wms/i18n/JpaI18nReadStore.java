@@ -4,7 +4,6 @@ import com.everhaven.i18n.model.I18nMessage;
 import com.everhaven.i18n.model.I18nTranslation;
 import com.everhaven.i18n.store.I18nReadStore;
 import com.everhaven.i18n.transaction.I18nUnitOfWorkContractException;
-import com.everhaven.wms.system.i18n.entity.I18nMessageEntity;
 import com.everhaven.wms.system.i18n.repository.I18nMessageRepository;
 
 import java.util.Collection;
@@ -13,7 +12,7 @@ import java.util.Optional;
 
 /**
  * 为 Framework 的运行时解析提供 WMS 消息和译文。
- * 通过 JPA 查询消息启用状态并批量取出可用译文，再转换为 Framework 的值对象。
+ * 通过 JPA 投影查询消息启用状态并批量取出可用译文，再转换为 Framework 的值对象。
  * 读取能力限定在当前事务回调和调用线程内。
  */
 final class JpaI18nReadStore implements I18nReadStore {
@@ -28,13 +27,13 @@ final class JpaI18nReadStore implements I18nReadStore {
     @Override
     public Optional<I18nMessage> findMessage(String messageKey) {
         requireOpen();
-        return messages.findByMessageKey(messageKey).map(JpaI18nReadStore::toMessage);
+        return messages.findMessageSummary(messageKey).map(JpaI18nReadStore::toMessage);
     }
 
     @Override
     public List<I18nMessage> findEnabledMessages() {
         requireOpen();
-        return messages.findAllByEnabledTrue().stream().map(JpaI18nReadStore::toMessage).toList();
+        return messages.findEnabledMessageSummaries().stream().map(JpaI18nReadStore::toMessage).toList();
     }
 
     @Override
@@ -50,8 +49,8 @@ final class JpaI18nReadStore implements I18nReadStore {
                 .toList();
     }
 
-    private static I18nMessage toMessage(I18nMessageEntity entity) {
-        return new I18nMessage(entity.getMessageKey(), entity.getContext(), entity.isEnabled());
+    private static I18nMessage toMessage(I18nMessageRepository.MessageSummary row) {
+        return new I18nMessage(row.getMessageKey(), row.getContext(), row.getEnabled());
     }
 
     void close() {

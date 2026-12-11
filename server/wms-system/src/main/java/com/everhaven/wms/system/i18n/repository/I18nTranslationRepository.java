@@ -1,20 +1,23 @@
 package com.everhaven.wms.system.i18n.repository;
 
 import com.everhaven.wms.system.i18n.entity.I18nTranslationEntity;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 对 WMS 的国际化译文提供 JPA 持久化和精确查重。
- * 管理聚合以消息 ID 查询其译文，查重时在同一语言下按完整文案查找其他消息键。
+ * 管理 Store 赢得消息 CAS 后，才能使用这里的写入操作。读取返回投影，
+ * 已保存译文的更新与删除始终限定消息 ID，不暴露通用实体删除能力。
  */
-public interface I18nTranslationRepository extends JpaRepository<I18nTranslationEntity, Long> {
-    List<I18nTranslationEntity> findAllByMessageId(Long messageId);
+public interface I18nTranslationRepository extends Repository<I18nTranslationEntity, Long> {
+    /** 仅用于保存没有持久化主键的新译文；主键由 Hibernate 生成。 */
+    I18nTranslationEntity save(I18nTranslationEntity translation);
+
+    void flush();
 
     @Query("""
             SELECT t.id AS id, t.localeId AS localeId, t.messageText AS messageText
@@ -24,10 +27,16 @@ public interface I18nTranslationRepository extends JpaRepository<I18nTranslation
     List<StoredTranslation> findStoredTranslations(@Param("messageId") long messageId);
 
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE I18nTranslationEntity t SET t.messageText = :messageText WHERE t.id = :id")
-    int updateTranslationText(@Param("id") long id, @Param("messageText") String messageText);
+    @Query("""
+            update I18nTranslationEntity t set t.messageText = :messageText
+            where t.messageId = :messageId and t.id = :id
+            """)
+    int updateTranslationText(@Param("messageId") long messageId, @Param("id") long id,
+                              @Param("messageText") String messageText);
 
-    Optional<I18nTranslationEntity> findByMessageIdAndLocaleId(Long messageId, Long localeId);
+    @Modifying(flushAutomatically = true)
+    @Query("delete from I18nTranslationEntity t where t.messageId = :messageId and t.id in :ids")
+    int deleteStoredTranslations(@Param("messageId") long messageId, @Param("ids") List<Long> ids);
 
     @Query(value = """
             SELECT m.message_key

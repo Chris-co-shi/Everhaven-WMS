@@ -28,7 +28,7 @@ public class DirectoryPageService {
 
     public PageResult<MessageSummary> messages(PageQuery<DirectorySearch> query) {
         var page = messages.search(keyword(query), pageable(query)).map(message -> new MessageSummary(
-                message.getMessageKey(), message.getContext(), message.isEnabled(), message.getRevision()));
+                message.getMessageKey(), message.getContext(), message.getEnabled(), message.getRevision()));
         return result(page);
     }
 

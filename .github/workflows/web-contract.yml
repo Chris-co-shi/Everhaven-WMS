@@ -66,7 +66,27 @@ jobs:
         run: |
           set -euo pipefail
           archive=apache-maven-3.9.16-bin.tar.gz
-          curl --retry 2 -fsSLO "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$archive"
+          # Central 可能对 Runner 限流；仅回退至 Apache 官方发行源，版本和固定摘要不变。
+          sources=(
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$archive"
+            "https://dlcdn.apache.org/maven/maven-3/3.9.16/binaries/$archive"
+            "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$archive"
+          )
+          downloaded=false
+          for source in "${sources[@]}"; do
+            rm -f "$archive.part"
+            if curl --retry 2 --retry-delay 5 --connect-timeout 15 --max-time 120 \
+                -fsSL --output "$archive.part" "$source"; then
+              mv "$archive.part" "$archive"
+              downloaded=true
+              break
+            fi
+          done
+          if [[ "$downloaded" != true ]]; then
+            rm -f "$archive.part"
+            echo "::error::固定版本 Maven 的官方发行源均下载失败。"
+            exit 1
+          fi
           echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum -c -
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
@@ -94,11 +114,47 @@ jobs:
             fi
             if (( attempt == 3 )) || grep -Eq 'Tests run: [0-9]+, Failures: [1-9][0-9]*|Tests run: [0-9]+, Failures: [0-9]+, Errors: [1-9][0-9]*' "$log" || ! grep -Eiq 'status code: 429|status code 429|429 Too Many Requests|Too Many Requests \(429\)' "$log"; then
               grep -Eo '(Tests run: [0-9, A-Za-z:.]+|BUILD FAILURE|429|401|403|Failed to execute goal|Non-resolvable import POM)' "$log" | tail -25 || true
-              # 仅输出 Surefire 失败测试标识和异常类型；不输出异常消息、堆栈、请求内容或环境属性。
-              python3 - <<'PYCODE'
+              # 仅提取结构化构建诊断与测试标识，不输出原始日志、异常消息、堆栈或环境属性。
+              python3 - "$log" <<'PYCODE'
           import re
+          import sys
           from pathlib import Path
           from xml.etree import ElementTree
+
+          # Maven 插件坐标及模块名，不输出冒号后的完整错误消息。
+          build_log = Path(sys.argv[1]).read_text(encoding='utf-8', errors='replace')
+          goal_pattern = r'Failed to execute goal ([A-Za-z0-9_.:-]+)(?: \([A-Za-z0-9_.-]+\))? on project ([A-Za-z0-9_.-]+)'
+          for goal, module in dict.fromkeys(re.findall(goal_pattern, build_log)):
+              print(f"Failed Maven goal: {goal} [module: {module}]")
+
+          # javac 诊断只保留仓库内 Java 文件、行列号和固定类别，避免打印源码或字面量。
+          compiler_pattern = r'(?m)^\[ERROR\] [^\r\n]*?(server/[A-Za-z0-9_./-]+\.java):\[(\d+),(\d+)\] ([^\r\n]*)'
+          categories = (
+              'cannot find symbol', 'incompatible types', 'reference to ',
+              'does not exist', 'cannot be applied', 'has private access',
+              'has protected access', 'is not public', 'does not override',
+              'not abstract and does not override', 'already defined',
+              'unreported exception', 'no suitable method', 'illegal start',
+              'expected', 'cannot infer type arguments', 'name clash',
+          )
+          seen = set()
+          for file, line, column, message in re.findall(compiler_pattern, build_log):
+              if not Path(file).is_file() or '..' in Path(file).parts:
+                  continue
+              category = next((item.strip() for item in categories if item in message), 'compiler error')
+              diagnostic = (file, line, column, category)
+              if diagnostic not in seen:
+                  seen.add(diagnostic)
+                  print(f"Compiler: {file}:{line}:{column} [{category}]")
+
+          # 标明依赖解析错误类别，不输出仓库 URL、认证信息或完整依赖日志。
+          for label, pattern in (
+              ('dependency resolution', r'Could not resolve dependencies|Could not find artifact|Could not transfer artifact'),
+              ('POM resolution', r'Non-resolvable (?:import|parent) POM'),
+              ('compilation', r'COMPILATION ERROR'),
+          ):
+              if re.search(pattern, build_log):
+                  print(f"Maven failure category: {label}")
 
           def safe_identifier(value):
               return value if re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$.]*', value or '') else '<redacted>'

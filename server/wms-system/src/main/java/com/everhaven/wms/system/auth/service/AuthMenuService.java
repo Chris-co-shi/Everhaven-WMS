@@ -6,7 +6,6 @@ import com.everhaven.wms.system.auth.entity.AuthMenuEntity;
 import com.everhaven.wms.system.auth.error.AuthMenuErrorCode;
 import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthMenuRepository;
-import com.everhaven.wms.system.i18n.entity.I18nMessageEntity;
 import com.everhaven.wms.system.i18n.repository.I18nMessageRepository;
 import com.everhaven.wms.system.auth.dto.AuthMenuModels.*;
 import lombok.RequiredArgsConstructor;
@@ -106,8 +105,8 @@ public class AuthMenuService {
         if (menu.enabled() == null) throw invalid("enabled");
         if (menu.sortOrder() == null || menu.sortOrder() < 0) throw invalid("sortOrder");
         if (menu.icon() != null && !ICONS.contains(menu.icon())) throw invalid("icon");
-        if (menu.messageKey() == null || messages.findByMessageKey(menu.messageKey())
-                .filter(I18nMessageEntity::isEnabled).isEmpty()) throw invalid("messageKey");
+        if (menu.messageKey() == null || messages.findMessageSummary(menu.messageKey())
+                .filter(I18nMessageRepository.MessageSummary::getEnabled).isEmpty()) throw invalid("messageKey");
         if (menu.permissionCode() != null && !permissions.existsGlobalPermission(menu.permissionCode())) {
             throw invalid("permissionCode");
         }
