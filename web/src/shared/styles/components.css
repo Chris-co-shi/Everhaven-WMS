@@ -6,19 +6,25 @@
   --everhaven-form-gap: var(--everhaven-space-4);
   --everhaven-toolbar-gap: var(--everhaven-space-3);
   --everhaven-control-disabled-opacity: 0.55;
+  --everhaven-select-icon-size: 16px;
+  --everhaven-select-inline-padding: var(--everhaven-space-3);
   --everhaven-focus-ring-width: 2px;
-  --everhaven-layout-sidebar-width: 240px;
+  --everhaven-layout-sidebar-width: 224px;
   --everhaven-layout-sidebar-collapsed-width: 64px;
-  --everhaven-layout-header-height: 68px;
-  --everhaven-layout-page-gutter: 28px;
-  --everhaven-layout-page-gutter-compact: 20px;
+  --everhaven-layout-header-height: 56px;
+  --everhaven-layout-page-gutter: var(--everhaven-space-6);
+  --everhaven-layout-page-gutter-compact: var(--everhaven-space-5);
   --everhaven-layout-content-max-width: 1500px;
+  --everhaven-list-inline-gutter: var(--everhaven-space-4);
+  --everhaven-modal-inline-gutter: var(--everhaven-space-6);
 }
 
 [data-density='compact'] {
   --everhaven-control-height-default: var(--everhaven-control-height-compact);
   --everhaven-table-row-height: var(--everhaven-ref-row-compact);
   --everhaven-form-gap: var(--everhaven-space-3);
+  --everhaven-modal-inline-gutter: var(--everhaven-space-5);
+  --everhaven-list-inline-gutter: var(--everhaven-space-3);
   --everhaven-toolbar-gap: var(--everhaven-space-2);
   --everhaven-layout-page-gutter: var(--everhaven-layout-page-gutter-compact);
 }

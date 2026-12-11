@@ -14,7 +14,7 @@
   --color-secondary-foreground: var(--everhaven-color-text-primary);
   --color-input: var(--everhaven-color-border);
   --color-ring: var(--everhaven-color-brand);
-  --color-destructive-foreground: var(--everhaven-ref-white);
+  --color-destructive-foreground: var(--everhaven-color-danger-foreground);
   --color-border: var(--everhaven-color-border);
   --color-primary: var(--everhaven-color-brand);
   --color-primary-foreground: var(--everhaven-color-text-inverse);

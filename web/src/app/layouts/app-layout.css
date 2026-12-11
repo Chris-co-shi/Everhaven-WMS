@@ -38,8 +38,8 @@
   border-right: 1px solid var(--everhaven-color-border);
   background: color-mix(
     in srgb,
-    var(--everhaven-color-bg-surface) 97%,
-    var(--everhaven-color-brand) 3%
+    var(--everhaven-color-bg-surface) 75%,
+    var(--everhaven-color-bg-subtle)
   );
 }
 
@@ -55,19 +55,19 @@
 
 .app-brand__mark {
   display: grid;
-  flex: 0 0 36px;
-  height: 36px;
+  flex: 0 0 var(--everhaven-space-8);
+  height: var(--everhaven-space-8);
   place-items: center;
   border-radius: var(--everhaven-radius-control);
-  background: color-mix(in srgb, var(--everhaven-color-brand) 10%, transparent);
-  color: var(--everhaven-color-brand);
-  font-size: var(--everhaven-font-size-xl);
+  background: var(--everhaven-color-brand);
+  color: var(--everhaven-color-text-inverse);
+  font-size: var(--everhaven-font-size-lg);
   font-weight: 700;
 }
 
 .app-brand__copy {
   font-size: var(--everhaven-font-size-body);
-  letter-spacing: 0.04em;
+  font-weight: 650;
 }
 
 .app-sidebar__navigation {
@@ -80,7 +80,7 @@
 
 .app-nav__link {
   display: flex;
-  min-height: 36px;
+  min-height: var(--everhaven-control-height-default);
   align-items: center;
   gap: var(--everhaven-space-2);
   padding-inline: var(--everhaven-space-3);
@@ -98,11 +98,8 @@
 
 .app-nav__link[aria-current='page'] {
   color: var(--everhaven-color-brand);
-  background: color-mix(
-    in srgb,
-    var(--everhaven-color-brand) 9%,
-    var(--everhaven-color-bg-surface)
-  );
+  background: var(--everhaven-color-bg-selected);
+  box-shadow: inset 2px 0 var(--everhaven-color-brand);
   font-weight: 600;
 }
 
@@ -199,8 +196,7 @@
   gap: var(--everhaven-space-3);
   padding-inline: var(--everhaven-layout-page-gutter);
   border-bottom: 1px solid var(--everhaven-color-border);
-  background: color-mix(in srgb, var(--everhaven-color-bg-canvas) 88%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--everhaven-color-bg-surface);
 }
 
 .app-header__leading {
@@ -210,9 +206,9 @@
   gap: var(--everhaven-space-2);
 }
 
-.app-header__title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.app-header__brand {
+  display: none;
+  font-weight: 650;
 }
 
 .app-content {
@@ -248,6 +244,10 @@
 
   .app-sidebar {
     display: none;
+  }
+
+  .app-header__brand {
+    display: block;
   }
 
   .app-mobile-trigger {
@@ -292,15 +292,6 @@
   .app-shell {
     transition: none;
   }
-}
-
-.app-header__controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--everhaven-space-2);
-  padding-block: var(--everhaven-space-2);
 }
 
 .app-session-link {

@@ -19,9 +19,11 @@
   --everhaven-color-danger: var(--everhaven-ref-red-600);
   --everhaven-color-info: var(--everhaven-ref-blue-600);
   --everhaven-color-offline: var(--everhaven-ref-grey-600);
-  --everhaven-color-overlay-scrim: rgb(13 23 31 / 54%);
-  --everhaven-shadow-overlay: 0 16px 40px rgb(23 36 46 / 14%);
-  --everhaven-shadow-surface: 0 1px 2px rgb(23 36 46 / 4%);
+  --everhaven-color-control-outline: var(--everhaven-ref-slate-400);
+  --everhaven-color-danger-foreground: var(--everhaven-ref-white);
+  --everhaven-color-overlay-scrim: rgb(20 36 29 / 44%);
+  --everhaven-shadow-overlay: 0 16px 40px rgb(37 51 47 / 16%);
+  --everhaven-shadow-surface: 0 1px 2px rgb(37 51 47 / 4%);
 }
 
 :root[theme-mode='dark'] {
@@ -48,12 +50,19 @@
   --everhaven-color-danger: var(--everhaven-ref-red-300);
   --everhaven-color-info: var(--everhaven-ref-blue-300);
   --everhaven-color-offline: var(--everhaven-ref-grey-300);
-  --everhaven-color-overlay-scrim: rgb(0 0 0 / 68%);
+  --everhaven-color-control-outline: var(--everhaven-ref-night-300);
+  --everhaven-color-danger-foreground: var(--everhaven-ref-night-950);
+  --everhaven-color-overlay-scrim: rgb(0 0 0 / 62%);
   --everhaven-shadow-overlay: 0 18px 48px rgb(0 0 0 / 42%);
   --everhaven-shadow-surface: 0 1px 2px rgb(0 0 0 / 20%);
 }
 
 :root {
+  --everhaven-color-bg-selected: color-mix(
+    in srgb,
+    var(--everhaven-color-brand) 11%,
+    var(--everhaven-color-bg-surface)
+  );
   --everhaven-font-family-ui: var(--everhaven-ref-font-sans);
   --everhaven-font-family-mono: var(--everhaven-ref-font-mono);
   --everhaven-font-size-xs: 12px;

@@ -3,11 +3,11 @@ import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { useQuery } from '@tanstack/vue-query'
-import { ArrowDown, ArrowUp, ArrowUpDown } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, RefreshCw } from '@lucide/vue'
 import { requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { defaultPageSize, formatDecimal } from '@/shared/preferences'
+import { defaultPageSize } from '@/shared/preferences'
 import { EverHavenButton, EverHavenReferenceSelect } from '@/shared/ui'
 import { EverHavenDataTable, VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import { EverHavenCrudSearch, EverHavenManagementHeader } from '@/shared/ui/management'
@@ -38,7 +38,7 @@ const reference = computed({
   },
 })
 const { height } = useWindowSize()
-const tableHeight = computed(() => Math.max(200, height.value - 320))
+const tableHeight = computed(() => Math.max(200, height.value - 280))
 const GridCheck = import.meta.env.DEV
   ? defineAsyncComponent(() => import('./EditableGridCheck.vue'))
   : undefined
@@ -90,7 +90,6 @@ watch(query.data, (data) => {
 const columns = [
   { field: 'code', key: 'uom.category.code', sort: 'CODE', width: '24%', minWidth: 144 },
   { field: 'name', key: 'uom.category.name', sort: 'NAME', width: undefined, minWidth: 180 },
-  { field: 'revision', key: 'common.version', sort: 'REVISION', width: 130, minWidth: 96 },
 ] as const
 
 function sortColumn(field: SortField) {
@@ -144,10 +143,14 @@ async function saved(deleted: boolean) {
 </script>
 
 <template>
-  <section aria-labelledby="category-title" class="grid min-w-0 gap-(--everhaven-form-gap)">
+  <section
+    aria-labelledby="category-title"
+    class="category-page grid min-w-0 gap-(--everhaven-form-gap)"
+  >
     <EverHavenManagementHeader title-id="category-title" :title="t('navigation.uom-categories')">
       <template #actions>
         <EverHavenButton v-if="canWrite" :disabled="opening" @click="open($event)">
+          <Plus :size="16" aria-hidden="true" />
           {{ t('common.create') }}
         </EverHavenButton>
       </template>
@@ -163,8 +166,8 @@ async function saved(deleted: boolean) {
     >
       <template #toolbar>
         <EverHavenCrudSearch v-model="search" :label="t('uom.category.search')" />
-        <div v-if="canWrite" class="flex min-w-0 flex-wrap items-start gap-2">
-          <div class="w-64 max-w-full">
+        <div v-if="canWrite" class="category-reference">
+          <div class="category-reference__field">
             <EverHavenReferenceSelect
               v-model="reference"
               :label="t('uom.category.find')"
@@ -183,10 +186,12 @@ async function saved(deleted: boolean) {
           </EverHavenButton>
         </div>
         <EverHavenButton
+          class="category-refresh"
           variant="outline"
           :disabled="query.isFetching.value"
           @click="query.refetch()"
         >
+          <RefreshCw :size="14" aria-hidden="true" />
           {{ t('common.refresh') }}
         </EverHavenButton>
       </template>
@@ -195,6 +200,7 @@ async function saved(deleted: boolean) {
         :row-config="{ keyField: 'id', useKey: true, isHover: true }"
         show-overflow="title"
         :max-height="tableHeight"
+        :border="'none'"
         :empty-text="' '"
       >
         <VxeColumn
@@ -204,17 +210,16 @@ async function saved(deleted: boolean) {
           :title="t(column.key)"
           :width="column.width"
           :min-width="column.minWidth"
-          :align="column.field === 'revision' ? 'right' : 'left'"
         >
           <template #header>
             <button
               type="button"
-              class="inline-flex max-w-full items-center gap-1 py-1"
+              class="category-sort"
               :aria-label="t(column.key) + ' · ' + sortLabel(column.sort)"
               :aria-pressed="sort?.field === column.sort"
               @click="sortColumn(column.sort)"
             >
-              <span class="truncate">{{ t(column.key) }}</span>
+              <span>{{ t(column.key) }}</span>
               <component
                 :is="
                   sort?.field !== column.sort ? ArrowUpDown : sort.descending ? ArrowDown : ArrowUp
@@ -226,18 +231,19 @@ async function saved(deleted: boolean) {
             </button>
           </template>
           <template #default="{ row }">
-            {{
-              column.field === 'revision' ? formatDecimal(String(row.revision)) : row[column.field]
-            }}
+            <span :class="{ 'category-code': column.field === 'code' }">{{
+              row[column.field]
+            }}</span>
           </template>
         </VxeColumn>
-        <VxeColumn v-if="canWrite" :title="t('common.actions')" width="215">
+        <VxeColumn v-if="canWrite" :title="t('common.actions')" min-width="184" width="19%">
           <template #default="{ row }">
-            <div class="category-row-actions flex gap-1">
+            <div class="category-row-actions">
               <EverHavenButton variant="ghost" :disabled="opening" @click="open($event, row.id)">{{
                 t('common.edit')
               }}</EverHavenButton>
               <EverHavenButton
+                class="category-delete"
                 variant="ghost"
                 :disabled="opening"
                 @click="open($event, row.id, true)"
@@ -255,6 +261,82 @@ async function saved(deleted: boolean) {
 </template>
 
 <style scoped>
+.category-page :deep(.everhaven-management-header) {
+  padding-block: 0;
+  align-items: center;
+}
+
+.category-reference,
+.category-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--everhaven-space-2);
+}
+
+.category-reference {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.category-reference__field {
+  width: 17rem;
+  max-width: 100%;
+}
+
+.category-refresh {
+  margin-inline-start: auto;
+}
+
+.category-sort {
+  display: inline-flex;
+  min-height: var(--everhaven-control-height-default);
+  align-items: center;
+  gap: var(--everhaven-space-2);
+  border-radius: var(--everhaven-radius-control);
+  cursor: pointer;
+}
+
+.category-sort:hover,
+.category-sort[aria-pressed='true'] {
+  color: var(--everhaven-color-brand);
+  background: var(--everhaven-color-bg-selected);
+}
+
+.category-sort:focus-visible {
+  outline-offset: 0;
+}
+
+.category-page :deep(.vxe-table) {
+  --vxe-ui-table-cell-padding-default: 0 var(--everhaven-list-inline-gutter);
+}
+
+.category-page :deep(.vxe-body--column) {
+  box-shadow: inset 0 -1px var(--everhaven-color-border);
+}
+
+.category-code {
+  font-family: var(--everhaven-font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.category-row-actions {
+  flex-wrap: nowrap;
+  gap: var(--everhaven-space-1);
+}
+
+.category-row-actions :deep(.everhaven-ui-button) {
+  padding-inline: var(--everhaven-space-2);
+}
+
+.category-row-actions :deep(.category-delete) {
+  color: var(--everhaven-color-text-secondary);
+}
+
+.category-row-actions :deep(.category-delete:not(:disabled):hover) {
+  color: var(--everhaven-color-danger);
+  background: color-mix(in srgb, var(--everhaven-color-danger) 10%, transparent);
+}
+
 .category-row-actions :deep(.everhaven-ui-button:focus-visible) {
   /* Vxe 的单行单元格会裁剪外侧轮廓，焦点环画在按钮内侧。 */
   outline-offset: calc(-1 * var(--everhaven-focus-ring-width));

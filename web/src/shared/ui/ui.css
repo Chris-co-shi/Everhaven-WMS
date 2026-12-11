@@ -53,10 +53,14 @@
 }
 .everhaven-ui-button--destructive {
   background: var(--everhaven-color-danger);
-  color: var(--everhaven-ref-white);
+  color: var(--everhaven-color-danger-foreground);
 }
 .everhaven-ui-button--destructive:not(:disabled):hover {
-  background: color-mix(in srgb, var(--everhaven-color-danger) 88%, black);
+  background: color-mix(
+    in srgb,
+    var(--everhaven-color-danger) 90%,
+    var(--everhaven-color-danger-foreground)
+  );
 }
 .everhaven-ui-button--large {
   min-height: var(--everhaven-control-height-large);
@@ -77,7 +81,7 @@
   min-width: 0;
   min-height: var(--everhaven-control-height-default);
   padding: 0 var(--everhaven-space-3);
-  border: 1px solid var(--everhaven-color-border);
+  border: 1px solid var(--everhaven-color-control-outline);
   border-radius: var(--everhaven-radius-control);
   background: var(--everhaven-color-bg-surface);
   color: var(--everhaven-color-text-primary);
@@ -88,7 +92,7 @@
 }
 .everhaven-ui-input::placeholder {
   color: var(--everhaven-color-text-secondary);
-  opacity: 0.8;
+  opacity: 1;
 }
 .everhaven-ui-input:hover:not(:disabled),
 .everhaven-ui-select:hover:not([data-disabled]) {
@@ -106,6 +110,52 @@
   opacity: var(--everhaven-control-disabled-opacity);
   cursor: not-allowed;
 }
+.everhaven-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--everhaven-space-2);
+  padding-inline: var(--everhaven-select-inline-padding);
+  text-align: start;
+  cursor: pointer;
+}
+
+.everhaven-select-trigger > [data-slot='select-value'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.everhaven-select-trigger__icon {
+  width: var(--everhaven-select-icon-size);
+  height: var(--everhaven-select-icon-size);
+  flex: none;
+  color: var(--everhaven-color-text-secondary);
+}
+
+.everhaven-select-trigger[data-state='open'] {
+  border-color: var(--everhaven-color-brand);
+}
+
+.everhaven-select-trigger[aria-invalid='true'],
+.everhaven-select-trigger[aria-invalid='true']:hover {
+  border-color: var(--everhaven-color-danger);
+}
+
+.everhaven-select-trigger:disabled {
+  cursor: not-allowed;
+}
+
+.everhaven-ui-select__content {
+  min-width: var(--reka-select-trigger-width);
+}
+
+.everhaven-ui-select__item[data-state='checked'] {
+  color: var(--everhaven-color-brand);
+  font-weight: 600;
+}
+
 .everhaven-ui-input--large {
   min-height: var(--everhaven-control-height-large);
 }
@@ -215,7 +265,7 @@
   align-items: center;
   min-width: 0;
   min-height: var(--everhaven-control-height-default);
-  border: 1px solid var(--everhaven-color-border);
+  border: 1px solid var(--everhaven-color-control-outline);
   border-radius: var(--everhaven-radius-control);
   background: var(--everhaven-color-bg-surface);
 }
@@ -231,6 +281,10 @@
   background: transparent;
   color: var(--everhaven-color-text-primary);
   outline: 0;
+}
+.everhaven-reference-select__input::placeholder {
+  color: var(--everhaven-color-text-secondary);
+  opacity: 1;
 }
 .everhaven-reference-select__clear {
   margin-right: var(--everhaven-space-2);
@@ -344,6 +398,14 @@
 
 .everhaven-form-field label {
   font-weight: 600;
+}
+
+.everhaven-form-field__required {
+  color: var(--everhaven-color-danger);
+}
+
+.everhaven-form-field .everhaven-ui-input[aria-invalid='true'] {
+  border-color: var(--everhaven-color-danger);
 }
 
 .everhaven-form-actions {

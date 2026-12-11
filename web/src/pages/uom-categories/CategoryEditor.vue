@@ -84,7 +84,7 @@ function submit(event: Event) {
     :close-label="t('common.close')"
     :busy="busy"
     :busy-text="t('common.saving')"
-    :width="520"
+    :width="480"
     @close="close"
   >
     <form id="category-editor" class="everhaven-form-section" novalidate @submit.prevent="submit">
@@ -93,6 +93,7 @@ function submit(event: Event) {
           <EverHavenFormField
             :id="'category-' + name"
             :label="t('uom.category.' + name)"
+            required
             :error="
               fieldErrors[name] ||
               (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)

@@ -30,6 +30,6 @@ async function change(event: Event) {
 <style scoped>
 .locale-switcher {
   width: auto;
-  max-width: 8rem;
+  max-width: 14rem;
 }
 </style>

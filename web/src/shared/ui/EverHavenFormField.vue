@@ -1,10 +1,19 @@
 <script setup lang="ts">
-defineProps<{ id: string; label: string; description?: string; error?: string }>()
+defineProps<{
+  id: string
+  label: string
+  description?: string
+  error?: string
+  required?: boolean
+}>()
 </script>
 
 <template>
   <div class="everhaven-form-field">
-    <label :for="id">{{ label }}</label>
+    <label :for="id">
+      {{ label
+      }}<span v-if="required" class="everhaven-form-field__required" aria-hidden="true"> *</span>
+    </label>
     <slot
       :id="id"
       :invalid="error ? true : undefined"
