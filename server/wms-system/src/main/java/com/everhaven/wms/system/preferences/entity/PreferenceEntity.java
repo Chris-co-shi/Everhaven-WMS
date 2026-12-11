@@ -1,8 +1,13 @@
 package com.everhaven.wms.system.preferences.entity;
 
 import com.everhaven.wms.common.id.SnowflakeId;
-import com.everhaven.wms.system.preferences.dto.PreferenceModels.Values;
-import jakarta.persistence.*;
+import com.everhaven.wms.system.preferences.model.PreferenceValues;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -74,11 +79,11 @@ public class PreferenceEntity {
         this.userId = userId;
     }
 
-    public Values values() {
-        return new Values(locale, timeZone, dateFormat, timeFormat, numberFormat, theme, density, defaultPageSize);
+    public PreferenceValues values() {
+        return new PreferenceValues(locale, timeZone, dateFormat, timeFormat, numberFormat, theme, density, defaultPageSize);
     }
 
-    public void update(Values values) {
+    public void update(PreferenceValues values) {
         locale = values.locale();
         timeZone = values.timeZone();
         dateFormat = values.dateFormat();

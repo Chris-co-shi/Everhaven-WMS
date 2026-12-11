@@ -26,7 +26,7 @@ import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_INVALID
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_INVALID_DISPLAY_NAME;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_INVALID_EXPECTED_VERSION;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_INVALID_NATIVE_NAME;
-import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_NOT_FOUNT;
+import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_NOT_FOUND;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_STALE;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_VERSION_EXHAUSTED;
 
@@ -77,12 +77,10 @@ public class LocaleManagementService {
             throw new WmsFieldException(LOCALE_CODE_EXISTS, "localeCode");
         }
 
-        var locale = new LocaleEntity();
-        locale.setLocalCode(code);
         var now = OffsetDateTime.now(ZoneOffset.UTC);
-        locale.setCreatedBy(actor);
-        locale.setCreatedAt(now);
-        applySettings(locale, settings, actor, now);
+        boolean makeDefault = resolveDefault(null, settings, actor, now);
+        var locale = new LocaleEntity(code, settings.displayName(), settings.nativeName(), settings.enabled(),
+                makeDefault, settings.sortOrder(), actor, now);
         locales.saveAndFlush(locale);
         events.publishEvent(new LocaleCatalogChanged());
         return LocaleResponse.from(locale);
@@ -106,7 +104,10 @@ public class LocaleManagementService {
         locales.lockForManagementWrite();
         var locale = requireLocale(id);
         requireVersion(locale, request.expectedVersion());
-        applySettings(locale, settings, actor, OffsetDateTime.now(ZoneOffset.UTC));
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        boolean makeDefault = resolveDefault(locale, settings, actor, now);
+        locale.updateSettings(settings.displayName(), settings.nativeName(), settings.enabled(),
+                makeDefault, settings.sortOrder(), actor, now);
         locales.flush();
         events.publishEvent(new LocaleCatalogChanged());
         return LocaleResponse.from(locale);
@@ -128,9 +129,7 @@ public class LocaleManagementService {
             throw new WmsException(LOCALE_DEFAULT_REQUIRED);
         }
 
-        locale.setDeleted(true);
-        locale.setEnabled(false);
-        markUpdated(locale, actor, OffsetDateTime.now(ZoneOffset.UTC));
+        locale.softDelete(actor, OffsetDateTime.now(ZoneOffset.UTC));
         locales.flush();
         events.publishEvent(new LocaleCatalogChanged());
     }
@@ -138,31 +137,26 @@ public class LocaleManagementService {
     /** 表示语言目录有变更，由事务监听器在提交后处理。 */
     public record LocaleCatalogChanged() {}
 
-    private void applySettings(LocaleEntity locale, Settings settings, String actor, OffsetDateTime now) {
+    /** 目录写锁内计算新默认归属，并先释放旧默认记录占用的唯一索引。 */
+    private boolean resolveDefault(LocaleEntity locale, Settings settings, String actor, OffsetDateTime now) {
         var currentDefault = locales.findByDefaultLocaleTrue().orElse(null);
         boolean makeDefault = settings.defaultLocale() || (settings.enabled() && currentDefault == null);
-        if (locale.getDefaultLocale() && !makeDefault) {
+        if (locale != null && locale.getDefaultLocale() && !makeDefault) {
             throw new WmsException(LOCALE_DEFAULT_REQUIRED);
         }
-        if (makeDefault && currentDefault != null && !Objects.equals(currentDefault.getId(), locale.getId())) {
+        if (makeDefault && currentDefault != null && (locale == null || !Objects.equals(currentDefault.getId(), locale.getId()))) {
             requireIncrementable(currentDefault);
-            currentDefault.setDefaultLocale(false);
-            markUpdated(currentDefault, actor, now);
+            currentDefault.removeDefault(actor, now);
             locales.flush();
         }
-        locale.setDisplayName(settings.displayName());
-        locale.setNativeName(settings.nativeName());
-        locale.setEnabled(settings.enabled());
-        locale.setDefaultLocale(makeDefault);
-        locale.setSortOrder(settings.sortOrder());
-        markUpdated(locale, actor, now);
+        return makeDefault;
     }
 
     private LocaleEntity requireLocale(long id) {
         if (id <= 0) {
             throw new WmsException(LOCALE_INVALID);
         }
-        return locales.findByIdAndDeletedFalse(id).orElseThrow(() -> new WmsException(LOCALE_NOT_FOUNT));
+        return locales.findByIdAndDeletedFalse(id).orElseThrow(() -> new WmsException(LOCALE_NOT_FOUND));
     }
 
     private static String normalizeCode(String code) {
@@ -187,11 +181,6 @@ public class LocaleManagementService {
         if (locale.getRevision() == Long.MAX_VALUE) {
             throw new WmsException(LOCALE_VERSION_EXHAUSTED);
         }
-    }
-
-    private static void markUpdated(LocaleEntity locale, String actor, OffsetDateTime now) {
-        locale.setUpdatedBy(actor);
-        locale.setUpdatedAt(now);
     }
 
     private static String name(String field, String value, SystemErrorCode invalidName) {

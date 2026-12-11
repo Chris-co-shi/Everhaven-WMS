@@ -1,8 +1,7 @@
 package com.everhaven.wms.system.auth.entity;
 
 import com.everhaven.wms.common.id.SnowflakeId;
-import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuDefinition;
-import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuType;
+import com.everhaven.wms.system.auth.model.MenuSettings;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -39,7 +38,7 @@ public class AuthMenuEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 8)
-    private MenuType type;
+    private MenuSettings.Type type;
 
     @Column(name = "parent_id")
     private Long parentId;
@@ -85,14 +84,15 @@ public class AuthMenuEntity {
     @Column(name = "updated_by", nullable = false, length = 128)
     private String updatedBy;
 
-    public AuthMenuEntity(MenuDefinition menu, Long parentId) {
-        this.code = menu.code();
-        update(menu, parentId);
+    public AuthMenuEntity(String code, MenuSettings menu) {
+        this.code = code;
+        update(menu);
     }
 
-    public void update(MenuDefinition menu, Long parentId) {
+    /** 配置由应用服务完成目录、父节点和权限校验后传入。 */
+    public void update(MenuSettings menu) {
         this.type = menu.type();
-        this.parentId = parentId;
+        this.parentId = menu.parentId();
         this.messageKey = menu.messageKey();
         this.routeName = menu.routeName();
         this.permissionCode = menu.permissionCode();

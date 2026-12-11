@@ -25,7 +25,7 @@ spring:
       leak-detection-threshold: ${POSTGRES_LEAK_DETECTION_THRESHOLD:0}
       connection-init-sql: SET TIME ZONE 'UTC'
   jpa:
-    open-in-view: true # 生产环境强烈建议关闭，防止连接池耗尽与隐式懒加载
+    open-in-view: false # 在 Service 事务内完成数据读取与 DTO 转换
     hibernate:
       ddl-auto: validate
     properties:

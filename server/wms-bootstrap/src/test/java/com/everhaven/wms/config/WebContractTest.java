@@ -7,6 +7,8 @@ import com.everhaven.i18n.store.I18nStoreWriteException;
 import com.everhaven.i18n.transaction.I18nUnitOfWork;
 import com.everhaven.wms.Application;
 import com.everhaven.wms.system.i18n.repository.I18nMessageRepository;
+import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.UpdateLocale;
+import com.everhaven.wms.system.i18n.service.LocaleManagementService;
 import com.everhaven.wms.common.web.RequestCorrelation;
 import com.everhaven.wms.system.auth.service.AuthAccountService;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -28,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -85,6 +88,7 @@ class WebContractTest {
     @Autowired com.everhaven.i18n.management.I18nManagementService messages;
     @Autowired I18nUnitOfWork i18nWork;
     @Autowired I18nMessageRepository messageRows;
+    @Autowired LocaleManagementService localeManagement;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     private final List<WireExchange> exchanges = new ArrayList<>();
     private String refreshCookie;
@@ -235,6 +239,89 @@ class WebContractTest {
                     """, key);
             jdbc.update("delete from i18n_message where message_key = ?", key);
         }
+    }
+
+    /** 两次首次保存都读到不存在的个人配置，再由真实唯一约束决定胜者。 */
+    @Test
+    void verifyConcurrentInitialPreferences() throws Exception {
+        String username = "pref." + UUID.randomUUID();
+        String password = UUID.randomUUID().toString();
+        var account = accounts.create(username, "Preference race", password, "TEST");
+        long userId = Long.parseLong(account.id());
+        var login = body(request("POST", "/auth/login", Map.of("username", username, "password", password), null),
+                200, "success");
+        String token = login.get("accessToken").asString();
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        var patch = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/system/preferences/me"))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(30))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"values\":{\"theme\":\"dark\"}}"))
+                .build();
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            // SHARE 锁仅用于测试：读不受阻，两个 INSERT 必须都等待后才放行。
+            var futures = transaction.execute(status -> {
+                jdbc.execute("lock table system_preference in share mode");
+                var first = workers.submit(() -> client.send(patch, HttpResponse.BodyHandlers.ofString()));
+                var second = workers.submit(() -> client.send(patch, HttpResponse.BodyHandlers.ofString()));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+                long waiting;
+                do {
+                    waiting = jdbc.queryForObject("""
+                            select count(*) from pg_locks
+                            where relation = 'system_preference'::regclass
+                              and mode = 'RowExclusiveLock' and not granted
+                            """, Long.class);
+                    if (waiting >= 2) break;
+                    java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(25));
+                } while (System.nanoTime() < deadline);
+                assertEquals(2L, waiting, "两个真实插入必须都进入竞争");
+                return List.of(first, second);
+            });
+            var codes = new java.util.HashSet<String>();
+            for (var future : futures) {
+                var response = future.get(30, TimeUnit.SECONDS);
+                assertEquals(200, response.statusCode());
+                codes.add(json.readTree(response.body()).get("code").asString());
+            }
+            assertEquals(java.util.Set.of("success", "DATA_VERSION_CONFLICT"), codes);
+            assertEquals(1L, jdbc.queryForObject("select count(*) from system_preference where user_id = ?",
+                    Long.class, userId));
+            assertEquals("dark", jdbc.queryForObject("select theme from system_preference where user_id = ?",
+                    String.class, userId));
+            assertEquals(account.id(), jdbc.queryForObject("select created_by from system_preference where user_id = ?",
+                    String.class, userId));
+        } finally {
+            jdbc.update("delete from system_preference where user_id = ?", userId);
+        }
+    }
+
+    /** 默认语言唯一索引、版本及显式审计在状态操作封装后保持一致。 */
+    @Test
+    void verifyLocaleDefaultSwitch() {
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        transaction.executeWithoutResult(status -> {
+            var all = localeManagement.list();
+            var previous = all.stream().filter(row -> row.defaultLocale()).findFirst().orElseThrow();
+            var next = all.stream().filter(row -> row.enabled() && !row.defaultLocale()).findFirst().orElseThrow();
+            var saved = localeManagement.update(Long.parseLong(next.id()),
+                    new UpdateLocale(next.displayName(), next.nativeName(), true, true, next.sortOrder(), next.version()),
+                    "TEST_DEFAULT_SWITCH");
+            assertTrue(saved.defaultLocale());
+            assertEquals(next.version() + 1, saved.version());
+            var demoted = localeManagement.get(Long.parseLong(previous.id()));
+            assertFalse(demoted.defaultLocale());
+            assertEquals(previous.version() + 1, demoted.version());
+            assertEquals(1L, jdbc.queryForObject("select count(*) from i18n_locale where is_default", Long.class));
+            assertEquals("TEST_DEFAULT_SWITCH", jdbc.queryForObject("select updated_by from i18n_locale where id = ?",
+                    String.class, Long.parseLong(previous.id())));
+            localeManagement.delete(Long.parseLong(previous.id()), demoted.version(), "TEST_DEFAULT_SWITCH");
+            assertTrue(jdbc.queryForObject("select deleted from i18n_locale where id = ?", Boolean.class,
+                    Long.parseLong(previous.id())));
+            status.setRollbackOnly();
+        });
+        assertEquals(1L, jdbc.queryForObject("select count(*) from i18n_locale where is_default and enabled and not deleted",
+                Long.class));
     }
 
     private void verifyAccountContract(String key, String password, String accountId) throws Exception {

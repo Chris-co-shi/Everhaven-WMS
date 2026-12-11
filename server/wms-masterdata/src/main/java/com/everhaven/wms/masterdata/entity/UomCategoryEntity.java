@@ -8,15 +8,13 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * 映射主数据中的计量单位分类表 {@code uom_category}。
  * 分类编码用于标识目录中的一项分类，分类名称用于展示。
- * 数据库版本字段用于检测并发修改。
+ * 数据库版本字段用于检测并发修改，主键和版本由持久化引擎维护。
  */
 @Getter
-@Setter
 @Entity
 @Table(name = "uom_category", uniqueConstraints = @UniqueConstraint(name = "uq_uom_category_code", columnNames = "code"))
 public class UomCategoryEntity {
