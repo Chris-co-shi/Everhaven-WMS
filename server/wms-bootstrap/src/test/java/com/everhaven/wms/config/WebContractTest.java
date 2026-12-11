@@ -124,104 +124,117 @@ class WebContractTest {
     @Test
     void verifyI18nAggregatePersistence() throws Exception {
         String key = "aggregate." + UUID.randomUUID();
-        var locales = jdbc.queryForList("""
-                select locale_code from i18n_locale where enabled and not deleted order by locale_code limit 2
-                """, String.class);
-        assertEquals(2, locales.size());
-        String firstLocale = locales.get(0);
-        String secondLocale = locales.get(1);
-        var definition = new I18nMessage(key, "Aggregate probe", true);
-        var initial = new I18nMessageAggregate(definition, List.of(
-                new I18nTranslation(key, firstLocale, "Initial"),
-                new I18nTranslation(key, secondLocale, "Historical")));
-
-        var createBarrier = new CyclicBarrier(2);
-        Callable<String> create = () -> {
-            createBarrier.await(10, TimeUnit.SECONDS);
-            try {
-                i18nWork.writeManagement(context -> context.store().create(initial));
-                return "SUCCESS";
-            } catch (I18nStoreWriteException failure) {
-                return failure.reason().name();
-            }
-        };
-        try (var workers = Executors.newFixedThreadPool(2)) {
-            var a = workers.submit(create);
-            var b = workers.submit(create);
-            assertEquals(java.util.Set.of("SUCCESS", "DUPLICATE_KEY"),
-                    java.util.Set.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)));
-        }
-
-        var updateBarrier = new CyclicBarrier(2);
-        Callable<String> replace = () -> {
-            // 同一个版本的两个竞争者，仅译文改变；移除不再需要的第二语言译文。
-            var desired = new I18nMessageAggregate(definition, List.of(
-                    new I18nTranslation(key, firstLocale, "Winner")));
-            updateBarrier.await(10, TimeUnit.SECONDS);
-            try {
-                i18nWork.writeManagement(context -> context.store().replace(desired, 1));
-                return "SUCCESS";
-            } catch (I18nStoreWriteException failure) {
-                return failure.reason().name();
-            }
-        };
-        try (var workers = Executors.newFixedThreadPool(2)) {
-            var a = workers.submit(replace);
-            var b = workers.submit(replace);
-            assertEquals(java.util.Set.of("SUCCESS", "VERSION_CONFLICT"),
-                    java.util.Set.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)));
-        }
-        var current = i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow());
-        assertEquals(2L, current.version());
-        assertEquals(List.of(new I18nTranslation(key, firstLocale, "Winner")), current.value().translations());
-
-        var notifications = new AtomicInteger();
-        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
-        transaction.executeWithoutResult(status -> {
-            assertEquals(2L, messageRows.findMessageSummary(key).orElseThrow().getRevision());
-            i18nWork.writeManagement(context -> {
-                var next = new I18nMessageAggregate(new I18nMessage(key, "Next context", true), List.of(
-                        new I18nTranslation(key, firstLocale, "Next"),
-                        new I18nTranslation(key, secondLocale, "Restored")));
-                var saved = context.store().replace(next, 2);
-                context.afterCommit(notifications::incrementAndGet);
-                assertEquals(3L, saved.version());
-                assertEquals(saved, context.store().findAggregate(key).orElseThrow());
-                assertEquals(3L, messageRows.findMessageSummary(key).orElseThrow().getRevision());
-                assertEquals("Next context", messageRows.findMessageSummary(key).orElseThrow().getContext());
-                assertEquals(0, notifications.get());
-                return saved;
-            });
-            assertEquals(0, notifications.get());
-        });
-        assertEquals(1, notifications.get());
-
-        // 由隔离测试库强制拒绝一次译文更新，验证此前的 CAS 也会回滚。
-        long messageId = jdbc.queryForObject("select id from i18n_message where message_key = ?", Long.class, key);
-        var beforeFailure = i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow());
-        jdbc.execute("""
-                alter table i18n_translation add constraint test_reject_aggregate_translation
-                check (message_id <> %d or message_text <> 'Rejected probe') not valid
-                """.formatted(messageId));
         try {
-            var rejected = new I18nMessageAggregate(new I18nMessage(key, "Must roll back", false), List.of(
-                    new I18nTranslation(key, firstLocale, "Rejected probe")));
-            assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
-                    i18nWork.writeManagement(context -> {
-                        context.afterCommit(notifications::incrementAndGet);
-                        return context.store().replace(rejected, 3);
-                    }));
-            assertEquals(beforeFailure, i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow()));
+            var locales = jdbc.queryForList("""
+                    select locale_code from i18n_locale where enabled and not deleted order by locale_code limit 2
+                    """, String.class);
+            assertEquals(2, locales.size());
+            String firstLocale = locales.get(0);
+            String secondLocale = locales.get(1);
+            var definition = new I18nMessage(key, "Aggregate probe", true);
+            var initial = new I18nMessageAggregate(definition, List.of(
+                    new I18nTranslation(key, firstLocale, "Initial"),
+                    new I18nTranslation(key, secondLocale, "Historical")));
+
+            var createBarrier = new CyclicBarrier(2);
+            Callable<String> create = () -> {
+                createBarrier.await(10, TimeUnit.SECONDS);
+                try {
+                    i18nWork.writeManagement(context -> context.store().create(initial));
+                    return "SUCCESS";
+                } catch (I18nStoreWriteException failure) {
+                    return failure.reason().name();
+                }
+            };
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var a = workers.submit(create);
+                var b = workers.submit(create);
+                assertEquals(java.util.Set.of("SUCCESS", "DUPLICATE_KEY"),
+                        java.util.Set.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)));
+            }
+
+            var updateBarrier = new CyclicBarrier(2);
+            Callable<String> replace = () -> {
+                // 同一个版本的两个竞争者，仅译文改变；移除不再需要的第二语言译文。
+                var desired = new I18nMessageAggregate(definition, List.of(
+                        new I18nTranslation(key, firstLocale, "Winner")));
+                updateBarrier.await(10, TimeUnit.SECONDS);
+                try {
+                    i18nWork.writeManagement(context -> context.store().replace(desired, 1));
+                    return "SUCCESS";
+                } catch (I18nStoreWriteException failure) {
+                    return failure.reason().name();
+                }
+            };
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var a = workers.submit(replace);
+                var b = workers.submit(replace);
+                assertEquals(java.util.Set.of("SUCCESS", "VERSION_CONFLICT"),
+                        java.util.Set.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS)));
+            }
+            var current = i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow());
+            assertEquals(2L, current.version());
+            assertEquals(List.of(new I18nTranslation(key, firstLocale, "Winner")), current.value().translations());
+
+            var notifications = new AtomicInteger();
+            var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+            transaction.executeWithoutResult(status -> {
+                assertEquals(2L, messageRows.findMessageSummary(key).orElseThrow().getRevision());
+                i18nWork.writeManagement(context -> {
+                    var next = new I18nMessageAggregate(new I18nMessage(key, "Next context", true), List.of(
+                            new I18nTranslation(key, firstLocale, "Next"),
+                            new I18nTranslation(key, secondLocale, "Restored")));
+                    var saved = context.store().replace(next, 2);
+                    context.afterCommit(notifications::incrementAndGet);
+                    assertEquals(3L, saved.version());
+                    assertEquals(saved, context.store().findAggregate(key).orElseThrow());
+                    assertEquals(3L, messageRows.findMessageSummary(key).orElseThrow().getRevision());
+                    assertEquals("Next context", messageRows.findMessageSummary(key).orElseThrow().getContext());
+                    assertEquals(0, notifications.get());
+                    return saved;
+                });
+                assertEquals(0, notifications.get());
+            });
             assertEquals(1, notifications.get());
+
+            // 由隔离测试库强制拒绝一次译文更新，验证此前的 CAS 也会回滚。
+            long messageId = jdbc.queryForObject("select id from i18n_message where message_key = ?", Long.class, key);
+            var beforeFailure = i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow());
+            jdbc.execute("""
+                    alter table i18n_translation add constraint test_reject_aggregate_translation
+                    check (message_id <> %d or message_text <> 'Rejected probe') not valid
+                    """.formatted(messageId));
+            try {
+                var rejected = new I18nMessageAggregate(new I18nMessage(key, "Must roll back", false), List.of(
+                        new I18nTranslation(key, firstLocale, "Rejected probe")));
+                assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                        i18nWork.writeManagement(context -> {
+                            context.afterCommit(notifications::incrementAndGet);
+                            return context.store().replace(rejected, 3);
+                        }));
+                assertEquals(beforeFailure, i18nWork.readManagement(store -> store.findAggregate(key).orElseThrow()));
+                assertEquals(1, notifications.get());
+            } finally {
+                jdbc.execute("alter table i18n_translation drop constraint test_reject_aggregate_translation");
+            }
+            // 历史版本和上限保护保持原样，不能溢出或修改译文。
+            jdbc.update("update i18n_message set revision = 0 where id = ?", messageId);
+            var legacy = i18nWork.writeManagement(context -> context.store().replace(beforeFailure.value(), 0));
+            assertEquals(1L, legacy.version());
+            assertEquals(1L, messageRows.findMessageSummary(key).orElseThrow().getRevision());
+            jdbc.update("update i18n_message set revision = ? where id = ?", Long.MAX_VALUE, messageId);
+            var exhausted = assertThrows(I18nStoreWriteException.class, () ->
+                    i18nWork.writeManagement(context -> context.store().replace(beforeFailure.value(), Long.MAX_VALUE)));
+            assertEquals(I18nStoreWriteException.Reason.VERSION_EXHAUSTED, exhausted.reason());
+            assertEquals(Long.MAX_VALUE, messageRows.findMessageSummary(key).orElseThrow().getRevision());
         } finally {
-            jdbc.execute("alter table i18n_translation drop constraint test_reject_aggregate_translation");
+            // 仅清理本测试的随机消息，避免极限版本数据影响其他 HTTP 契约测试。
+            jdbc.update("""
+                    delete from i18n_translation where message_id in
+                        (select id from i18n_message where message_key = ?)
+                    """, key);
+            jdbc.update("delete from i18n_message where message_key = ?", key);
         }
-        // 历史版本和上限保护保持原样，不能溢出或修改译文。
-        jdbc.update("update i18n_message set revision = ? where id = ?", Long.MAX_VALUE, messageId);
-        var exhausted = assertThrows(I18nStoreWriteException.class, () ->
-                i18nWork.writeManagement(context -> context.store().replace(beforeFailure.value(), Long.MAX_VALUE)));
-        assertEquals(I18nStoreWriteException.Reason.VERSION_EXHAUSTED, exhausted.reason());
-        assertEquals(Long.MAX_VALUE, messageRows.findMessageSummary(key).orElseThrow().getRevision());
     }
 
     private void verifyAccountContract(String key, String password, String accountId) throws Exception {
