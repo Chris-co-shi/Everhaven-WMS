@@ -450,11 +450,33 @@ class LocalAuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("AUTH_ROLE_NOT_API_MANAGED"));
         jdbc.update("update auth_role set api_managed = true where id = ?", Long.valueOf(roleId));
-        for (int i = 0; i < 2; i++) {
-            mvc.perform(put(assignment).header(HttpHeaders.AUTHORIZATION, administrator))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value("success"));
+        // 两个真实请求同时授权：唯一关系及一次安全审计必须保持幂等。
+        var barrier = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            Callable<Void> grant = () -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                mvc.perform(put(assignment).header(HttpHeaders.AUTHORIZATION, administrator))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("success"));
+                return null;
+            };
+            var first = executor.submit(grant);
+            var second = executor.submit(grant);
+            first.get(30, TimeUnit.SECONDS);
+            second.get(30, TimeUnit.SECONDS);
         }
+        assertEquals(1L, jdbc.queryForObject("""
+                select count(*) from auth_user_role where user_id = ? and role_id = ?
+                """, Long.class, Long.valueOf(userId), Long.valueOf(roleId)));
+        var grantedAt = jdbc.queryForObject("""
+                select granted_at from auth_user_role where user_id = ? and role_id = ?
+                """, OffsetDateTime.class, Long.valueOf(userId), Long.valueOf(roleId));
+        mvc.perform(put(assignment).header(HttpHeaders.AUTHORIZATION, administrator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("success"));
+        assertEquals(grantedAt, jdbc.queryForObject("""
+                select granted_at from auth_user_role where user_id = ? and role_id = ?
+                """, OffsetDateTime.class, Long.valueOf(userId), Long.valueOf(roleId)));
         mvc.perform(get(ADMIN_USERS + "/" + userId + "/roles").header(HttpHeaders.AUTHORIZATION, administrator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(roleId));

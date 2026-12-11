@@ -6,9 +6,13 @@ import com.everhaven.wms.system.auth.dto.AuthRoleModels.PermissionView;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleDetail;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleView;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
+import com.everhaven.wms.system.auth.entity.AuthPermissionEntity;
 import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
+import com.everhaven.wms.system.auth.entity.AuthRolePermissionEntity;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
-import com.everhaven.wms.system.auth.repository.AuthRoleAssignmentRepository;
+import com.everhaven.wms.system.auth.repository.AuthUserRoleRepository;
+import com.everhaven.wms.system.auth.repository.AuthPermissionRepository;
+import com.everhaven.wms.system.auth.repository.AuthRolePermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthRoleRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -38,7 +43,9 @@ import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.ROLE_NOT_FOU
 public class AuthRoleService {
 
     private final AuthRoleRepository roles;
-    private final AuthRoleAssignmentRepository assignments;
+    private final AuthUserRoleRepository assignments;
+    private final AuthPermissionRepository permissions;
+    private final AuthRolePermissionRepository rolePermissions;
     private final AuthUserRepository users;
     private final AuthAuditEventRepository audit;
 
@@ -47,16 +54,16 @@ public class AuthRoleService {
     }
 
     public List<PermissionView> listPermissions(boolean assignableOnly) {
-        return roles.findPermissions(assignableOnly).stream()
+        return permissions.findGlobalPermissions(assignableOnly).stream()
                 .map(permission -> new PermissionView(
-                        permission.getCode(), permission.getName(), permission.getApiAssignable()))
+                        permission.getCode(), permission.getName(), permission.isApiAssignable()))
                 .toList();
     }
 
     public RoleDetail get(Long roleId) {
         var role = roles.findByIdAndScope(roleId, AuthRoleEntity.GLOBAL)
                 .orElseThrow(() -> new WmsException(ROLE_NOT_FOUND));
-        return detail(role, roles.findPermissionCodes(roleId));
+        return detail(role, rolePermissions.findPermissionCodes(roleId));
     }
 
     public List<RoleView> listUserRoles(Long userId) {
@@ -76,7 +83,7 @@ public class AuthRoleService {
         String normalizedName = validateDefinition(name, permissionCodes);
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         var role = roles.save(AuthRoleEntity.createManagedGlobal(normalizedCode, normalizedName));
-        addPermissions(role.getId(), permissionCodes);
+        replacePermissions(role.getId(), permissionCodes);
         audit.save(AuthAuditEventEntity.roleSuccess("ROLE_CREATED", role.getId(), AuthAuditActor.current(actor), now));
         return view(role);
     }
@@ -85,7 +92,7 @@ public class AuthRoleService {
     public RoleDetail update(Long roleId, String name, Set<String> permissionCodes, String actor) {
         String normalizedName = validateDefinition(name, permissionCodes);
         var role = lockManagedRole(roleId);
-        var previousCodes = roles.findPermissionCodes(roleId);
+        var previousCodes = rolePermissions.findPermissionCodes(roleId);
         boolean permissionsChanged = !Set.copyOf(previousCodes).equals(permissionCodes);
         if (!permissionsChanged && role.getName().equals(normalizedName)) {
             return detail(role, previousCodes);
@@ -95,8 +102,7 @@ public class AuthRoleService {
         role.rename(normalizedName);
         if (permissionsChanged) {
             role.markPermissionsChanged(now);
-            roles.removeGlobalPermissions(roleId);
-            addPermissions(roleId, permissionCodes);
+            replacePermissions(roleId, permissionCodes);
         }
         var added = permissionCodes.stream().filter(code -> !previousCodes.contains(code)).sorted().toList();
         var removed = previousCodes.stream().filter(code -> !permissionCodes.contains(code)).sorted().toList();
@@ -111,7 +117,7 @@ public class AuthRoleService {
         }
         var role = lockManagedRole(roleId);
         if (role.isEnabled() != enabled) {
-            if (enabled && !roles.hasAssignablePermissionSet(roleId, true)) {
+            if (enabled && !rolePermissions.hasAssignablePermissionSet(roleId, true)) {
                 throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
             }
             var now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -119,7 +125,7 @@ public class AuthRoleService {
             String eventType = enabled ? "ROLE_ENABLED" : "ROLE_DISABLED";
             audit.save(AuthAuditEventEntity.roleSuccess(eventType, roleId, AuthAuditActor.current(actor), now));
         }
-        return detail(role, roles.findPermissionCodes(roleId));
+        return detail(role, rolePermissions.findPermissionCodes(roleId));
     }
 
     @Transactional
@@ -132,7 +138,7 @@ public class AuthRoleService {
         if (!role.isEnabled()) {
             throw new WmsException(ROLE_DISABLED);
         }
-        if (!roles.hasAssignablePermissionSet(roleId, false)) {
+        if (!rolePermissions.hasAssignablePermissionSet(roleId, false)) {
             throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
         }
         if (assignments.grant(userId, roleId, actor) == 1) {
@@ -160,10 +166,25 @@ public class AuthRoleService {
         return normalizedName;
     }
 
-    private void addPermissions(Long roleId, Set<String> permissionCodes) {
-        if (!permissionCodes.isEmpty()
-                && roles.addAssignablePermissions(roleId, permissionCodes) != permissionCodes.size()) {
+    /**
+     * 校验完整目标集合，再差量维护全局关联。既有角色已持有写锁；
+     * 新建角色尚未提交，其他事务不可见。保留未变关联，避免复合主键删除/插入排序冲突。
+     */
+    private void replacePermissions(Long roleId, Set<String> permissionCodes) {
+        var desired = permissionCodes.isEmpty() ? List.<AuthPermissionEntity>of()
+                : permissions.findByScopeAndApiAssignableTrueAndCodeIn(AuthRoleEntity.GLOBAL, permissionCodes);
+        if (desired.size() != permissionCodes.size()) {
             throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
+        }
+        var remaining = new HashSet<Long>();
+        desired.forEach(permission -> remaining.add(permission.getId()));
+        for (var link : rolePermissions.findByIdRoleIdAndScope(roleId, AuthRoleEntity.GLOBAL)) {
+            if (!remaining.remove(link.getId().getPermissionId())) {
+                rolePermissions.delete(link);
+            }
+        }
+        for (Long permissionId : remaining) {
+            rolePermissions.save(AuthRolePermissionEntity.global(roleId, permissionId));
         }
     }
 

@@ -6,7 +6,7 @@ import com.everhaven.wms.system.auth.dto.AuthCurrentUserView;
 import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
 import com.everhaven.wms.system.auth.entity.AuthUserEntity;
 import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
-import com.everhaven.wms.system.auth.repository.AuthRoleAssignmentRepository;
+import com.everhaven.wms.system.auth.repository.AuthUserRoleRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -23,7 +23,7 @@ public class AuthCurrentUserService {
 
     private final AuthGlobalPermissionRepository permissions;
     private final AuthUserRepository users;
-    private final AuthRoleAssignmentRepository assignments;
+    private final AuthUserRoleRepository assignments;
     private final CurrentUserProvider<WmsAuthenticatedUser> current;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
