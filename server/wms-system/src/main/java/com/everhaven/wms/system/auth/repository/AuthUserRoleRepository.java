@@ -25,7 +25,7 @@ public interface AuthUserRoleRepository extends Repository<AuthUserRoleEntity, A
     /**
      * 保留数据库原子幂等插入：重复请求不覆盖原授权时间和授权人，行数用于安全审计。
      */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query(value = """
             insert into auth_user_role (user_id, role_id, scope, granted_by)
             values (:userId, :roleId, 'GLOBAL', :actor)

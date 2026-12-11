@@ -21,6 +21,8 @@ public interface AuthRoleRepository extends Repository<AuthRoleEntity, Long> {
 
     Optional<AuthRoleEntity> findByIdAndScope(Long id, String scope);
 
+    Optional<AuthRoleEntity> findByCodeAndScopeAndEnabledTrue(String code, String scope);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select role from AuthRoleEntity role where role.id = :roleId")
     Optional<AuthRoleEntity> findForUpdate(@Param("roleId") Long roleId);

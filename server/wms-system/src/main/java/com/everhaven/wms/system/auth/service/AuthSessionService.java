@@ -6,9 +6,10 @@ import com.everhaven.wms.system.auth.dto.AuthLoginResponse;
 import com.everhaven.wms.system.auth.dto.AuthAuditActor;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
 import com.everhaven.wms.system.auth.entity.AuthSessionEntity;
+import com.everhaven.wms.system.auth.entity.AuthRefreshCredentialEntity;
 import com.everhaven.wms.system.auth.error.AuthRequestErrorCode;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
-import com.everhaven.wms.system.auth.repository.AuthRefreshCredentials;
+import com.everhaven.wms.system.auth.repository.AuthRefreshCredentialRepository;
 import com.everhaven.wms.system.auth.repository.AuthSessionRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class AuthSessionService {
     private final AuthSessionPolicy policy;
     private final AuthAuditEventRepository audit;
     private final AuthUserRepository users;
-    private final AuthRefreshCredentials refreshCredentials;
+    private final AuthRefreshCredentialRepository refreshCredentials;
 
     /**
      * 在同一事务内锁定并认证账号、保存会话和登录审计。事务提交后返回令牌。
@@ -85,17 +86,22 @@ public class AuthSessionService {
             return Optional.empty();
         }
         String digest = digest(token);
-        var candidate = refreshCredentials.find(digest);
+        var candidate = refreshCredentials.findSessionId(digest);
         if (candidate.isEmpty()) {
             return Optional.empty();
         }
-        var locked = sessions.findForUpdate(candidate.get().sessionId());
+        var locked = sessions.findForUpdate(candidate.get());
         Instant now = Instant.now();
         if (locked.isEmpty() || !sessions.isActive(locked.get().getId(), locked.get().getUserId(), asUtc(now))) {
             return Optional.empty();
         }
         var session = locked.get();
-        if (refreshCredentials.find(digest).orElseThrow().consumedAt() != null) {
+        // 会话锁前只读取标量，锁后才加载凭据，防止一级缓存掩盖已提交的消费状态。
+        var credential = refreshCredentials.findById(digest).orElse(null);
+        if (credential == null || !session.getId().equals(credential.getSessionId())) {
+            return Optional.empty();
+        }
+        if (credential.getConsumedAt() != null) {
             session.setRevokedAt(asUtc(now));
             session.setRevokedBy(session.getUserId().toString());
             session.setRevokeReason("REFRESH_REPLAY");
@@ -103,7 +109,9 @@ public class AuthSessionService {
                     new AuthAuditActor(session.getUserId().toString(), context.requestId()), asUtc(now)));
             return Optional.empty();
         }
-        refreshCredentials.consume(digest, asUtc(now));
+        credential.consume(asUtc(now));
+        // Hibernate 可能先执行 INSERT 再 UPDATE；必须先释放未消费凭据的部分唯一索引。
+        refreshCredentials.flush();
         return Optional.of(issue(session, now));
     }
 
@@ -115,7 +123,7 @@ public class AuthSessionService {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        refreshCredentials.add(digest(refresh), session.getId());
+        refreshCredentials.save(new AuthRefreshCredentialEntity(digest(refresh), session.getId()));
         var claims = JwtClaimsSet.builder()
                 .issuer(policy.issuer())
                 .audience(List.of(policy.audience()))
@@ -162,7 +170,7 @@ public class AuthSessionService {
         if (token == null || token.length() != 43) {
             return false;
         }
-        var session = refreshCredentials.find(digest(token)).flatMap(row -> sessions.findForUpdate(row.sessionId()));
+        var session = refreshCredentials.findSessionId(digest(token)).flatMap(sessions::findForUpdate);
         if (session.isEmpty()) {
             return false;
         }

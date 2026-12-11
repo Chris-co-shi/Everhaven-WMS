@@ -3,7 +3,7 @@ package com.everhaven.wms.system.auth.service;
 import com.everhaven.wms.system.auth.config.AuthSessionPolicy;
 import com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Context;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
-import com.everhaven.wms.system.auth.repository.AuthRefreshCredentials;
+import com.everhaven.wms.system.auth.repository.AuthRefreshCredentialRepository;
 import com.everhaven.wms.system.auth.repository.AuthSessionRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,7 +36,7 @@ class AuthSessionServiceTest {
         var encoder = mock(JwtEncoder.class);
         var service = new AuthSessionService(manager, sessions, encoder,
                 new AuthSessionPolicy("wms", "wms", 15, 8), audit, mock(AuthUserRepository.class),
-                mock(AuthRefreshCredentials.class));
+                mock(AuthRefreshCredentialRepository.class));
 
         assertThrows(InternalAuthenticationServiceException.class,
                 () -> service.login("operator", "password", new Context(null, null, null)));

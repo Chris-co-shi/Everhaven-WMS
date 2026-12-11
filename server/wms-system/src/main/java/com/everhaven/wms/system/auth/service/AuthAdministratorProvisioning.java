@@ -2,9 +2,12 @@ package com.everhaven.wms.system.auth.service;
 
 import com.everhaven.wms.system.auth.dto.AuthAuditActor;
 import com.everhaven.wms.system.auth.entity.AuthAuditEventEntity;
+import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
+import com.everhaven.wms.system.auth.repository.AuthAdministratorRepository;
+import com.everhaven.wms.system.auth.repository.AuthRoleRepository;
+import com.everhaven.wms.system.auth.repository.AuthUserRoleRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,37 +22,26 @@ import java.time.ZoneOffset;
 @RequiredArgsConstructor
 public class AuthAdministratorProvisioning {
 
-    private final JdbcClient jdbc;
+    private final AuthAdministratorRepository administrators;
+    private final AuthRoleRepository roles;
+    private final AuthUserRoleRepository assignments;
     private final AuthAccountService accounts;
     private final AuthAuditEventRepository audit;
 
     @Transactional
     public void provision(String username, String displayName, String password, long temporaryMinutes) {
-        jdbc.sql("""
-                lock table auth_user, auth_user_credential, auth_user_role, auth_role in share row exclusive mode
-                """).update();
-        boolean hasAdministrator = jdbc.sql("""
-                select exists (
-                    select 1 from auth_user u
-                    join auth_user_credential c on c.user_id = u.id
-                    join auth_user_role a on a.user_id = u.id and a.scope = 'GLOBAL'
-                    join auth_role r on r.id = a.role_id and r.scope = a.scope
-                    where u.enabled and r.enabled and r.code = 'SYSTEM_ADMIN'
-                      and (not c.must_change_password
-                           or c.password_changed_at + :minutes * interval '1 minute' > statement_timestamp())
-                )
-                """).param("minutes", temporaryMinutes).query(Boolean.class).single();
+        administrators.lockForProvisioning();
+        boolean hasAdministrator = administrators.hasUsableAdministrator(temporaryMinutes);
         if (hasAdministrator) {
             throw new IllegalStateException("仍有有效管理员，已拒绝重复开通");
         }
         var user = accounts.createTemporary(username, displayName, password, "ADMIN_PROVISION");
-        var granted = jdbc.sql("""
-                insert into auth_user_role (user_id, role_id, scope, granted_by)
-                select :userId, id, scope, 'ADMIN_PROVISION'
-                from auth_role where code = 'SYSTEM_ADMIN' and scope = 'GLOBAL' and enabled
-                returning role_id
-                """).param("userId", Long.valueOf(user.id())).query(Long.class).optional()
+        var role = roles.findByCodeAndScopeAndEnabledTrue("SYSTEM_ADMIN", AuthRoleEntity.GLOBAL)
                 .orElseThrow(() -> new IllegalStateException("内置管理员角色不可用，已取消开通"));
+        Long granted = role.getId();
+        if (assignments.grant(Long.valueOf(user.id()), granted, "ADMIN_PROVISION") != 1) {
+            throw new IllegalStateException("管理员角色授予未成功，已取消开通");
+        }
         audit.save(AuthAuditEventEntity.roleAssignmentSuccess("ROLE_GRANTED", Long.valueOf(user.id()), granted,
                 new AuthAuditActor("ADMIN_PROVISION", null), OffsetDateTime.now(ZoneOffset.UTC)));
     }
