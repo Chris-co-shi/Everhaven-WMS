@@ -6,6 +6,7 @@ import EverHavenButton from '../EverHavenButton.vue'
 defineProps<{
   pages: number
   loading: boolean
+  total?: number
   empty: boolean
   error?: string
   filtered?: boolean
@@ -19,7 +20,7 @@ const { t } = useLocale()
   <EverHavenListSurface
     class="everhaven-data-table"
     :loading="loading"
-    :loading-text="t('common.loading')"
+    :loading-text="t(total === undefined ? 'common.loading' : 'ux.list.refreshing')"
   >
     <template #toolbar><slot name="toolbar" /></template>
     <slot />
@@ -34,9 +35,13 @@ const { t } = useLocale()
     </p>
     <template #footer>
       <EverHavenCrudPagination
+        v-if="!error && !empty"
         v-model="page"
         :pages="pages"
-        :summary="t('common.page', [page, pages])"
+        :summary="
+          t('common.page', [page, pages]) +
+          (total === undefined ? '' : ' · ' + t('ux.list.total', [total]))
+        "
         :previous-label="t('common.previous')"
         :next-label="t('common.next')"
       />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onScopeDispose, ref, shallowRef } from 'vue'
 import { useForm } from '@tanstack/vue-form'
 import { useMutation } from '@tanstack/vue-query'
 import { z } from '@/shared/lib/validation'
@@ -10,7 +10,7 @@ import { EverHavenModal } from '@/shared/ui/management'
 import { categories, type Category, type CategoryInput } from './api'
 
 const props = defineProps<{ record?: Category; deleting: boolean; trigger?: HTMLElement }>()
-const emit = defineEmits<{ close: [refresh: boolean]; saved: [deleted: boolean] }>()
+const emit = defineEmits<{ close: [refresh: boolean]; saved: [deleted: boolean, code: string] }>()
 const { t } = useLocale()
 const text = z
   .string()
@@ -23,10 +23,39 @@ type Name = (typeof names)[number]
 const fieldErrors = ref<Partial<Record<Name, string>>>({})
 const globalError = ref('')
 const blocked = ref(false)
+const stale = ref(false)
+const current = shallowRef(props.record)
+const latest = shallowRef<Category>()
+const readError = ref('')
+const reloading = ref(false)
+const scope = new AbortController()
+onScopeDispose(() => scope.abort())
+
+async function reload() {
+  if (!current.value || reloading.value) return
+  reloading.value = true
+  latest.value = undefined
+  readError.value = ''
+  try {
+    latest.value = await categories.get(current.value.id, scope.signal)
+  } catch (error) {
+    if (!scope.signal.aborted) readError.value = requestFeedback(error)
+  } finally {
+    reloading.value = false
+  }
+}
+
+function confirmLatest() {
+  if (!stale.value || !latest.value) return
+  current.value = latest.value
+  latest.value = undefined
+  blocked.value = stale.value = false
+  globalError.value = ''
+}
 
 const mutation = useMutation({
   mutationFn: async (data: CategoryInput) => {
-    if (props.deleting && props.record) await categories.delete(props.record)
+    if (props.deleting && current.value) await categories.delete(current.value)
     else await categories.save(data)
   },
 })
@@ -42,12 +71,15 @@ const form = useForm({
       const fields = props.deleting ? value : schema.parse(value)
       await mutation.mutateAsync({
         ...fields,
-        id: props.record?.id,
-        revision: props.record?.revision,
+        id: current.value?.id,
+        revision: current.value?.revision,
       })
-      emit('saved', props.deleting)
+      emit('saved', props.deleting, fields.code)
     } catch (error) {
       blocked.value = needsReload(error)
+      stale.value =
+        error instanceof ApiError &&
+        ['UOM_CATEGORY_STALE', 'DATA_VERSION_CONFLICT'].includes(error.code)
       const violations = error instanceof ApiError ? error.violations : []
       for (const violation of violations) {
         const name = names.find((field) => field === violation.field)
@@ -65,11 +97,13 @@ const form = useForm({
 const busy = form.useStore((state) => state.isSubmitting)
 
 function close() {
-  if (!busy.value) emit('close', blocked.value)
+  if (!busy.value)
+    emit('close', blocked.value || current.value?.revision !== props.record?.revision)
 }
 
 function submit(event: Event) {
-  if (!busy.value && !blocked.value) void submitWithFocus(event, form.handleSubmit)
+  if (!busy.value && !blocked.value && !reloading.value)
+    void submitWithFocus(event, form.handleSubmit)
 }
 </script>
 
@@ -120,6 +154,21 @@ function submit(event: Event) {
       <p v-if="globalError" class="text-destructive" role="alert" tabindex="-1">
         {{ globalError }}
       </p>
+      <template v-if="blocked && current">
+        <EverHavenButton variant="outline" :disabled="reloading" @click="reload">
+          {{ t('ux.write.readLatest') }}
+        </EverHavenButton>
+        <p v-if="readError" role="alert" class="text-destructive">{{ readError }}</p>
+        <dl v-if="latest" class="grid gap-1 break-all">
+          <dt>{{ t('ux.write.latestFields') }}</dt>
+          <dd>{{ t('uom.category.code') }} · {{ latest.code }}</dd>
+          <dd>{{ t('uom.category.name') }} · {{ latest.name }}</dd>
+        </dl>
+        <EverHavenButton v-if="latest && stale" variant="outline" @click="confirmLatest">
+          {{ t('ux.write.confirmLatest') }}
+        </EverHavenButton>
+      </template>
+      <p v-if="blocked && !stale">{{ t('ux.write.checkResult') }}</p>
     </form>
     <template #footer>
       <div class="everhaven-form-actions">

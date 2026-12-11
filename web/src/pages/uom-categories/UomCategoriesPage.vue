@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EverHavenSuccessToast } from '@/shared/ui/management'
 import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
@@ -18,16 +19,20 @@ const session = useAuthSessionStore()
 const { t } = useLocale()
 const canWrite = computed(() => session.can('masterdata:uom-category:write'))
 const page = ref(1)
-const search = ref('')
-const keyword = ref('')
 const sort = ref<{ field: SortField; descending: boolean }>()
 const editor = ref<{ record?: Category; deleting: boolean; trigger?: HTMLElement }>()
 const notice = ref('')
+const success = ref('')
 const opening = ref(false)
 const scope = new AbortController()
-let debounce: ReturnType<typeof setTimeout> | undefined
 const route = useRoute()
 const router = useRouter()
+const keyword = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
+const search = ref(keyword.value)
+watch(keyword, (value) => {
+  page.value = 1
+  search.value = value
+})
 const reference = computed({
   get: () =>
     typeof route.query.category === 'string' && /^\d{1,19}$/.test(route.query.category)
@@ -43,12 +48,18 @@ const GridCheck = import.meta.env.DEV
   ? defineAsyncComponent(() => import('./EditableGridCheck.vue'))
   : undefined
 
-watch(search, (value) => {
-  clearTimeout(debounce)
-  debounce = setTimeout(() => {
+watch(search, (value, _, onCleanup) => {
+  if (value.trim() === keyword.value) return
+  const apply = () => {
+    void router.replace({ query: { ...route.query, q: value.trim() || undefined } })
+  }
+  if (!value.trim()) {
     page.value = 1
-    keyword.value = value.trim()
-  }, 250)
+    apply()
+    return
+  }
+  const timer = setTimeout(apply, 250)
+  onCleanup(() => clearTimeout(timer))
 })
 watch(
   defaultPageSize,
@@ -58,7 +69,6 @@ watch(
   { flush: 'sync' },
 )
 onScopeDispose(() => {
-  clearTimeout(debounce)
   scope.abort()
 })
 
@@ -118,6 +128,7 @@ async function searchReferences(value: string, pageNo: number, signal: AbortSign
 async function open(event: MouseEvent, id?: string, deleting = false) {
   if (!canWrite.value || opening.value) return
   const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  success.value = ''
   notice.value = ''
   opening.value = true
   try {
@@ -135,9 +146,9 @@ async function close(refresh: boolean) {
   if (refresh) await query.refetch()
 }
 
-async function saved(deleted: boolean) {
+async function saved(deleted: boolean, code: string) {
   if (deleted && reference.value === editor.value?.record?.id) reference.value = ''
-  notice.value = t(deleted ? 'common.deleted' : 'common.saved')
+  success.value = t(deleted ? 'ux.write.deletedObject' : 'ux.write.savedObject', [code])
   await close(true)
 }
 </script>
@@ -159,6 +170,7 @@ async function saved(deleted: boolean) {
       v-model="page"
       :loading="query.isFetching.value"
       :pages="pages"
+      :total="query.data.value?.total"
       :empty="!rows.length"
       :filtered="!!keyword"
       :error="query.error.value ? requestFeedback(query.error.value) : undefined"
@@ -231,9 +243,12 @@ async function saved(deleted: boolean) {
             </button>
           </template>
           <template #default="{ row }">
-            <span :class="{ 'category-code': column.field === 'code' }">{{
-              row[column.field]
-            }}</span>
+            <span
+              class="everhaven-table-text"
+              tabindex="0"
+              :class="{ 'category-code': column.field === 'code' }"
+              >{{ row[column.field] }}</span
+            >
           </template>
         </VxeColumn>
         <VxeColumn v-if="canWrite" :title="t('common.actions')" min-width="184" width="19%">
@@ -254,7 +269,8 @@ async function saved(deleted: boolean) {
         </VxeColumn>
       </VxeTable>
     </EverHavenDataTable>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="notice" role="alert">{{ notice }}</p>
+    <EverHavenSuccessToast :message="success" />
     <CategoryEditor v-if="editor" v-bind="editor" @close="close" @saved="saved" />
     <GridCheck v-if="GridCheck && route.query.gridCheck === '1'" />
   </section>

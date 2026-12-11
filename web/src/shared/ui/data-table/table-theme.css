@@ -14,3 +14,10 @@
   --vxe-ui-table-column-icon-border-color: var(--everhaven-color-text-muted);
   min-width: 0;
 }
+
+/* 聚焦单元格文字时允许横向阅读完整值，保留表格行高。 */
+.everhaven-table-text:focus {
+  display: block;
+  overflow-x: auto;
+  outline-offset: -2px;
+}

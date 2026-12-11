@@ -24,6 +24,7 @@ const pageUrl = (path) => new URL(path, origin).href
 const categoryUrl = '/masterdata/uom-categories'
 const evidence = 'test-results/production-e2e'
 const u2Evidence = 'test-results/ux-u2'
+const uxEvidence = 'test-results/ux-u3-u5'
 const suffix = randomUUID().slice(0, 8)
 const matches = (response, path, method) =>
   new URL(response.url()).pathname === '/api' + path && response.request().method() === method
@@ -58,6 +59,9 @@ const browser = await chromium.launch({ channel: process.env.WMS_E2E_CHROME_CHAN
 try {
   await mkdir(evidence, { recursive: true })
   await mkdir(u2Evidence, { recursive: true })
+  for (const stage of ['U3', 'U4', 'U5']) {
+    await mkdir(uxEvidence + '/' + stage, { recursive: true })
+  }
   const context = await browser.newContext({
     ignoreHTTPSErrors: process.env.WMS_E2E_SELF_SIGNED === 'yes',
     viewport: { width: 1366, height: 768 },
@@ -127,13 +131,18 @@ try {
   await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.screenshot({ path: u2Evidence + '/initial-navigation.png' })
+  await page.screenshot({ path: uxEvidence + '/U5/initial-navigation-1440.png' })
   await page.setViewportSize({ width: 1366, height: 768 })
   const preferences = api('/system/preferences/me')
   const before = await success(await context.request.get(preferences, { headers }))
   await success(
     await context.request.patch(preferences, {
       headers,
-      data: { expectedVersion: before.version, values: { locale: 'en-US' }, inherit: [] },
+      data: {
+        expectedVersion: before.version,
+        values: { locale: 'en-US', defaultPageSize: 10 },
+        inherit: [],
+      },
     }),
   )
   const oldRefresh = (await context.cookies()).find((cookie) => cookie.name === 'WMS_REFRESH')
@@ -212,6 +221,10 @@ try {
   await page.locator('#category-name').fill('Stage 7 browser fixture')
   await success(await submit(page, action('Save'), savePath, 'POST'))
   await dialog.waitFor({ state: 'hidden' })
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Saved ' + code })
+    .waitFor()
   await page.getByRole('searchbox').fill(code)
   const row = page.locator('.vxe-body--row').filter({ hasText: code })
   await row.waitFor()
@@ -224,6 +237,11 @@ try {
   await success(await submit(page, action('Save'), savePath, 'POST'))
   await dialog.waitFor({ state: 'hidden' })
   await row.getByText('Stage 7 edited').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('q'), code)
+  await page.reload()
+  await row.getByText('Stage 7 edited').waitFor()
+  assert.equal(await page.getByRole('searchbox').inputValue(), code)
+  await page.screenshot({ path: uxEvidence + '/U3/category-query-en.png' })
 
   const listing = await success(
     await context.request.post(api('/uom-category/page'), {
@@ -244,6 +262,25 @@ try {
   assert.equal((await conflict.json()).code, 'UOM_CATEGORY_STALE')
   assert.equal(await page.locator('#category-name').inputValue(), 'Retained browser draft')
   await page.screenshot({ path: evidence + '/category-conflict.png' })
+  assert(await action('Save').isDisabled())
+  const latestPath = '/uom-category/' + record.id
+  const readLatest = action('Read latest values')
+  const rejectRead = (route) => route.abort('connectionreset')
+  await page.route(api(latestPath), rejectRead)
+  await readLatest.click()
+  await dialog.getByText('The request failed. Please try again.').waitFor()
+  assert.equal(await page.locator('#category-name').inputValue(), 'Retained browser draft')
+  assert(await action('Save').isDisabled())
+  await page.unroute(api(latestPath), rejectRead)
+  await success(await submit(page, readLatest, latestPath, 'GET'))
+  await dialog.getByText('Concurrent update', { exact: false }).waitFor()
+  await page.setViewportSize({ width: 800, height: 530 })
+  await page.screenshot({ path: uxEvidence + '/U4/category-conflict-en-short.png' })
+  await action('Keep draft after review').click()
+  assert.equal(await page.locator('#category-name').inputValue(), 'Retained browser draft')
+  assert(await action('Save').isEnabled())
+  await page.setViewportSize({ width: 1366, height: 768 })
+
   await assertCsp()
   await action('Cancel').click()
   await row.getByText('Concurrent update').waitFor()
@@ -251,7 +288,114 @@ try {
   await success(await submit(page, action('Delete'), '/uom-category/' + record.id, 'DELETE'))
   await row.waitFor({ state: 'hidden' })
 
+  // 服务端已确认写入，但浏览器在收到响应前断线。
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  const uncertainCode = 'U4-UNKNOWN-' + suffix
+  await page.locator('#category-code').fill(uncertainCode)
+  await page.locator('#category-name').fill('Unknown outcome fixture')
+  let interceptedWrites = 0
+  const loseWriteResponse = async (route) => {
+    interceptedWrites++
+    await success(await route.fetch())
+    await route.abort('connectionreset')
+  }
+  await page.route(api(savePath), loseWriteResponse)
+  await action('Save').click()
+  await dialog.getByText(/The write outcome is unknown/).waitFor()
+  assert.equal(await page.locator('#category-code').inputValue(), uncertainCode)
+  assert(await action('Save').isDisabled())
+  assert.equal(interceptedWrites, 1)
+  const verified = await success(
+    await context.request.post(api('/uom-category/page'), {
+      headers,
+      data: { pageNo: 1, pageSize: 10, params: { keyword: uncertainCode } },
+    }),
+  )
+  assert.equal(verified.records.filter((item) => item.code === uncertainCode).length, 1)
+  await page.screenshot({ path: uxEvidence + '/U4/category-unknown-write-en.png' })
+  await page.unroute(api(savePath), loseWriteResponse)
+  await action('Cancel').click()
+
+  const pagingPrefix = 'U3-PAGE-' + suffix
+  for (let index = 10; index >= 0; index--) {
+    await success(
+      await context.request.post(api(savePath), {
+        headers,
+        data: { code: pagingPrefix + '-' + String(index).padStart(2, '0'), name: 'Page fixture' },
+      }),
+    )
+  }
+  await page.getByRole('searchbox').fill(pagingPrefix)
+  const pager = page.getByRole('navigation', { name: /11 results/ })
+  await pager.waitFor()
+  await page.getByRole('button', { name: /Category code.*Sort ascending/ }).click()
+  await page
+    .locator('.vxe-body--row')
+    .first()
+    .getByText(pagingPrefix + '-00')
+    .waitFor()
+  await pager.getByRole('button', { name: 'Next', exact: true }).click()
+  const lastPageRow = page.locator('.vxe-body--row').filter({ hasText: pagingPrefix + '-10' })
+  await lastPageRow.waitFor()
+  await lastPageRow.getByRole('button', { name: 'Delete', exact: true }).click()
+  const [lastPageDelete] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        new URL(response.url()).pathname.startsWith('/api/uom-category/'),
+    ),
+    action('Delete').click(),
+  ])
+  await success(lastPageDelete)
+  const firstPage = page.getByRole('navigation', { name: /10 results/ })
+  await firstPage.waitFor()
+  assert(await firstPage.getByRole('button', { name: 'Previous', exact: true }).isDisabled())
+  await page
+    .locator('.vxe-body--row')
+    .first()
+    .getByText(pagingPrefix + '-00')
+    .waitFor()
+
   await page.goto(pageUrl('/system/messages'))
+  await page.locator('.vxe-body--row').first().waitFor()
+  assert.equal(
+    await page
+      .locator('.vxe-header--column')
+      .filter({ hasText: /^Version$/ })
+      .count(),
+    0,
+  )
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
+      ),
+  )
+  await page.screenshot({ path: uxEvidence + '/U3/messages-en-1920.png' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const messageRows = page.locator('.vxe-body--row')
+  const firstKey = (await messageRows.first().locator('td').first().innerText()).trim()
+  await success(
+    await submit(
+      page,
+      page.getByRole('button', { name: 'Next', exact: true }),
+      '/i18n/messages/page',
+      'POST',
+    ),
+  )
+  await page.waitForFunction((key) => {
+    const cell = document.querySelector('.vxe-body--row td')
+    return cell && cell.textContent.trim() !== key
+  }, firstKey)
+  const searchBox = page.getByRole('searchbox')
+  await searchBox.fill('missing.u3.' + suffix)
+  await page.getByText('No matching records.', { exact: false }).waitFor()
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await messageRows.first().waitFor()
+  assert.equal((await messageRows.first().locator('td').first().innerText()).trim(), firstKey)
+  assert.equal(new URL(page.url()).searchParams.get('q'), null)
+
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   const messageKey = 'stage7.verify.' + suffix
   await page.locator('#message-messageKey').fill(messageKey)
@@ -288,6 +432,7 @@ try {
     await page.getByRole('option', { name: label, exact: true }).click()
   }
   await choosePreference('theme', 'Dark')
+  await choosePreference('density', 'Compact')
   await choosePreference('locale', '简体中文')
   await success(
     await submit(
@@ -303,6 +448,27 @@ try {
     () => document.querySelector('#preference-theme')?.textContent?.trim() === '暗色',
   )
   await page.screenshot({ path: evidence + '/preferences.png' })
+  await page.screenshot({ path: uxEvidence + '/U5/preferences-zh-dark.png' })
+  assert.equal(await page.locator('html').getAttribute('data-density'), 'compact')
+  await page.goto(pageUrl('/system/languages'))
+  await page.locator('.vxe-body--row').first().waitFor()
+  await page.screenshot({ path: uxEvidence + '/U5/languages-zh-dark-compact.png' })
+  const longLocaleText = page
+    .locator('.everhaven-table-text')
+    .getByText('English (United States)', { exact: true })
+    .first()
+  await longLocaleText.focus()
+  assert(await longLocaleText.evaluate((element) => element === document.activeElement))
+  assert(await longLocaleText.evaluate((element) => element.scrollWidth > element.clientWidth))
+
+  await page.goto(pageUrl('/system/preferences'))
+  await page.locator('#preference-theme').waitFor()
+  await page.screenshot({ path: uxEvidence + '/U5/system-preferences-zh-dark-compact.png' })
+  await page.goto(pageUrl('/system/menus'))
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  await page.screenshot({ path: uxEvidence + '/U5/menus-zh-dark-compact.png' })
+  await page.goto(pageUrl('/preferences'))
+
   await assertCsp()
   await success(
     await submit(

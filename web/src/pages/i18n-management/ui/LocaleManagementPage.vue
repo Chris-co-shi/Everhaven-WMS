@@ -1,23 +1,29 @@
 <script setup lang="ts">
+import { EverHavenSuccessToast } from '@/shared/ui/management'
 import { refreshLocaleResources } from '@/shared/i18n'
 import { useForm } from '@tanstack/vue-form'
 import { z } from '@/shared/lib/validation'
+import { useWindowSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
+import { formatDecimal } from '@/shared/preferences'
 import { ApiError, needsReload, requestFeedback } from '@/shared/api'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import { EverHavenModal } from '@/shared/ui/management'
 import { localeApi, type LocaleRecord } from '../api/management'
 import EverHavenDirectoryPanel from './EverHavenDirectoryPanel.vue'
+import { useDirectoryWriteReview } from '../model/use-directory-write-review'
 import { useManagementList } from '../model/use-management-list'
 import './system-i18n.css'
 
 const { t } = useLocale()
 const session = useAuthSessionStore()
 const canWrite = computed(() => session.can('i18n:locale:write'))
-const { visible, search, page, pages, loading, error, reload } = useManagementList(
+const { height } = useWindowSize()
+const tableHeight = computed(() => Math.max(200, height.value - 280))
+const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
   'locales',
   localeApi.page,
 )
@@ -27,9 +33,12 @@ const opening = ref(false)
 const modalTrigger = ref<HTMLElement>()
 const saving = ref(false)
 const blocked = ref(false)
+const review = useDirectoryWriteReview<LocaleRecord>()
+const { latest, stale, checking, readError } = review
 const needsListRefresh = ref(false)
 const feedback = ref('')
 const notice = ref('')
+const success = ref('')
 const defaults = {
   localeCode: '',
   displayName: '',
@@ -79,8 +88,10 @@ async function open(
   if (!canWrite.value || opening.value || needsListRefresh.value) return
   modalTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   opening.value = true
+  success.value = ''
   feedback.value = notice.value = ''
   blocked.value = false
+  review.reset()
   try {
     target.value = row ? await localeApi.get(row.id) : undefined
     const snapshot = target.value ?? defaults
@@ -103,12 +114,28 @@ async function open(
 }
 
 function close() {
-  if (!saving.value) action.value = undefined
+  if (saving.value || checking.value) return
+  action.value = undefined
+  if (needsListRefresh.value) void refresh()
+}
+
+function readLatest() {
+  const record = target.value
+  if (record) void review.read(() => localeApi.get(record.id))
+}
+
+function confirmLatest() {
+  if (!stale.value || !latest.value) return
+  target.value = latest.value
+  blocked.value = false
+  feedback.value = ''
+  review.reset()
 }
 
 async function submit(value: typeof values.value) {
   if (!canWrite.value || saving.value || blocked.value || !action.value) return
   saving.value = true
+  success.value = ''
   feedback.value = ''
   const current = action.value
   fieldErrors.value = {}
@@ -121,11 +148,14 @@ async function submit(value: typeof values.value) {
       else if (target.value) await localeApi.update(target.value.id, target.value.version, fields)
     }
     action.value = undefined
-    notice.value = t(current === 'delete' ? 'common.deleted' : 'common.saved')
+    success.value = t(current === 'delete' ? 'ux.write.deletedObject' : 'ux.write.savedObject', [
+      value.localeCode,
+    ])
     void refreshLocaleResources()
     await refresh()
   } catch (cause) {
     blocked.value = needsReload(cause)
+    review.reject(cause)
     needsListRefresh.value = blocked.value
     const violations = cause instanceof ApiError ? cause.violations : []
     for (const violation of violations) fieldErrors.value[violation.field] = violation.message
@@ -149,8 +179,10 @@ async function submit(value: typeof values.value) {
     :loading="loading"
     :error="error"
     :empty="!visible.length"
+    :filtered="!!keyword"
     :can-create="canWrite"
     :pages="pages"
+    :total="total"
     :busy="opening || saving || needsListRefresh"
     @refresh="refresh"
     @create="open('create', undefined, $event)"
@@ -160,15 +192,22 @@ async function submit(value: typeof values.value) {
       :data="visible"
       :row-config="{ keyField: 'id', useKey: true, isHover: true }"
       show-overflow="title"
+      :max-height="tableHeight"
     >
       <VxeColumn field="localeCode" :title="t('system.locales.code')" min-width="120">
-        <template #default="{ row }">{{ row.localeCode }}</template>
+        <template #default="{ row }"
+          ><span class="everhaven-table-text" tabindex="0">{{ row.localeCode }}</span></template
+        >
       </VxeColumn>
       <VxeColumn field="displayName" :title="t('system.locales.name')" min-width="120">
-        <template #default="{ row }">{{ row.displayName }}</template>
+        <template #default="{ row }"
+          ><span class="everhaven-table-text" tabindex="0">{{ row.displayName }}</span></template
+        >
       </VxeColumn>
       <VxeColumn field="nativeName" :title="t('system.locales.nativeName')" min-width="120">
-        <template #default="{ row }">{{ row.nativeName }}</template>
+        <template #default="{ row }"
+          ><span class="everhaven-table-text" tabindex="0">{{ row.nativeName }}</span></template
+        >
       </VxeColumn>
       <VxeColumn field="enabled" :title="t('common.enabled')" min-width="120">
         <template #default="{ row }">{{
@@ -180,15 +219,17 @@ async function submit(value: typeof values.value) {
           row.defaultLocale ? t('system.locales.default') : '—'
         }}</template>
       </VxeColumn>
-      <VxeColumn field="sortOrder" :title="t('system.locales.order')" min-width="120">
-        <template #default="{ row }">{{ row.sortOrder }}</template>
+      <VxeColumn field="sortOrder" :title="t('system.locales.order')" min-width="120" align="right">
+        <template #default="{ row }"
+          ><span class="tabular-nums">{{ formatDecimal(String(row.sortOrder)) }}</span></template
+        >
       </VxeColumn>
       <VxeColumn v-if="canWrite" :title="t('common.actions')" width="205">
         <template #default="{ row }">
           <div class="directory-row-actions">
             <div class="flex gap-2">
               <EverHavenButton
-                variant="outline"
+                variant="ghost"
                 :disabled="opening || needsListRefresh"
                 @click="open('edit', row, $event)"
                 >{{ t('common.edit') }}</EverHavenButton
@@ -206,14 +247,8 @@ async function submit(value: typeof values.value) {
     </VxeTable>
   </EverHavenDirectoryPanel>
   <div class="mt-3 flex items-center gap-3">
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <EverHavenButton
-      v-if="needsListRefresh"
-      variant="outline"
-      :disabled="loading"
-      @click="refresh"
-      >{{ t('common.reload') }}</EverHavenButton
-    >
+    <p v-if="notice" role="alert">{{ notice }}</p>
+    <EverHavenSuccessToast :message="success" />
   </div>
 
   <EverHavenModal
@@ -226,7 +261,7 @@ async function submit(value: typeof values.value) {
     "
     :close-label="t('common.close')"
     :trigger="modalTrigger"
-    :busy="saving"
+    :busy="saving || checking"
     :busy-text="t('common.saving')"
     @close="close"
   >
@@ -249,6 +284,7 @@ async function submit(value: typeof values.value) {
         >
           <EverHavenFormField
             :id="'locale-' + name"
+            :required="name !== 'localeCode' || action === 'create'"
             :label="
               t(
                 {
@@ -305,6 +341,26 @@ async function submit(value: typeof values.value) {
       </fieldset>
       <p v-if="feedback" role="alert" class="text-destructive">{{ feedback }}</p>
     </form>
+
+    <div v-if="blocked" class="system-fields">
+      <EverHavenButton v-if="target" variant="outline" :disabled="checking" @click="readLatest">
+        {{ t('ux.write.readLatest') }}
+      </EverHavenButton>
+      <p v-if="readError" role="alert" class="text-destructive">{{ readError }}</p>
+      <dl v-if="latest" class="grid gap-1 break-all">
+        <dt>{{ t('ux.write.latestFields') }}</dt>
+        <dd>{{ t('system.locales.code') }} · {{ latest.localeCode ?? '—' }}</dd>
+        <dd>{{ t('system.locales.name') }} · {{ latest.displayName ?? '—' }}</dd>
+        <dd>{{ t('system.locales.nativeName') }} · {{ latest.nativeName ?? '—' }}</dd>
+        <dd>{{ t('system.locales.order') }} · {{ latest.sortOrder ?? '—' }}</dd>
+        <dd>{{ t(latest.enabled ? 'common.enabled' : 'common.disabled') }}</dd>
+        <dd v-if="latest.defaultLocale">{{ t('system.locales.default') }}</dd>
+      </dl>
+      <EverHavenButton v-if="latest && stale" variant="outline" @click="confirmLatest">
+        {{ t('ux.write.confirmLatest') }}
+      </EverHavenButton>
+      <p v-if="!stale">{{ t('ux.write.checkResult') }}</p>
+    </div>
     <template #footer>
       <EverHavenButton variant="outline" :disabled="saving" @click="close">{{
         t('common.close')

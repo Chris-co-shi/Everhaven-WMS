@@ -1,20 +1,18 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { useLocale } from '@/shared/i18n'
+import { EverHavenDataTable } from '@/shared/ui/data-table'
 import { EverHavenButton } from '@/shared/ui'
-import {
-  EverHavenCrudPagination,
-  EverHavenCrudSearch,
-  EverHavenListSurface,
-  EverHavenManagementHeader,
-} from '@/shared/ui/management'
+import { EverHavenCrudSearch, EverHavenManagementHeader } from '@/shared/ui/management'
 
 defineProps<{
   title: string
   loading: boolean
   error: string
   empty: boolean
+  filtered: boolean
   pages: number
+  total?: number
   busy?: boolean
   canCreate: boolean
 }>()
@@ -29,9 +27,6 @@ const { t } = useLocale()
   <section :aria-labelledby="titleId">
     <EverHavenManagementHeader :title-id="titleId" :title="title">
       <template #actions>
-        <EverHavenButton variant="outline" :disabled="loading || busy" @click="emit('refresh')">
-          {{ t('common.refresh') }}
-        </EverHavenButton>
         <EverHavenButton
           v-if="canCreate"
           :disabled="loading || busy"
@@ -41,25 +36,28 @@ const { t } = useLocale()
         </EverHavenButton>
       </template>
     </EverHavenManagementHeader>
-    <EverHavenListSurface :loading="loading" :loading-text="t('common.loading')">
+    <EverHavenDataTable
+      v-model="page"
+      :loading="loading"
+      :error="error"
+      :empty="empty"
+      :filtered="filtered"
+      :pages="pages"
+      :total="total"
+      @retry="emit('refresh')"
+    >
       <template #toolbar>
         <EverHavenCrudSearch v-model="search" :label="t('common.search')" />
+        <EverHavenButton
+          class="ml-auto"
+          variant="outline"
+          :disabled="loading"
+          @click="emit('refresh')"
+        >
+          {{ t('common.refresh') }}
+        </EverHavenButton>
       </template>
-      <p v-if="error" role="alert" class="p-4 text-destructive">{{ error }}</p>
-      <p v-else-if="empty && !loading" class="p-4 text-muted-foreground">
-        {{ t(search.trim() ? 'common.noMatches' : 'common.empty') }}
-      </p>
-      <slot v-else-if="!empty" />
-      <template #footer>
-        <EverHavenCrudPagination
-          v-if="!error && !loading && pages > 1"
-          v-model="page"
-          :pages="pages"
-          :summary="t('common.page', [page, pages])"
-          :previous-label="t('common.previous')"
-          :next-label="t('common.next')"
-        />
-      </template>
-    </EverHavenListSurface>
+      <slot v-if="!error && !empty" />
+    </EverHavenDataTable>
   </section>
 </template>
