@@ -149,18 +149,17 @@ final class JpaI18nManagementStore implements I18nManagementStore {
                 throw new IllegalArgumentException("不能保存已删除语言的译文：" + item.localeCode());
             }
             if (row == null) {
-                var created = new I18nTranslationEntity();
-                created.setMessageId(messageId);
-                created.setLocaleId(locale.getId());
-                created.setMessageText(item.messageText());
-                translations.save(created);
-            } else if (translations.updateTranslationText(row.getId(), item.messageText()) != 1) {
+                translations.save(new I18nTranslationEntity(messageId, locale.getId(), item.messageText()));
+            } else if (translations.updateTranslationText(messageId, row.getId(), item.messageText()) != 1) {
                 throw new I18nStoreContractException("保存聚合时译文不存在，译文 ID：" + row.getId());
             }
         }
         if (!remaining.isEmpty()) {
-            translations.deleteAllByIdInBatch(remaining.values().stream()
-                    .map(I18nTranslationRepository.StoredTranslation::getId).toList());
+            var removedIds = remaining.values().stream()
+                    .map(I18nTranslationRepository.StoredTranslation::getId).toList();
+            if (translations.deleteStoredTranslations(messageId, removedIds) != removedIds.size()) {
+                throw new I18nStoreContractException("保存聚合时待删除译文数量不一致，消息 ID：" + messageId);
+            }
         }
         translations.flush();
     }

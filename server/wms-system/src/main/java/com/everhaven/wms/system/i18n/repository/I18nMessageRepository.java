@@ -3,7 +3,7 @@ package com.everhaven.wms.system.i18n.repository;
 import com.everhaven.wms.system.i18n.entity.I18nMessageEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,27 +15,31 @@ import java.util.Optional;
 /**
  * 持久化 WMS 的国际化消息定义。
  * 提供运行时译文批查、管理聚合快照和消息版本条件更新。
- * 有版本的管理查询使用投影，避免依赖调用方持久化上下文中已加载的实体。
+ * 所有读取返回投影，不依赖调用方持久化上下文中已加载的实体。仅暴露聚合创建和 CAS 写入命令，
+ * 不提供普通实体保存、删除入口；写命令只由管理 Store 在工作单元内调用。
  */
-public interface I18nMessageRepository extends JpaRepository<I18nMessageEntity, Long> {
+public interface I18nMessageRepository extends Repository<I18nMessageEntity, Long> {
     @Query("""
-            select e from I18nMessageEntity e
+            select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision
+            from I18nMessageEntity e
             where locate(lower(:keyword), lower(concat(e.messageKey, ' ', coalesce(e.context, '')))) > 0
             order by e.messageKey
             """)
-    Page<I18nMessageEntity> search(@Param("keyword") String keyword, Pageable pageable);
+    Page<MessageSummary> search(@Param("keyword") String keyword, Pageable pageable);
 
-    Optional<I18nMessageEntity> findByMessageKey(String messageKey);
+    @Query("""
+            select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision
+            from I18nMessageEntity e where e.messageKey = :messageKey
+            """)
+    Optional<MessageSummary> findMessageSummary(@Param("messageKey") String messageKey);
 
-    /**
-     * @deprecated 现有读取适配器的兼容入口，新调用按业务键使用 findByMessageKey。
-     */
-    @Deprecated
-    default Optional<I18nMessageEntity> findById(String messageKey) {
-        return findByMessageKey(messageKey);
-    }
+    @Query("""
+            select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision
+            from I18nMessageEntity e where e.enabled = true
+            """)
+    List<MessageSummary> findEnabledMessageSummaries();
 
-    List<I18nMessageEntity> findAllByEnabledTrue();
+    boolean existsById(Long id);
 
     @Query(value = """
             SELECT m.message_key AS "messageKey",
