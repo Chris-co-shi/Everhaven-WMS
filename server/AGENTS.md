@@ -33,3 +33,18 @@
 - 数据库变更交付可审计 SQL，本轮增量尽量合并。保留历史脚本、已有用户数据和译文。验证真实 PostgreSQL，明确恢复策略。禁止引入 Flyway 或未经批准执行生产 SQL。
 - 按风险验证，保留现有有效测试。权限、并发、事务和数据一致性需要真实边界证据。日志和审计可关联请求且避免泄露凭据。
 - 保留用户现有变更，限定当前阶段范围，简明记录实测结果、失败与阻塞。模块边界、领域规则、技术选型、商业授权及范围扩大须先确认。未经批准不得提交、推送、部署或执行破坏性操作。
+
+## 已确认的架构门禁与 Agent 编码约束
+
+在根目录 AGENTS.md 的公共协作约束基础上，服务端新增和修改必须满足以下规则。先检查设计，再实施，不以通过脚本代替设计审查。
+
+- ARCH-01 模块方向：业务模块不得反向依赖 Bootstrap；Common 不依赖其他 WMS 模块；API 不依赖业务实现。业务间新增依赖须有真实用例和明确边界，不锁死未来合理的 API 调用。
+- ARCH-02 依赖归属：Common 不直接或通过父 POM 引入 Web/JPA Starter、Framework I18n 或 PostgreSQL Driver；Hibernate Core SPI 可保留。PostgreSQL Driver 仅在 Bootstrap 声明 runtime。
+- ARCH-03 业务持久化：普通 CRUD 使用 Spring Data JPA 和受管实体；特殊原子操作、锁、集合更新允许 JPA Native Query，并说明事务及并发理由。禁止生产业务代码使用 JDBC CRUD。唯一已批准 JDBC 例外为 wms-bootstrap 下 i18n/SpringI18nUnitOfWork.java 中使用 JdbcTemplate/ConnectionCallback 读取当前连接事务隔离级别（Connection::getTransactionIsolation）；不得在该例外内增加业务查询。测试源码可使用 JDBC 做真实数据库断言，运维 SQL 脚本另行管理。
+- ARCH-04 Entity 封装：实际 JPA Entity 不使用 Lombok Setter/Data 自动生成公共修改入口；主键、版本、创建审计等持久化状态禁止公共 setter。使用构造方法及受控业务状态操作；是否需要 Version 由实际并发模型决定，不强制关联实体和只读实体使用 Version。
+- ARCH-05 DTO 边界：Entity 不引用 HTTP DTO 或其内部枚举，Service 显式转换为业务值或内部模型。无需复制每个 Entity 建立平行领域对象。
+- ARCH-06 聚合及事务：I18nMessageEntity 保持 Immutable 只读映射且不使用 Version；消息聚合 CAS 是版本权威。I18nMessageRepository、I18nTranslationRepository 只暴露必要能力，不继承通用 CRUD/JPA Repository。聚合写命令仅由 JpaI18nManagementStore 在工作单元中调用；SpringI18nUnitOfWork 只负责装配、事务和通知，不能绕过 Store。保留锁、Flush、投影读取及提交后通知边界。所有应用配置默认关闭 OSIV，Service 在事务内完成 DTO 转换。
+- 审计：已有 JPA Auditing 维护通用元数据，授权、消费、撤销等业务事件显式维护操作人和时间。不擅自补造 SYSTEM 身份或数据库审计列。
+- 修改公共接口须按根规则核对跨模块调用方；中文 Javadoc 和显式 import 在本次变更范围内落实，不做无关全仓重排。
+
+本地执行 python3 server/scripts/check-architecture.py；修改门禁时运行 --self-test 验证违规样例。CI 在 Maven 前执行自测及实际仓库检查。脚本仅检查 POM 直接声明、有限 Java 源码形态及明确 OSIV 配置，不是完整 Java AST、运行时依赖或安全边界证明；动态调用、别名、间接依赖和复杂事务正确性仍需人工审查、Maven 和真实 PostgreSQL/HTTP 回归。违规应修复设计，新增例外必须经批准，更新原因、范围与对应验证，不可静默扩大白名单。
