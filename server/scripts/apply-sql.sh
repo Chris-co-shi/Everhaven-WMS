@@ -34,6 +34,7 @@ migrations=(
   wms-system/src/main/resources/db/migration/V20261210_05__design_system_uom.sql
   wms-masterdata/src/main/resources/db/migration/V20261210_06__unique_uom_category_code.sql
   wms-system/src/main/resources/db/migration/V20261211_01__u0_preferences_messages.sql
+  wms-system/src/main/resources/db/migration/V20261211_02__u2_navigation.sql
 )
 # V20261210_04 是本地联调账号，生产清单排除。
 versions=" initial latest "

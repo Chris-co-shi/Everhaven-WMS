@@ -23,6 +23,7 @@ const api = (path) => new URL('/api' + path, origin).href
 const pageUrl = (path) => new URL(path, origin).href
 const categoryUrl = '/masterdata/uom-categories'
 const evidence = 'test-results/production-e2e'
+const u2Evidence = 'test-results/ux-u2'
 const suffix = randomUUID().slice(0, 8)
 const matches = (response, path, method) =>
   new URL(response.url()).pathname === '/api' + path && response.request().method() === method
@@ -56,6 +57,7 @@ async function login(page, user, secret) {
 const browser = await chromium.launch({ channel: process.env.WMS_E2E_CHROME_CHANNEL })
 try {
   await mkdir(evidence, { recursive: true })
+  await mkdir(u2Evidence, { recursive: true })
   const context = await browser.newContext({
     ignoreHTTPSErrors: process.env.WMS_E2E_SELF_SIGNED === 'yes',
     viewport: { width: 1366, height: 768 },
@@ -122,6 +124,10 @@ try {
   const auth = await login(page, username, password)
   const headers = { Authorization: 'Bearer ' + auth.accessToken }
   await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.screenshot({ path: u2Evidence + '/initial-navigation.png' })
+  await page.setViewportSize({ width: 1366, height: 768 })
   const preferences = api('/system/preferences/me')
   const before = await success(await context.request.get(preferences, { headers }))
   await success(
@@ -145,6 +151,53 @@ try {
   assert(newRefresh && newRefresh.value !== oldRefresh.value, '刷新凭据应轮换')
   headers.Authorization = 'Bearer ' + renewed.accessToken
   await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
+  // U2：实际动态菜单与权限，不依赖前端硬编码的树。
+  const menus = await success(await context.request.get(api('/auth/me/menus'), { headers }))
+  const masterdata = menus.find((item) => item.code === 'masterdata')
+  assert(masterdata)
+  const categoryMenu = menus.find((item) => item.routeName === 'uom-categories')
+  assert.equal(categoryMenu.parentId, masterdata.id)
+  assert.equal(categoryMenu.version, 1)
+  assert(!menus.some((item) => item.code === 'system'))
+  await page.goto(pageUrl('/'))
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
+  const nav = page.locator('#main-navigation')
+  const categoryLink = nav.getByRole('link', { name: 'Unit categories', exact: true })
+  assert.equal(await categoryLink.getAttribute('aria-current'), 'page')
+  const messageLabel = nav
+    .getByRole('link', { name: 'Messages and translations' })
+    .locator('.app-nav__label')
+  assert(await messageLabel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.screenshot({ path: u2Evidence + '/navigation-en-1920.png' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await nav.getByRole('link', { name: 'Messages and translations' }).click()
+  await page.waitForURL((url) => url.pathname === '/system/messages')
+  await page.goBack()
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  assert.equal(await categoryLink.getAttribute('aria-current'), 'page')
+  await page.goForward()
+  await page.waitForURL((url) => url.pathname === '/system/messages')
+  await page.goBack()
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  const toggle = page.locator('.app-sidebar__toggle')
+  await toggle.click()
+  await page.locator('.app-shell--collapsed').waitFor()
+  await page.screenshot({ path: u2Evidence + '/navigation-collapsed.png' })
+  await nav.getByRole('button', { name: 'Master data', exact: true }).press('Enter')
+  await page.locator('.app-shell--collapsed').waitFor({ state: 'detached' })
+  await toggle.click()
+  await page.reload()
+  await page.locator('.app-shell--collapsed').waitFor()
+  await toggle.click()
+  await page.setViewportSize({ width: 800, height: 530 })
+  await page.locator('.app-mobile-trigger').click()
+  await page.locator('.app-drawer').waitFor()
+  await page.screenshot({ path: u2Evidence + '/navigation-narrow.png' })
+  await page.locator('.app-drawer').getByRole('link', { name: 'Unit categories' }).click()
+  await page.locator('.app-drawer').waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1366, height: 768 })
   timing.category = await navigationTiming()
   const assetName = timing.category.assets.find((entry) => entry.file.endsWith('.js')).file
   const asset = await context.request.get(pageUrl(assetName))
@@ -291,10 +344,25 @@ try {
   )
   assert.equal((await context.request.get(api('/auth/me'), { headers })).status(), 401)
   assert(!(await context.cookies()).some((cookie) => cookie.name === 'WMS_REFRESH'))
-  await page.goto(pageUrl(categoryUrl))
+  // 未授权原目标不得在登录后进入，按实际授权菜单回退。
+  await page.goto(pageUrl('/system/menus'))
   const restricted = await login(page, reader, newPassword)
   await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
+  assert.equal(
+    await page
+      .locator('#main-navigation')
+      .getByRole('link', { name: /^Menus$|^菜单管理$/ })
+      .count(),
+    0,
+  )
+  await page.goto(pageUrl('/system/menus'))
+  await page
+    .getByRole('alert')
+    .filter({ hasText: /当前账号没有此操作权限|Your account cannot perform this action/ })
+    .waitFor()
+  await page.goto(pageUrl('/'))
+  await page.waitForURL((url) => url.pathname === categoryUrl)
   const denied = await context.request.post(api(savePath), {
     headers: { Authorization: 'Bearer ' + restricted.accessToken },
     data: { code, name: 'Forbidden' },
@@ -303,6 +371,12 @@ try {
   assert.match(denied.headers()['x-request-id'], /^[\da-f-]{36}$/i)
   await assertCsp()
   assert.deepEqual(errors, [])
+  await writeFile(
+    u2Evidence + '/validation-summary.txt',
+    '真实隔离 PostgreSQL、生产 JAR、Nginx HTTPS、Chromium E2E 通过。\n' +
+      '已验证动态菜单、默认入口、英文长标签、前进后退、折叠及窄窗口、非管理员权限。\n' +
+      '截图为 CI 真实运行结果；不是 Chris 本机视觉验收或改造前对照。\n',
+  )
   await writeFile(evidence + '/resource-timing.json', JSON.stringify(timing, null, 2) + '\n')
   console.log(browser.version(), '真实 HTTPS、会话、权限、分类、引用、译文、偏好和 CSP 验收通过。')
 } catch (error) {

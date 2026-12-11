@@ -7,6 +7,7 @@ import { emergencyLocale, emergencyMessages, useLocale } from '@/shared/i18n'
 import { EverHavenButton } from '@/shared/ui'
 
 import { retryRuntime, runtimeState } from './runtime'
+import { resolveLandingRoute } from './layouts/navigation-tree'
 
 const emergency = computed(() => emergencyMessages[emergencyLocale()])
 const session = useAuthSessionStore()
@@ -22,15 +23,16 @@ const showSignIn = computed(
 )
 
 watchEffect(() => {
-  if (route.name === 'sign-in' && session.status === 'ready') {
-    const target = route.query.to
-    const name =
-      typeof target === 'string' &&
-      router.hasRoute(target) &&
-      router.resolve({ name: target }).meta.menu
-        ? target
-        : 'system'
-    void router.replace({ name })
+  if (session.status === 'ready' && (route.name === 'sign-in' || route.name === 'home')) {
+    const name = resolveLandingRoute(
+      router,
+      session.context?.menus ?? [],
+      route.name === 'sign-in' ? route.query.to : undefined,
+      session.can,
+    )
+    if (name || route.name === 'sign-in') {
+      void router.replace({ name: name ?? 'home' })
+    }
     return
   }
 
@@ -83,8 +85,8 @@ watchEffect(() => {
     </template>
     <template v-else-if="session.status === 'ready' && !route.meta.public">
       <p role="alert">{{ t('common.forbidden') }}</p>
-      <RouterLink :to="{ name: 'system' }" class="text-primary underline">{{
-        t('navigation.system')
+      <RouterLink :to="{ name: 'home' }" class="text-primary underline">{{
+        t('navigation.home')
       }}</RouterLink>
     </template>
     <p v-else>{{ t('common.loading') }}</p>

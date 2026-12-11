@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   DialogClose,
@@ -13,7 +14,7 @@ import {
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import AppNavigation from './AppNavigation.vue'
-import { buildNavigation } from './navigation-tree'
+import { buildNavigation, canVisitMenuRoute, navigationPath } from './navigation-tree'
 import AppAccountMenu from './AppAccountMenu.vue'
 import { readNavigationCollapsed, writeNavigationCollapsed } from './navigation-preference'
 import './app-layout.css'
@@ -24,26 +25,40 @@ const drawerOpen = ref(false)
 const router = useRouter()
 const session = useAuthSessionStore()
 const { t } = useLocale()
+const narrow = useMediaQuery('(max-width: 69.999rem)')
+const iconOnly = computed(() => collapsed.value || narrow.value)
 const navigation = computed(() =>
-  buildNavigation(session.context?.menus ?? [], (name) => {
-    return router.hasRoute(name) && router.resolve({ name }).meta.menu === true
-  }),
+  buildNavigation(session.context?.menus ?? [], (name) =>
+    canVisitMenuRoute(router, name, session.can),
+  ),
 )
+const ancestors = computed(() => navigationPath(navigation.value, route.name).slice(0, -1))
+
+function revealNavigation() {
+  if (narrow.value) drawerOpen.value = true
+  else collapsed.value = false
+}
 
 watch(collapsed, writeNavigationCollapsed)
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false
+  },
+)
 </script>
 
 <template>
   <div class="app-shell" :class="{ 'app-shell--collapsed': collapsed }">
     <a class="skip-link" href="#workspace">{{ t('navigation.skip') }}</a>
     <aside class="app-sidebar" :aria-label="t('navigation.sidebar')">
-      <RouterLink :to="{ name: 'system' }" class="app-brand" aria-label="EverHaven WMS">
+      <RouterLink :to="{ name: 'home' }" class="app-brand" aria-label="EverHaven WMS">
         <span class="app-brand__mark" aria-hidden="true">E</span>
         <strong class="app-brand__copy">EverHaven WMS</strong>
       </RouterLink>
 
       <nav id="main-navigation" class="app-sidebar__navigation" :aria-label="t('navigation.main')">
-        <AppNavigation :nodes="navigation" />
+        <AppNavigation :nodes="navigation" :icon-only="iconOnly" @reveal="revealNavigation" />
       </nav>
 
       <div class="app-sidebar__footer">
@@ -89,7 +104,16 @@ watch(collapsed, writeNavigationCollapsed)
               </DialogContent>
             </DialogPortal>
           </DialogRoot>
-          <strong class="app-header__brand">EverHaven WMS</strong>
+          <div
+            v-if="ancestors.length"
+            class="app-header__location"
+            :aria-label="t('navigation.location')"
+          >
+            <span v-for="ancestor in ancestors" :key="ancestor.id">{{
+              t(ancestor.messageKey)
+            }}</span>
+          </div>
+          <strong v-else class="app-header__brand">EverHaven WMS</strong>
         </div>
         <AppAccountMenu v-if="session.context" :display-name="session.context.displayName" />
       </header>
