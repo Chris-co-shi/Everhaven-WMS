@@ -65,7 +65,10 @@ describe('U2 真实路由与菜单入口', () => {
   it('过滤历史空页和无权分组，保留真实业务祖先', () => {
     const tree = buildNavigation(menus, (name) => canVisitMenuRoute(router, name, denied))
     expect(tree.map((node) => node.id)).toEqual(['master'])
-    expect(navigationPath(tree, 'uom-categories').map((node) => node.id)).toEqual(['master', 'unit'])
+    expect(navigationPath(tree, 'uom-categories').map((node) => node.id)).toEqual([
+      'master',
+      'unit',
+    ])
     expect(navigationPath(tree, 'menus')).toEqual([])
   })
 
