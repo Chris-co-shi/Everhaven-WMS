@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { EverHavenSuccessToast } from '@/shared/ui/management'
 import { refreshLocaleResources } from '@/shared/i18n'
 import { useForm } from '@tanstack/vue-form'
 import { z } from '@/shared/lib/validation'
+import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -18,6 +20,7 @@ import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import { EverHavenModal } from '@/shared/ui/management'
 import { messageApi, type MessageDetail, type MessageSummary } from '../api/management'
 import EverHavenDirectoryPanel from './EverHavenDirectoryPanel.vue'
+import { useDirectoryWriteReview } from '../model/use-directory-write-review'
 import { useManagementList } from '../model/use-management-list'
 import { useLocaleOptions } from '../model/use-locale-options'
 import './system-i18n.css'
@@ -25,7 +28,9 @@ import './system-i18n.css'
 const { t } = useLocale()
 const session = useAuthSessionStore()
 const canWrite = computed(() => session.can('i18n:message:write'))
-const { visible, search, page, pages, loading, error, reload } = useManagementList(
+const { height } = useWindowSize()
+const tableHeight = computed(() => Math.max(200, height.value - 280))
+const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
   'messages',
   messageApi.page,
 )
@@ -39,9 +44,12 @@ const opening = ref(false)
 const modalTrigger = ref<HTMLElement>()
 const saving = ref(false)
 const blocked = ref(false)
+const review = useDirectoryWriteReview<MessageDetail>()
+const { latest, stale, checking, readError } = review
 const needsListRefresh = ref(false)
 const feedback = ref('')
 const notice = ref('')
+const success = ref('')
 const definitionSchema = z.object({
   messageKey: z
     .string()
@@ -79,7 +87,6 @@ const translation = translationForm.useStore((state) => state.values)
 const definitionErrors = ref<Record<string, string>>({})
 const translationErrors = ref<Record<string, string>>({})
 const duplicates = ref<string[]>([])
-const version = computed(() => detail.value?.version)
 
 watch(
   () => translation.value.messageText,
@@ -120,8 +127,10 @@ async function open(next: 'create' | 'edit', row: MessageSummary | undefined, ev
   if (!canWrite.value || opening.value || needsListRefresh.value) return
   modalTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   opening.value = true
+  success.value = ''
   feedback.value = notice.value = ''
   blocked.value = false
+  review.reset()
   duplicates.value = []
   try {
     detail.value = row ? await messageApi.get(row.messageKey) : undefined
@@ -142,11 +151,27 @@ async function open(next: 'create' | 'edit', row: MessageSummary | undefined, ev
 }
 
 function close() {
-  if (!saving.value) action.value = undefined
+  if (saving.value || checking.value) return
+  action.value = undefined
+  if (needsListRefresh.value) void refresh()
+}
+
+function readLatest() {
+  const record = detail.value
+  if (record) void review.read(() => messageApi.get(record.messageKey))
+}
+
+function confirmLatest() {
+  if (!stale.value || !latest.value) return
+  detail.value = latest.value
+  blocked.value = false
+  feedback.value = ''
+  review.reset()
 }
 
 function handleWriteError(cause: unknown, errors: Record<string, string>, fields: string[]) {
   blocked.value = needsReload(cause)
+  review.reject(cause)
   needsListRefresh.value = blocked.value
   const violations = cause instanceof ApiError ? cause.violations : []
   for (const violation of violations) errors[violation.field] = violation.message
@@ -158,6 +183,7 @@ function handleWriteError(cause: unknown, errors: Record<string, string>, fields
 async function saveDefinition(value: z.infer<typeof definitionSchema>) {
   if (!canWrite.value || saving.value || blocked.value || !action.value) return
   saving.value = true
+  success.value = ''
   feedback.value = ''
   definitionErrors.value = {}
   try {
@@ -173,7 +199,7 @@ async function saveDefinition(value: z.infer<typeof definitionSchema>) {
     } else if (detail.value) {
       detail.value = await messageApi.update(detail.value.messageKey, detail.value.version, fields)
     }
-    notice.value = t('common.saved')
+    success.value = t('ux.write.savedObject', [detail.value?.messageKey ?? value.messageKey])
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
@@ -189,6 +215,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
   const { localeCode, messageText: text } = value
   translationErrors.value = {}
   saving.value = true
+  success.value = ''
   feedback.value = ''
   try {
     if (!confirmed) {
@@ -202,7 +229,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     }
     detail.value = await messageApi.saveTranslation(messageKey, localeCode, text, expectedVersion)
     duplicates.value = []
-    notice.value = t('common.saved')
+    success.value = t('ux.write.savedObject', [messageKey])
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
@@ -221,8 +248,10 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     :loading="loading"
     :error="error"
     :empty="!visible.length"
+    :filtered="!!keyword"
     :can-create="canWrite"
     :pages="pages"
+    :total="total"
     :busy="opening || saving || needsListRefresh"
     @refresh="refresh"
     @create="open('create', undefined, $event)"
@@ -232,26 +261,28 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
       :data="visible"
       :row-config="{ keyField: 'messageKey', useKey: true, isHover: true }"
       show-overflow="title"
+      :max-height="tableHeight"
     >
       <VxeColumn field="messageKey" :title="t('system.messages.key')" min-width="120">
-        <template #default="{ row }">{{ row.messageKey }}</template>
+        <template #default="{ row }"
+          ><span class="everhaven-table-text" tabindex="0">{{ row.messageKey }}</span></template
+        >
       </VxeColumn>
       <VxeColumn field="context" :title="t('system.messages.context')" min-width="120">
-        <template #default="{ row }">{{ row.context ?? '—' }}</template>
+        <template #default="{ row }"
+          ><span class="everhaven-table-text" tabindex="0">{{ row.context ?? '—' }}</span></template
+        >
       </VxeColumn>
       <VxeColumn field="enabled" :title="t('common.enabled')" min-width="120">
         <template #default="{ row }">{{
           t(row.enabled ? 'common.enabled' : 'common.disabled')
         }}</template>
       </VxeColumn>
-      <VxeColumn field="version" :title="t('common.version')" min-width="120">
-        <template #default="{ row }">{{ row.version }}</template>
-      </VxeColumn>
       <VxeColumn v-if="canWrite" :title="t('common.actions')" width="120">
         <template #default="{ row }">
           <div class="directory-row-actions">
             <EverHavenButton
-              variant="outline"
+              variant="ghost"
               :disabled="opening || needsListRefresh"
               @click="open('edit', row, $event)"
               >{{ t('common.edit') }}</EverHavenButton
@@ -262,14 +293,8 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     </VxeTable>
   </EverHavenDirectoryPanel>
   <div class="mt-3 flex items-center gap-3">
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <EverHavenButton
-      v-if="needsListRefresh"
-      variant="outline"
-      :disabled="loading"
-      @click="refresh"
-      >{{ t('common.reload') }}</EverHavenButton
-    >
+    <p v-if="notice" role="alert">{{ notice }}</p>
+    <EverHavenSuccessToast :message="success" />
   </div>
 
   <EverHavenModal
@@ -278,7 +303,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     :description="t('system.messages.keyHint')"
     :close-label="t('common.close')"
     :trigger="modalTrigger"
-    :busy="saving"
+    :busy="saving || checking"
     :busy-text="t('common.saving')"
     @close="close"
   >
@@ -296,6 +321,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
         >
           <EverHavenFormField
             :id="'message-' + name"
+            :required="name === 'messageKey' && action === 'create'"
             :label="t(name === 'messageKey' ? 'system.messages.key' : 'system.messages.context')"
             :error="
               definitionErrors[name] ||
@@ -332,9 +358,6 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
           </div>
         </definitionForm.Field>
         <div class="system-actions">
-          <span v-if="version !== undefined" class="mr-auto"
-            >{{ t('common.version') }} {{ version }}</span
-          >
           <EverHavenButton type="submit" :loading="saving" :disabled="blocked">{{
             t('common.save')
           }}</EverHavenButton>
@@ -366,7 +389,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
               :model-value="field.state.value"
               :aria-invalid="invalid"
               :aria-describedby="describedBy"
-              :disabled="saving"
+              :disabled="saving || blocked"
               :options="
                 enabledLocales.map((option) => ({
                   value: option.localeCode,
@@ -380,6 +403,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
         <translationForm.Field name="messageText" v-slot="{ field }">
           <EverHavenFormField
             id="translation-text"
+            required
             :label="t('system.messages.translation')"
             :error="
               translationErrors.messageText ||
@@ -425,6 +449,30 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     </form>
     <p v-if="feedback" role="alert" class="text-destructive">{{ feedback }}</p>
     <p v-else-if="notice" role="status">{{ notice }}</p>
+
+    <div v-if="blocked" class="system-fields">
+      <EverHavenButton v-if="detail" variant="outline" :disabled="checking" @click="readLatest">
+        {{ t('ux.write.readLatest') }}
+      </EverHavenButton>
+      <p v-if="readError" role="alert" class="text-destructive">{{ readError }}</p>
+      <dl v-if="latest" class="grid gap-1 break-all">
+        <dt>{{ t('ux.write.latestFields') }}</dt>
+        <dd>{{ t('system.messages.key') }} · {{ latest.messageKey ?? '—' }}</dd>
+        <dd>{{ t('system.messages.context') }} · {{ latest.context ?? '—' }}</dd>
+        <dd>{{ t(latest.enabled ? 'common.enabled' : 'common.disabled') }}</dd>
+        <dd v-if="translation.localeCode">
+          {{ translation.localeCode }} ·
+          {{
+            latest.translations.find((item) => item.localeCode === translation.localeCode)
+              ?.messageText ?? '—'
+          }}
+        </dd>
+      </dl>
+      <EverHavenButton v-if="latest && stale" variant="outline" @click="confirmLatest">
+        {{ t('ux.write.confirmLatest') }}
+      </EverHavenButton>
+      <p v-if="!stale">{{ t('ux.write.checkResult') }}</p>
+    </div>
     <template #footer>
       <EverHavenButton variant="outline" :disabled="saving" @click="close">{{
         t('common.close')

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { defaultPageSize } from '@/shared/preferences'
@@ -11,12 +12,30 @@ export function useManagementList<T>(
   read: (
     query: DirectoryQuery,
     signal: AbortSignal,
-  ) => Promise<{ records: T[]; totalPages: number }>,
+  ) => Promise<{ records: T[]; totalPages: number; total: number }>,
 ) {
   const session = useAuthSessionStore()
-  const search = ref('')
+  const route = useRoute()
+  const router = useRouter()
+  const keyword = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
+  const search = ref(keyword.value)
+  watch(keyword, (value) => {
+    search.value = value
+  })
+  watch(search, (value, _, onCleanup) => {
+    if (value.trim() === keyword.value) return
+    const apply = () => {
+      void router.replace({ query: { ...route.query, q: value.trim() || undefined } })
+    }
+    if (!value.trim()) {
+      apply()
+      return
+    }
+    const timer = setTimeout(apply, 250)
+    onCleanup(() => clearTimeout(timer))
+  })
   const page = ref(1)
-  watch([search, defaultPageSize], () => (page.value = 1), { flush: 'sync' })
+  watch([keyword, defaultPageSize], () => (page.value = 1), { flush: 'sync' })
 
   const query = useQuery({
     queryKey: computed(
@@ -26,7 +45,7 @@ export function useManagementList<T>(
           directory,
           session.generation,
           {
-            params: { keyword: search.value.trim() },
+            params: { keyword: keyword.value },
             pageNo: page.value,
             pageSize: defaultPageSize.value,
           },
@@ -34,6 +53,7 @@ export function useManagementList<T>(
     ),
     queryFn: ({ queryKey, signal }) => read(queryKey[3], signal),
   })
+  const total = computed(() => query.data.value?.total)
   const visible = computed(() => query.data.value?.records ?? [])
   const pages = computed(() => Math.max(1, query.data.value?.totalPages ?? page.value))
   watch(query.data, (result) => {
@@ -45,5 +65,5 @@ export function useManagementList<T>(
     const result = await query.refetch()
     return result.isSuccess
   }
-  return { visible, loading: query.isFetching, error, search, page, pages, reload }
+  return { visible, total, loading: query.isFetching, error, search, keyword, page, pages, reload }
 }

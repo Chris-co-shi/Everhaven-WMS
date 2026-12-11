@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EverHavenSuccessToast } from '@/shared/ui/management'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
@@ -64,9 +65,11 @@ const dirty = ref(new Set<Field>())
 const changed = computed(() => dirty.value.size > 0)
 const failure = ref('')
 const blocked = ref(false)
+const stale = ref(false)
+const latest = shallowRef<PreferenceView>()
 const reloading = ref(false)
 const violations = ref<readonly { field: string; message: string }[]>([])
-const notice = ref('')
+const success = ref('')
 const canSave = computed(() => !!data.value && changed.value)
 
 function loadDraft(value: PreferenceView) {
@@ -78,7 +81,7 @@ function loadDraft(value: PreferenceView) {
 watch(
   data,
   (value) => {
-    if (value && !changed.value) loadDraft(value)
+    if (value && !changed.value && !blocked.value) loadDraft(value)
   },
   { immediate: true },
 )
@@ -190,17 +193,21 @@ const mutation = useMutation({
     if (generation !== session.generation) return
     loadDraft(saved)
     client.setQueryData(query.queryKey, saved)
-    notice.value = t('preferences.saved')
     try {
       const active = props.system ? await client.fetchQuery(personalPreferencesQuery) : saved
       await applyPreferences(active.effective, signal, changedFields)
-      notice.value = t('preferences.saved')
+      success.value = t('preferences.saved')
     } catch {
-      if (!signal.aborted) failure.value = t('preferences.loadFailed')
+      if (!signal.aborted) {
+        success.value = t('preferences.saved')
+        failure.value = t('preferences.loadFailed')
+      }
     }
   },
   onError: (error) => {
     blocked.value = needsReload(error)
+    stale.value = error instanceof ApiError && error.code === 'DATA_VERSION_CONFLICT'
+    latest.value = undefined
     failure.value = requestFeedback(error, true)
     if (error instanceof ApiError) violations.value = error.violations
   },
@@ -210,7 +217,7 @@ function save(action: 'save' | 'reset') {
   if (mutation.isPending.value || reloading.value || blocked.value) return
   if (action === 'save' && !canSave.value) return
   failure.value = ''
-  notice.value = ''
+  success.value = ''
   violations.value = []
   mutation.mutate(action)
 }
@@ -221,7 +228,15 @@ async function reload() {
   const signal = session.signal()
   try {
     const [updated, available] = await Promise.all([refetch(), options.refetch()])
-    if (updated.error || available.error || !updated.data || signal.aborted) return
+    if (signal.aborted) return
+    if (updated.error || available.error || !updated.data) {
+      failure.value = t('preferences.loadFailed')
+      return
+    }
+    if (blocked.value) {
+      latest.value = updated.data
+      return
+    }
     const active = props.system ? await client.fetchQuery(personalPreferencesQuery) : updated.data
     await applyPreferences(active.effective, signal)
     if (signal.aborted) return
@@ -234,6 +249,25 @@ async function reload() {
   } finally {
     reloading.value = false
   }
+}
+function confirmLatest() {
+  if (!stale.value || !latest.value) return
+  const current = latest.value
+  const previousDraft = { ...draft.value }
+  const pending = [...dirty.value]
+  loadDraft(current)
+  for (const field of pending) {
+    const value = previousDraft[field]
+    if ((value ?? null) === (current.overrides[field] ?? null)) continue
+    if (field === 'defaultPageSize')
+      draft.value.defaultPageSize = value == null ? null : Number(value)
+    else draft.value[field] = value == null ? null : String(value)
+    dirty.value.add(field)
+  }
+  blocked.value = stale.value = false
+  latest.value = undefined
+  failure.value = ''
+  violations.value = []
 }
 </script>
 
@@ -323,7 +357,7 @@ async function reload() {
     <p v-else-if="!isError && !options.isError.value" class="preferences-feedback">
       {{ t('common.loading') }}
     </p>
-    <p v-if="notice" class="preferences-feedback" role="status">{{ notice }}</p>
+    <EverHavenSuccessToast :message="success" />
     <p v-if="failure" class="preferences-feedback text-destructive" role="alert">{{ failure }}</p>
     <div v-if="failure || isError || options.isError.value" class="preferences-feedback">
       <EverHavenButton
@@ -331,8 +365,22 @@ async function reload() {
         :disabled="reloading || mutation.isPending.value"
         @click="reload"
       >
-        {{ t('common.reload') }}
+        {{ t(blocked ? 'ux.write.readLatest' : 'common.reload') }}
       </EverHavenButton>
+      <dl v-if="latest" class="my-3 grid gap-1">
+        <dt>{{ t('ux.write.latestFields') }}</dt>
+        <dd v-for="field in fieldList" :key="field">
+          {{ t('preferences.' + field) }} ·
+          {{ latest.overrides[field] == null ? t('preferences.inherit') + ' · ' : '' }}
+          {{
+            latest.effective[field] == null ? '—' : exampleLabel(field, latest.effective[field]!)
+          }}
+        </dd>
+      </dl>
+      <EverHavenButton v-if="latest && stale" variant="outline" @click="confirmLatest">
+        {{ t('ux.write.confirmLatest') }}
+      </EverHavenButton>
+      <p v-if="blocked && !stale">{{ t('ux.write.checkPreferences') }}</p>
     </div>
   </section>
 </template>
