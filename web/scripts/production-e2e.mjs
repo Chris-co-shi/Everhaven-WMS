@@ -229,8 +229,12 @@ try {
   await assertCsp()
 
   await page.goto(pageUrl('/preferences'))
-  await page.locator('#preference-theme').selectOption('dark')
-  await page.locator('#preference-locale').selectOption('zh-CN')
+  async function choosePreference(field, label) {
+    await page.locator('#preference-' + field).click()
+    await page.getByRole('option', { name: label, exact: true }).click()
+  }
+  await choosePreference('theme', 'Dark')
+  await choosePreference('locale', '简体中文')
   await success(
     await submit(
       page,
@@ -241,7 +245,9 @@ try {
   )
   await page.getByRole('button', { name: '恢复全部默认值', exact: true }).waitFor()
   await page.reload()
-  await page.waitForFunction(() => document.querySelector('#preference-theme')?.value === 'dark')
+  await page.waitForFunction(
+    () => document.querySelector('#preference-theme')?.textContent?.trim() === '暗色',
+  )
   await page.screenshot({ path: evidence + '/preferences.png' })
   await assertCsp()
   await success(
@@ -273,10 +279,11 @@ try {
       data: { username: reader, temporaryPassword, newPassword },
     }),
   )
+  await page.locator('.account-menu__trigger').click()
   await success(
     await submit(
       page,
-      page.getByRole('button', { name: /^Sign out$|^退出登录$/ }),
+      page.getByRole('menuitem', { name: /^Sign out$|^退出登录$/ }),
       '/auth/logout',
       'POST',
     ),

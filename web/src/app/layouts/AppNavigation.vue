@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { ChevronDown, Folder, Globe, LayoutGrid, ListTree, MessagesSquare } from '@lucide/vue'
+import {
+  ChevronDown,
+  Folder,
+  Globe,
+  LayoutGrid,
+  ListTree,
+  MessagesSquare,
+  Ruler,
+  SlidersHorizontal,
+} from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import { useLocale } from '@/shared/i18n'
 import type { NavigationNode } from './navigation-tree'
@@ -13,6 +22,8 @@ const icons = new Map([
   ['languages', Globe],
   ['messages', MessagesSquare],
   ['menu', ListTree],
+  ['preferences-defaults', SlidersHorizontal],
+  ['uom-categories', Ruler],
 ])
 </script>
 
@@ -27,7 +38,11 @@ const icons = new Map([
         :title="t(node.messageKey)"
         @click="emit('navigate')"
       >
-        <component :is="icons.get(node.icon ?? '') ?? LayoutGrid" :size="16" aria-hidden="true" />
+        <component
+          :is="icons.get(node.routeName) ?? icons.get(node.icon ?? '') ?? LayoutGrid"
+          :size="16"
+          aria-hidden="true"
+        />
         <span class="app-nav__label">{{ t(node.messageKey) }}</span>
       </RouterLink>
       <details v-else open>

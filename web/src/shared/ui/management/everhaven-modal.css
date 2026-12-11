@@ -3,7 +3,6 @@
   inset: 0;
   z-index: var(--everhaven-z-overlay);
   background: var(--everhaven-color-overlay-scrim);
-  backdrop-filter: blur(5px);
 }
 .everhaven-modal {
   position: fixed;
@@ -12,13 +11,13 @@
   z-index: var(--everhaven-z-modal);
   display: flex;
   flex-direction: column;
-  width: min(var(--everhaven-modal-width), calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
+  width: min(var(--everhaven-modal-width), calc(100% - var(--everhaven-space-8)));
+  max-height: calc(100dvh - var(--everhaven-space-8));
   overflow: hidden;
   transform: translate(-50%, -50%);
   border: 1px solid var(--everhaven-color-border);
   border-radius: var(--everhaven-radius-overlay);
-  background: var(--everhaven-color-bg-surface);
+  background: var(--everhaven-color-bg-elevated);
   color: var(--everhaven-color-text-primary);
   box-shadow: var(--everhaven-shadow-overlay);
 }
@@ -28,8 +27,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--everhaven-space-4);
-  min-height: 68px;
-  padding: var(--everhaven-space-4) var(--everhaven-space-6);
+  padding: var(--everhaven-toolbar-gap) var(--everhaven-modal-inline-gutter);
   border-bottom: 1px solid var(--everhaven-color-border);
 }
 .everhaven-modal__title {
@@ -53,7 +51,7 @@
 .everhaven-modal__content {
   min-height: 0;
   overflow-y: auto;
-  padding: var(--everhaven-space-6);
+  padding: var(--everhaven-modal-inline-gutter);
 }
 .everhaven-modal__header,
 .everhaven-modal__footer {
@@ -65,7 +63,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--everhaven-space-3);
-  padding: var(--everhaven-space-4) var(--everhaven-space-6);
+  padding: var(--everhaven-toolbar-gap) var(--everhaven-modal-inline-gutter);
   border-top: 1px solid var(--everhaven-color-border);
 }
 @media (max-width: 40rem) {

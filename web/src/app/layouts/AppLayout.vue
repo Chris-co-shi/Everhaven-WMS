@@ -11,12 +11,10 @@ import {
   DialogTrigger,
 } from 'reka-ui'
 import { useAuthSessionStore } from '@/shared/auth'
-import { signOut } from '@/shared/api'
-import { EverHavenLocaleSwitcher, useLocale } from '@/shared/i18n'
-import { EverHavenButton } from '@/shared/ui'
+import { useLocale } from '@/shared/i18n'
 import AppNavigation from './AppNavigation.vue'
 import { buildNavigation } from './navigation-tree'
-import ThemeSwitcher from './EverHavenThemeSwitcher.vue'
+import AppAccountMenu from './AppAccountMenu.vue'
 import { readNavigationCollapsed, writeNavigationCollapsed } from './navigation-preference'
 import './app-layout.css'
 
@@ -33,11 +31,6 @@ const navigation = computed(() =>
 )
 
 watch(collapsed, writeNavigationCollapsed)
-
-function logout() {
-  // 会话协调器在登录页显示服务端撤销结果。
-  return signOut().catch(() => undefined)
-}
 </script>
 
 <template>
@@ -96,21 +89,9 @@ function logout() {
               </DialogContent>
             </DialogPortal>
           </DialogRoot>
-          <strong class="app-header__title">{{
-            route.meta.titleKey ? t(route.meta.titleKey) : ''
-          }}</strong>
+          <strong class="app-header__brand">EverHaven WMS</strong>
         </div>
-        <div class="app-header__controls">
-          <span v-if="session.context">{{ session.context.displayName }}</span>
-          <RouterLink :to="{ name: 'preferences' }" class="text-primary underline">{{
-            t('navigation.preferences')
-          }}</RouterLink>
-          <EverHavenLocaleSwitcher />
-          <ThemeSwitcher temporary />
-          <EverHavenButton variant="outline" @click="logout">{{
-            t('auth.signout')
-          }}</EverHavenButton>
-        </div>
+        <AppAccountMenu v-if="session.context" :display-name="session.context.displayName" />
       </header>
 
       <main id="workspace" class="app-content" tabindex="-1">

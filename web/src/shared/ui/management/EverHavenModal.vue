@@ -74,7 +74,7 @@ function restoreOpener(event: Event) {
           <DialogTitle class="everhaven-modal__title">{{ title }}</DialogTitle>
           <EverHavenButton
             class="everhaven-modal__close"
-            variant="outline"
+            variant="ghost"
             size="icon"
             :aria-label="closeLabel"
             :disabled="busy"
