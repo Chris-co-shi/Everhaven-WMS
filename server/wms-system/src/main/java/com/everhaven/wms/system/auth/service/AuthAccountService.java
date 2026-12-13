@@ -38,6 +38,7 @@ import static com.everhaven.wms.system.auth.error.AuthAccountErrorCode.INVALID_P
 public class AuthAccountService {
 
     private final AuthUserRepository users;
+    private final AuthAdministratorGuard administratorGuard;
     private final AuthSessionRepository sessions;
     private final PasswordEncoder passwords;
     private final AuthAuditEventRepository audit;
@@ -72,6 +73,7 @@ public class AuthAccountService {
 
     @Transactional
     public void completePasswordChange(String username, String temporaryPassword, String newPassword) {
+        administratorGuard.lock();
         var verified = AuthUserDetailsService.authenticate(authentication, username, temporaryPassword);
         var user = users.findById(verified.userId()).orElseThrow(AuthAccountService::invalidCredentials);
         var credential = user.getCredential();
@@ -125,10 +127,12 @@ public class AuthAccountService {
             throw new WmsException(INVALID_ACCOUNT_INPUT);
         }
         String operator = requiredText(actor, 128);
+        boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var account = lockAccount(userId);
         var now = now();
         boolean changed = account.setEnabled(enabled, now, operator);
         if (changed) {
+            administratorGuard.requirePreserved(hadAdministrator);
             String eventType = enabled ? "ACCOUNT_ENABLED" : "ACCOUNT_DISABLED";
             if (!enabled) {
                 sessions.revokeActiveForUser(userId, operator, eventType, now);
@@ -142,9 +146,11 @@ public class AuthAccountService {
     public void resetPassword(Long userId, String newPassword, boolean mustChangePassword, String actor) {
         String operator = requiredText(actor, 128);
         String passwordHash = encode(newPassword);
+        boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var account = lockAccount(userId);
         var now = now();
         account.resetPassword(passwordHash, mustChangePassword, now, operator);
+        administratorGuard.requirePreserved(hadAdministrator);
         sessions.revokeActiveForUser(userId, operator, "PASSWORD_RESET", now);
         record("PASSWORD_RESET", userId, operator, now);
     }

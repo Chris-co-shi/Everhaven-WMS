@@ -4,10 +4,13 @@ import com.everhaven.i18n.resolver.I18nMessageResolver;
 import com.everhaven.i18n.runtime.I18nLocalePolicy;
 import com.everhaven.i18n.transaction.I18nUnitOfWork;
 import com.everhaven.wms.audit.JpaAuditConfig;
+import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
+import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthRoleRepository;
 import com.everhaven.wms.system.auth.service.AuthAccountService;
 import com.everhaven.wms.system.auth.service.AuthAdministratorProvisioning;
+import com.everhaven.wms.system.auth.service.AuthRoleService;
 import com.everhaven.wms.system.auth.service.AuthSessionCleanup;
 import com.everhaven.wms.system.i18n.controller.LocaleManagementController;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.CreateLocale;
@@ -58,6 +61,7 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -66,6 +70,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -128,6 +133,12 @@ class LocalAuthIntegrationTest {
 
     @Autowired
     private AuthRoleRepository roles;
+
+    @Autowired
+    private AuthRoleService roleManagement;
+
+    @Autowired
+    private AuthGlobalPermissionRepository globalPermissions;
 
     @Autowired
     private JwtDecoder jwtDecoder;
@@ -790,7 +801,32 @@ class LocalAuthIntegrationTest {
             mvc.perform(get(ADMIN_PERMISSIONS).header(HttpHeaders.AUTHORIZATION, authenticated))
                     .andExpect(status().isOk());
             Long accountId = jdbc.queryForObject("select id from auth_user where username = ?", Long.class, first);
-            accounts.setEnabled(accountId, false, "SYSTEM");
+            mvc.perform(put(ADMIN_USERS + "/{id}/enabled", accountId)
+                            .header(HttpHeaders.AUTHORIZATION, authenticated)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("AUTH_LAST_ADMINISTRATOR"));
+            mvc.perform(post(ADMIN_USERS + "/{id}/password-reset", accountId)
+                            .header(HttpHeaders.AUTHORIZATION, authenticated)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"newPassword\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value("AUTH_LAST_ADMINISTRATOR"));
+            mvc.perform(get(ADMIN_PERMISSIONS).header(HttpHeaders.AUTHORIZATION, authenticated))
+                    .andExpect(status().isOk());
+            assertEquals(true, jdbc.queryForObject("select enabled from auth_user where id = ?", Boolean.class, accountId));
+            assertEquals(false, jdbc.queryForObject(
+                    "select must_change_password from auth_user_credential where user_id = ?", Boolean.class, accountId));
+            assertEquals(0L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event where target_id = ?
+                    and event_type in ('ACCOUNT_DISABLED', 'PASSWORD_RESET')
+                    """, Long.class, accountId.toString()));
+
+            // 模拟迁移前遗留的待改密账号。不可用的过期凭据不参与正常认证。
+            jdbc.update("""
+                    update auth_user_credential set must_change_password = true,
+                    password_changed_at = now() - interval '25 hours' where user_id = ?
+                    """, accountId);
             administrators.provision(second, "恢复管理员", PASSWORD, 1440);
             assertThrows(IllegalStateException.class,
                     () -> administrators.provision(first, "拒绝重复覆盖", PASSWORD, 1440));
@@ -799,6 +835,116 @@ class LocalAuthIntegrationTest {
                     delete from auth_user_role where user_id in (select id from auth_user where username in (?, ?))
                     """, first, second);
         }
+    }
+
+    @Test
+    void countsOnlyCompletePermissionsOfOneUsableAdministrator() {
+        long first = Long.parseLong(accounts.create("guard-first-" + UUID.randomUUID(), "账号管理员",
+                PASSWORD, "FIXTURE").id());
+        long second = Long.parseLong(accounts.create("guard-second-" + UUID.randomUUID(), "角色管理员",
+                PASSWORD, "FIXTURE").id());
+        long pending = Long.parseLong(accounts.createTemporary("guard-pending-" + UUID.randomUUID(), "待改密管理员",
+                PASSWORD, "FIXTURE").id());
+        long accountsRole = -860101L;
+        long rolesRole = -860102L;
+        try {
+            // 模拟升级前已有受控授权，只验证资格和写入保护。产品授予边界由独立 HTTP 用例验证。
+            seedManagementRole(accountsRole, "GUARD_ACCOUNT_ACTIONS", "auth:user:%");
+            seedManagementRole(rolesRole, "GUARD_ROLE_ACTIONS", "auth:role:%");
+            seedManagementGrant(first, accountsRole);
+            seedManagementGrant(second, rolesRole);
+            seedManagementGrant(pending, accountsRole);
+            seedManagementGrant(pending, rolesRole);
+            var required = Set.of("auth:user:read", "auth:user:manage", "auth:role:read",
+                    "auth:role:create", "auth:role:update", "auth:role:grant");
+            assertFalse(globalPermissions.hasAdministrator(required, required.size()));
+
+            seedManagementGrant(second, accountsRole);
+            assertTrue(globalPermissions.hasAdministrator(required, required.size()));
+            assertEquals("AUTH_LAST_ADMINISTRATOR", assertThrows(WmsException.class,
+                    () -> accounts.setEnabled(second, false, "FIXTURE")).errorCode().code());
+            assertEquals("AUTH_LAST_ADMINISTRATOR", assertThrows(WmsException.class,
+                    () -> roleManagement.setEnabled(rolesRole, false, "FIXTURE")).errorCode().code());
+            assertEquals("AUTH_LAST_ADMINISTRATOR", assertThrows(WmsException.class,
+                    () -> roleManagement.update(rolesRole, "权限清空", Set.of(), "FIXTURE")).errorCode().code());
+            assertEquals("AUTH_LAST_ADMINISTRATOR", assertThrows(WmsException.class,
+                    () -> roleManagement.revoke(second, rolesRole, "FIXTURE")).errorCode().code());
+            assertTrue(globalPermissions.hasAdministrator(required, required.size()));
+
+            seedManagementGrant(first, rolesRole);
+            accounts.setEnabled(second, false, "FIXTURE");
+            assertTrue(globalPermissions.hasAdministrator(required, required.size()));
+            assertEquals("AUTH_LAST_ADMINISTRATOR", assertThrows(WmsException.class,
+                    () -> accounts.setEnabled(first, false, "FIXTURE")).errorCode().code());
+            assertThrows(IllegalStateException.class, () -> administrators.provision(
+                    "guard-provision-" + UUID.randomUUID(), "重复开通", PASSWORD, 1440));
+        } finally {
+            jdbc.update("delete from auth_user_role where user_id in (?, ?, ?)", first, second, pending);
+            jdbc.update("delete from auth_role_permission where role_id in (?, ?)", accountsRole, rolesRole);
+            jdbc.update("delete from auth_role where id in (?, ?)", accountsRole, rolesRole);
+        }
+    }
+
+    @Test
+    void concurrentAdministratorDisablesPreserveOneAccountAndItsSession() throws Exception {
+        var first = accounts.create("guard-a-" + UUID.randomUUID(), "管理员 A", PASSWORD, "FIXTURE");
+        var second = accounts.create("guard-b-" + UUID.randomUUID(), "管理员 B", PASSWORD, "FIXTURE");
+        long firstId = Long.parseLong(first.id());
+        long secondId = Long.parseLong(second.id());
+        try {
+            // 两名存量管理员用于并发断言，关系属于隔离测试夹具。
+            seedManagementGrant(firstId, -1L);
+            seedManagementGrant(secondId, -1L);
+            login(first.username(), PASSWORD);
+            login(second.username(), PASSWORD);
+            var start = new CyclicBarrier(2);
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var disableFirst = workers.submit(disableAdministrator(firstId, second.id(), start));
+                var disableSecond = workers.submit(disableAdministrator(secondId, first.id(), start));
+                assertNotEquals(disableFirst.get(15, TimeUnit.SECONDS), disableSecond.get(15, TimeUnit.SECONDS));
+            }
+            assertEquals(1L, jdbc.queryForObject(
+                    "select count(*) from auth_user where id in (?, ?) and enabled", Long.class, firstId, secondId));
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_session where user_id in (?, ?) and revoked_at is null
+                    """, Long.class, firstId, secondId));
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event where target_id in (?, ?) and event_type = 'ACCOUNT_DISABLED'
+                    """, Long.class, first.id(), second.id()));
+        } finally {
+            jdbc.update("delete from auth_user_role where user_id in (?, ?)", firstId, secondId);
+        }
+    }
+
+    private void seedManagementRole(long id, String code, String permissionPrefix) {
+        jdbc.update("""
+                insert into auth_role (id, code, name, scope, api_managed, created_by, updated_by)
+                values (?, ?, ?, 'GLOBAL', true, 'FIXTURE', 'FIXTURE')
+                """, id, code, code);
+        jdbc.update("""
+                insert into auth_role_permission (role_id, permission_id, scope)
+                select ?, p.id, p.scope from auth_role_permission r
+                join auth_permission p on p.id = r.permission_id and p.scope = r.scope
+                where r.role_id = -1 and p.code like ?
+                """, id, permissionPrefix);
+    }
+
+    private void seedManagementGrant(long subject, long role) {
+        jdbc.update("insert into auth_user_role (user_id, role_id, granted_by) values (?, ?, 'FIXTURE')",
+                subject, role);
+    }
+
+    private Callable<Boolean> disableAdministrator(long subject, String actor, CyclicBarrier start) {
+        return () -> {
+            start.await(5, TimeUnit.SECONDS);
+            try {
+                accounts.setEnabled(subject, false, actor);
+                return true;
+            } catch (WmsException denied) {
+                assertEquals("AUTH_LAST_ADMINISTRATOR", denied.errorCode().code());
+                return false;
+            }
+        };
     }
 
     @Test

@@ -43,6 +43,7 @@ import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.ROLE_NOT_FOU
 public class AuthRoleService {
 
     private final AuthRoleRepository roles;
+    private final AuthAdministratorGuard administratorGuard;
     private final AuthUserRoleRepository assignments;
     private final AuthPermissionRepository permissions;
     private final AuthRolePermissionRepository rolePermissions;
@@ -91,6 +92,7 @@ public class AuthRoleService {
     @Transactional
     public RoleDetail update(Long roleId, String name, Set<String> permissionCodes, String actor) {
         String normalizedName = validateDefinition(name, permissionCodes);
+        boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var role = lockManagedRole(roleId);
         var previousCodes = rolePermissions.findPermissionCodes(roleId);
         boolean permissionsChanged = !Set.copyOf(previousCodes).equals(permissionCodes);
@@ -103,6 +105,7 @@ public class AuthRoleService {
         if (permissionsChanged) {
             role.markPermissionsChanged(now);
             replacePermissions(roleId, permissionCodes);
+            administratorGuard.requirePreserved(hadAdministrator);
         }
         var added = permissionCodes.stream().filter(code -> !previousCodes.contains(code)).sorted().toList();
         var removed = previousCodes.stream().filter(code -> !permissionCodes.contains(code)).sorted().toList();
@@ -115,6 +118,7 @@ public class AuthRoleService {
         if (enabled == null) {
             throw new WmsException(INVALID_ROLE_INPUT);
         }
+        boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var role = lockManagedRole(roleId);
         if (role.isEnabled() != enabled) {
             if (enabled && !rolePermissions.hasAssignablePermissionSet(roleId, true)) {
@@ -122,6 +126,7 @@ public class AuthRoleService {
             }
             var now = OffsetDateTime.now(ZoneOffset.UTC);
             role.changeEnabled(enabled);
+            administratorGuard.requirePreserved(hadAdministrator);
             String eventType = enabled ? "ROLE_ENABLED" : "ROLE_DISABLED";
             audit.save(AuthAuditEventEntity.roleSuccess(eventType, roleId, AuthAuditActor.current(actor), now));
         }
@@ -130,6 +135,7 @@ public class AuthRoleService {
 
     @Transactional
     public void grant(Long userId, Long roleId, String actor) {
+        administratorGuard.lock();
         var user = users.findForUpdate(userId).orElseThrow(() -> new WmsException(ACCOUNT_NOT_FOUND));
         if (!user.isEnabled()) {
             throw new WmsException(ACCOUNT_DISABLED);
@@ -149,9 +155,11 @@ public class AuthRoleService {
 
     @Transactional
     public void revoke(Long userId, Long roleId, String actor) {
+        boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         users.findForUpdate(userId).orElseThrow(() -> new WmsException(ACCOUNT_NOT_FOUND));
         lockManagedRole(roleId);
         if (assignments.revoke(userId, roleId) == 1) {
+            administratorGuard.requirePreserved(hadAdministrator);
             audit.save(AuthAuditEventEntity.roleAssignmentSuccess("ROLE_REVOKED", userId, roleId,
                     AuthAuditActor.current(actor), OffsetDateTime.now(ZoneOffset.UTC)));
         }
