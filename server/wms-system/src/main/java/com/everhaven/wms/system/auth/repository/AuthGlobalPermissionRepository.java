@@ -21,6 +21,7 @@ public interface AuthGlobalPermissionRepository extends Repository<AuthPermissio
               and role.id = grantRow.id.roleId and role.scope = grantRow.scope and role.enabled = true
               and link.id.roleId = role.id and link.scope = role.scope
               and permission.id = link.id.permissionId and permission.scope = link.scope
+              and permission.code <> 'system:menu:manage'
             """;
 
     String EFFECTIVE_PERMISSIONS = ENABLED_GLOBAL_PERMISSION_CHAIN + " and grantRow.id.userId = :userId";
@@ -34,10 +35,6 @@ public interface AuthGlobalPermissionRepository extends Repository<AuthPermissio
             """)
     boolean hasAdministrator(@Param("requiredCodes") Set<String> requiredCodes,
                              @Param("requiredCount") long requiredCount);
-
-    /** 判断菜单附加权限是否属于全局权限目录。 */
-    @Query("select count(p) > 0 from AuthPermissionEntity p where p.scope = 'GLOBAL' and p.code = :code")
-    boolean existsGlobalPermission(@Param("code") String code);
 
     @Query("select count(permission) > 0 " + EFFECTIVE_PERMISSIONS + " and permission.code = :permissionCode")
     boolean hasPermission(@Param("userId") Long userId, @Param("permissionCode") String permissionCode);

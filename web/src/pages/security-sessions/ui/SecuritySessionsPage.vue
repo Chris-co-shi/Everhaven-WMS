@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { useForm } from '@tanstack/vue-form'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { ApiError, apiRequest, requestFeedback } from '@/shared/api'
+import { useAuthSessionStore } from '@/shared/auth'
+import { useLocale } from '@/shared/i18n'
+import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } from '@/shared/ui'
+import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
+import {
+  EverHavenCrudPagination,
+  EverHavenListSurface,
+  EverHavenManagementHeader,
+  EverHavenModal,
+} from '@/shared/ui/management'
+
+const { t, locale } = useLocale()
+const auth = useAuthSessionStore()
+const route = useRoute()
+const draftSearch = ref('')
+const search = ref('')
+const userId = ref(typeof route.query.user === 'string' ? route.query.user : '')
+const page = ref(1)
+const status = ref<'ACTIVE' | 'ENDED' | 'EXPIRED'>()
+const statusOptions = computed(() => [
+  { value: '', label: t('common.status') },
+  { value: 'ACTIVE', label: t('system.session.active') },
+  { value: 'ENDED', label: t('system.session.ended') },
+  { value: 'EXPIRED', label: t('system.session.expired') },
+])
+const revoke = ref<{ sessionId?: string; commandId?: string; userId: string }>()
+const pendingCommand = ref<{ commandId: string; userId: string }>()
+const feedback = ref('')
+const error = ref('')
+const users = useQuery({
+  queryKey: computed(() => ['session-user-search', search.value]),
+  enabled: computed(() => auth.can('auth:user:read')),
+  queryFn: ({ signal }) =>
+    apiRequest('post', '/auth/admin/users/page', {
+      signal,
+      data: { pageNo: 1, pageSize: 20, params: { keyword: search.value } },
+    }),
+})
+const matching = computed(
+  () =>
+    users.data.value?.records.map((user) => ({
+      value: user.id,
+      label: user.displayName + ' · ' + user.username,
+    })) ?? [],
+)
+const sessionList = useQuery({
+  queryKey: computed(() => ['security-sessions', userId.value, status.value, page.value]),
+  enabled: computed(() => !!userId.value),
+  queryFn: ({ signal }) =>
+    apiRequest('post', '/auth/admin/users/{userId}/sessions/page', {
+      signal,
+      path: { userId: userId.value },
+      data: { pageNo: page.value, pageSize: 20, params: { status: status.value } },
+    }),
+})
+const form = useForm({
+  defaultValues: { reason: '' },
+  onSubmit: async ({ value }) => {
+    const command = revoke.value
+    if (!command || pendingCommand.value) return
+    error.value = ''
+    try {
+      const result = command.sessionId
+        ? await apiRequest('post', '/auth/admin/users/{userId}/sessions/{sessionId}/revoke', {
+            path: { userId: command.userId, sessionId: command.sessionId },
+            data: value,
+          })
+        : await apiRequest('post', '/auth/admin/users/{userId}/sessions/revoke-all', {
+            path: { userId: command.userId },
+            data: { commandId: command.commandId ?? '', reason: value.reason },
+          })
+      feedback.value = t('system.session.revoked', [result.revokedCount])
+      revoke.value = undefined
+      await sessionList.refetch()
+    } catch (cause) {
+      error.value = requestFeedback(cause, true)
+      if (cause instanceof ApiError && cause.writeOutcomeUnknown) {
+        if (command.commandId)
+          pendingCommand.value = { userId: command.userId, commandId: command.commandId }
+        revoke.value = undefined
+        await sessionList.refetch()
+      }
+    }
+  },
+})
+const draft = form.useStore((state) => state.values)
+const busy = form.useStore((state) => state.isSubmitting)
+function selectStatus(value: string) {
+  status.value = value === 'ACTIVE' || value === 'ENDED' || value === 'EXPIRED' ? value : undefined
+  page.value = 1
+}
+function selectUser(value: string) {
+  userId.value = value
+  page.value = 1
+}
+function open(sessionId?: string) {
+  form.reset()
+  error.value = ''
+  feedback.value = ''
+  revoke.value = sessionId
+    ? { userId: userId.value, sessionId }
+    : { userId: userId.value, commandId: crypto.randomUUID() }
+}
+function time(timestamp: string | null) {
+  return timestamp
+    ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(timestamp),
+      )
+    : '—'
+}
+async function checkResult() {
+  if (!pendingCommand.value) return
+  error.value = ''
+  try {
+    const result = await apiRequest(
+      'get',
+      '/auth/admin/users/{userId}/sessions/revocations/{commandId}',
+      {
+        path: pendingCommand.value,
+      },
+    )
+    feedback.value = t('system.session.revoked', [result.revokedCount])
+    pendingCommand.value = undefined
+    await sessionList.refetch()
+  } catch (cause) {
+    error.value = requestFeedback(cause)
+  }
+}
+</script>
+
+<template>
+  <section class="grid gap-4" aria-labelledby="security-sessions-title">
+    <EverHavenManagementHeader title-id="security-sessions-title" :title="t('navigation.sessions')">
+      <template #actions>
+        <EverHavenButton
+          v-if="userId && auth.can('auth:session:revoke-all')"
+          :disabled="!!pendingCommand"
+          @click="open()"
+        >
+          {{ t('system.session.revokeAll') }}
+        </EverHavenButton>
+      </template>
+    </EverHavenManagementHeader>
+    <div v-if="auth.can('auth:user:read')" class="flex flex-wrap gap-2">
+      <form class="flex gap-2" @submit.prevent="search = draftSearch.trim()">
+        <EverHavenInput
+          v-model="draftSearch"
+          type="search"
+          :aria-label="t('common.search')"
+          :placeholder="t('common.search')"
+        />
+        <EverHavenButton type="submit" variant="outline">{{ t('common.search') }}</EverHavenButton>
+      </form>
+      <EverHavenSelect
+        :model-value="userId"
+        :options="matching"
+        :placeholder="t('navigation.users')"
+        @update:model-value="selectUser"
+      />
+      <EverHavenSelect
+        v-if="userId"
+        :model-value="status"
+        :options="statusOptions"
+        :placeholder="t('common.status')"
+        @update:model-value="selectStatus"
+      />
+    </div>
+    <p v-if="users.isError.value" role="alert">{{ requestFeedback(users.error.value) }}</p>
+    <p v-if="feedback" role="status">{{ feedback }}</p>
+    <p v-if="error && !revoke" role="alert">{{ error }}</p>
+    <EverHavenButton v-if="pendingCommand" variant="outline" @click="checkResult">{{
+      t('system.session.lookup')
+    }}</EverHavenButton>
+    <EverHavenListSurface
+      v-if="userId"
+      :loading="sessionList.isFetching.value"
+      :loading-text="t('common.loading')"
+    >
+      <p v-if="sessionList.isError.value" role="alert">
+        {{ requestFeedback(sessionList.error.value) }}
+      </p>
+      <VxeTable v-else class="everhaven-data-table" :data="sessionList.data.value?.records ?? []">
+        <VxeColumn :title="t('system.session.createdAt')" min-width="155">
+          <template #default="{ row }">{{ time(row.createdAt) }}</template>
+        </VxeColumn>
+        <VxeColumn :title="t('system.session.expiresAt')" min-width="155">
+          <template #default="{ row }">{{ time(row.expiresAt) }}</template>
+        </VxeColumn>
+        <VxeColumn :title="t('common.status')" min-width="100">
+          <template #default="{ row }">{{
+            t('system.session.' + row.status.toLowerCase())
+          }}</template>
+        </VxeColumn>
+        <VxeColumn
+          v-if="auth.can('auth:session:revoke')"
+          :title="t('system.session.revoke')"
+          min-width="130"
+        >
+          <template #default="{ row }">
+            <EverHavenButton
+              v-if="row.status === 'ACTIVE'"
+              variant="outline"
+              @click="open(row.id)"
+              >{{ t('system.session.revoke') }}</EverHavenButton
+            >
+          </template>
+        </VxeColumn>
+      </VxeTable>
+      <template #footer>
+        <EverHavenCrudPagination
+          v-model="page"
+          :pages="sessionList.data.value?.totalPages ?? 0"
+          :summary="t('ux.list.total', [sessionList.data.value?.total ?? 0])"
+          :previous-label="t('common.previous')"
+          :next-label="t('common.next')"
+        />
+      </template>
+    </EverHavenListSurface>
+    <EverHavenModal
+      :open="!!revoke"
+      :title="t(revoke?.sessionId ? 'system.session.revoke' : 'system.session.revokeAll')"
+      :description="
+        matching.find((entry) => entry.value === revoke?.userId)?.label ?? revoke?.userId ?? ''
+      "
+      :close-label="t('common.cancel')"
+      :busy="busy"
+      @close="revoke = undefined"
+    >
+      <form class="grid gap-4" @submit.prevent="form.handleSubmit">
+        <EverHavenFormField id="session-reason" required :label="t('system.session.reason')">
+          <EverHavenInput
+            id="session-reason"
+            :model-value="draft.reason"
+            :maxlength="256"
+            @update:model-value="form.setFieldValue('reason', $event)"
+          />
+        </EverHavenFormField>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <EverHavenButton type="submit" :disabled="busy || !draft.reason.trim()">
+          {{ t(revoke?.sessionId ? 'system.session.revoke' : 'system.session.revokeAll') }}
+        </EverHavenButton>
+      </form>
+    </EverHavenModal>
+  </section>
+</template>

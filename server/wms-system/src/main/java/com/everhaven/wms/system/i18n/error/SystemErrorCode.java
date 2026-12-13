@@ -12,6 +12,12 @@ import com.everhaven.core.error.ErrorCode;
  */
 public enum SystemErrorCode implements ErrorCode {
 
+    STANDARD_TRANSLATION_MISSING("I18N_STANDARD_TRANSLATION_MISSING", "system.messages.standard_missing",
+            "没有可恢复的版本化标准译文"),
+    STANDARD_TRANSLATION_PLACEHOLDERS("I18N_STANDARD_TRANSLATION_PLACEHOLDERS", "system.messages.standard_placeholders",
+            "译文占位符必须与产品标准文案一致"),
+    LOCALE_CRITICAL_MESSAGES_MISSING("LOCALE_CRITICAL_MESSAGES_MISSING", "system.locales.critical_messages_missing",
+            "请先补齐登录、改密和关键安全文案，再启用语言"),
     LOCALE_NOT_FOUND("LOCALE_NOT_FOUNT", "system.locale.error.not_found", "语言不存在"),
     LOCALE_INVALID("LOCALE_INVALID", "system.locale.error.invalid", "语言参数不合法"),
     LOCALE_INVALID_EXPECTED_VERSION("LOCALE_INVALID", "system.locale.error.invalid_expected_version",

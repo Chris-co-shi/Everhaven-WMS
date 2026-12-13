@@ -92,6 +92,12 @@ public class LocaleEntity {
         markUpdated(actor, now);
     }
 
+    /** 企业语言已校验为启用状态，目录默认标识由同一事务更新。 */
+    public void selectAsDefault(String actor, OffsetDateTime now) {
+        defaultLocale = true;
+        markUpdated(actor, now);
+    }
+
     /** 软删除非默认语言，保留身份及历史译文。 */
     public void softDelete(String actor, OffsetDateTime now) {
         this.deleted = true;

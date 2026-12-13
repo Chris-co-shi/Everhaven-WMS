@@ -21,6 +21,7 @@ import './system-i18n.css'
 const { t } = useLocale()
 const session = useAuthSessionStore()
 const canWrite = computed(() => session.can('i18n:locale:write'))
+const canSetDefault = computed(() => session.can('system:preferences:manage'))
 const { height } = useWindowSize()
 const tableHeight = computed(() => Math.max(200, height.value - 280))
 const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
@@ -43,7 +44,7 @@ const defaults = {
   localeCode: '',
   displayName: '',
   nativeName: '',
-  enabled: true,
+  enabled: false,
   defaultLocale: false,
   sortOrder: 0,
 }
@@ -323,7 +324,7 @@ async function submit(value: typeof values.value) {
             ><input
               type="checkbox"
               :checked="values.enabled"
-              :disabled="values.defaultLocale"
+              :disabled="values.defaultLocale || action === 'create'"
               @change="form.setFieldValue('enabled', ($event.target as HTMLInputElement).checked)"
             />{{ t('common.enabled') }}</label
           >
@@ -331,7 +332,7 @@ async function submit(value: typeof values.value) {
             ><input
               type="checkbox"
               :checked="values.defaultLocale"
-              :disabled="target?.defaultLocale || !values.enabled"
+              :disabled="!canSetDefault || target?.defaultLocale || !values.enabled"
               @change="
                 form.setFieldValue('defaultLocale', ($event.target as HTMLInputElement).checked)
               "

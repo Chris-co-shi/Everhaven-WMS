@@ -255,8 +255,25 @@ jobs:
           curl --retry 2 -fsSLO https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz
           echo '38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462  oasdiff_1.42.0_linux_amd64.tar.gz' | sha256sum -c -
           tar -xzf oasdiff_1.42.0_linux_amd64.tar.gz oasdiff
-          ./oasdiff breaking --allow-external-refs=false --fail-on ERR base.json "$GITHUB_WORKSPACE/web/openapi/wms.json"
+          status=0
+          ./oasdiff breaking --allow-external-refs=false --fail-on ERR --format json \
+            base.json "$GITHUB_WORKSPACE/web/openapi/wms.json" > "$RUNNER_TEMP/oasdiff.json" || status=$?
+          if [[ "$BASE_SHA" == 0486ffc399ac19be1fa9f097016b23ff0399baad73cd91a20cf1efb513675837 ]]; then
+            python3 "$GITHUB_WORKSPACE/.github/scripts/verify-b01-openapi.py" "$BASE_SHA" "$status" "$RUNNER_TEMP/oasdiff.json" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          elif (( status != 0 )); then
+            cat "$RUNNER_TEMP/oasdiff.json"
+            exit "$status"
+          fi
           echo "OpenAPI 兼容性已比较，基线 \`$BASE_SHA\`。" >> "$GITHUB_STEP_SUMMARY"
+      - name: 保存 OpenAPI 兼容性原始报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wms-openapi-compatibility
+          path: ${{ runner.temp }}/oasdiff.json
+          if-no-files-found: ignore
+          retention-days: 7
   untrusted-pr:
     if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]')
     runs-on: ubuntu-24.04

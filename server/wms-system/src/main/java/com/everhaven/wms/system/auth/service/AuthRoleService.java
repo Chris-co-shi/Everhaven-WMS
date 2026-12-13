@@ -10,6 +10,7 @@ import com.everhaven.wms.system.auth.entity.AuthPermissionEntity;
 import com.everhaven.wms.system.auth.entity.AuthRoleEntity;
 import com.everhaven.wms.system.auth.entity.AuthRolePermissionEntity;
 import com.everhaven.wms.system.auth.repository.AuthAuditEventRepository;
+import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRoleRepository;
 import com.everhaven.wms.system.auth.repository.AuthPermissionRepository;
 import com.everhaven.wms.system.auth.repository.AuthRolePermissionRepository;
@@ -27,7 +28,9 @@ import java.util.Locale;
 import java.util.Set;
 
 import static com.everhaven.wms.system.auth.error.AuthAccountErrorCode.ACCOUNT_NOT_FOUND;
+import static com.everhaven.wms.system.auth.error.AuthAccountErrorCode.PROFILE_VERSION_CONFLICT;
 import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.ACCOUNT_DISABLED;
+import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.ACCOUNT_PASSWORD_CHANGE_REQUIRED;
 import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.INVALID_ROLE_INPUT;
 import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.PERMISSION_NOT_ASSIGNABLE;
 import static com.everhaven.wms.system.auth.error.AuthRoleErrorCode.ROLE_DISABLED;
@@ -46,6 +49,7 @@ public class AuthRoleService {
     private final AuthAdministratorGuard administratorGuard;
     private final AuthUserRoleRepository assignments;
     private final AuthPermissionRepository permissions;
+    private final AuthGlobalPermissionRepository effectivePermissions;
     private final AuthRolePermissionRepository rolePermissions;
     private final AuthUserRepository users;
     private final AuthAuditEventRepository audit;
@@ -74,10 +78,17 @@ public class AuthRoleService {
         return assignments.findGlobalRoles(userId).stream().map(AuthRoleService::view).toList();
     }
 
+    public List<String> listUserEffectivePermissions(Long userId) {
+        if (!users.existsById(userId)) {
+            throw new WmsException(ACCOUNT_NOT_FOUND);
+        }
+        return effectivePermissions.findPermissionCodes(userId);
+    }
+
     @Transactional
     public RoleView create(String code, String name, Set<String> permissionCodes, String actor) {
         String normalizedCode = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
-        if (!normalizedCode.matches("[A-Z][A-Z0-9_]{0,63}")
+        if (!normalizedCode.matches("[A-Z][A-Z0-9_]{0,63}") || AuthRoleEntity.SYSTEM_ADMIN.equals(normalizedCode)
                 || permissionCodes == null || permissionCodes.isEmpty()) {
             throw new WmsException(INVALID_ROLE_INPUT);
         }
@@ -91,9 +102,15 @@ public class AuthRoleService {
 
     @Transactional
     public RoleDetail update(Long roleId, String name, Set<String> permissionCodes, String actor) {
+        return update(roleId, name, permissionCodes, null, actor);
+    }
+
+    @Transactional
+    public RoleDetail update(Long roleId, String name, Set<String> permissionCodes, String version, String actor) {
         String normalizedName = validateDefinition(name, permissionCodes);
         boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var role = lockManagedRole(roleId);
+        requireVersion(role, version);
         var previousCodes = rolePermissions.findPermissionCodes(roleId);
         boolean permissionsChanged = !Set.copyOf(previousCodes).equals(permissionCodes);
         if (!permissionsChanged && role.getName().equals(normalizedName)) {
@@ -102,8 +119,8 @@ public class AuthRoleService {
 
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         role.rename(normalizedName);
+        role.markDefinitionChanged(now);
         if (permissionsChanged) {
-            role.markPermissionsChanged(now);
             replacePermissions(roleId, permissionCodes);
             administratorGuard.requirePreserved(hadAdministrator);
         }
@@ -115,11 +132,17 @@ public class AuthRoleService {
 
     @Transactional
     public RoleDetail setEnabled(Long roleId, Boolean enabled, String actor) {
+        return setEnabled(roleId, enabled, null, actor);
+    }
+
+    @Transactional
+    public RoleDetail setEnabled(Long roleId, Boolean enabled, String version, String actor) {
         if (enabled == null) {
             throw new WmsException(INVALID_ROLE_INPUT);
         }
         boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var role = lockManagedRole(roleId);
+        requireVersion(role, version);
         if (role.isEnabled() != enabled) {
             if (enabled && !rolePermissions.hasAssignablePermissionSet(roleId, true)) {
                 throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
@@ -137,14 +160,21 @@ public class AuthRoleService {
     public void grant(Long userId, Long roleId, String actor) {
         administratorGuard.lock();
         var user = users.findForUpdate(userId).orElseThrow(() -> new WmsException(ACCOUNT_NOT_FOUND));
+        var role = lockAssignmentRole(roleId, actor);
         if (!user.isEnabled()) {
             throw new WmsException(ACCOUNT_DISABLED);
         }
-        var role = lockManagedRole(roleId);
         if (!role.isEnabled()) {
             throw new WmsException(ROLE_DISABLED);
         }
-        if (!rolePermissions.hasAssignablePermissionSet(roleId, false)) {
+        if (role.isSystemAdministrator()) {
+            if (userId.toString().equals(actor)) {
+                throw new WmsException(INVALID_ROLE_INPUT);
+            }
+            if (!user.canSignIn()) {
+                throw new WmsException(ACCOUNT_PASSWORD_CHANGE_REQUIRED);
+            }
+        } else if (!rolePermissions.hasAssignablePermissionSet(roleId, false)) {
             throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
         }
         if (assignments.grant(userId, roleId, actor) == 1) {
@@ -157,7 +187,7 @@ public class AuthRoleService {
     public void revoke(Long userId, Long roleId, String actor) {
         boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         users.findForUpdate(userId).orElseThrow(() -> new WmsException(ACCOUNT_NOT_FOUND));
-        lockManagedRole(roleId);
+        lockAssignmentRole(roleId, actor);
         if (assignments.revoke(userId, roleId) == 1) {
             administratorGuard.requirePreserved(hadAdministrator);
             audit.save(AuthAuditEventEntity.roleAssignmentSuccess("ROLE_REVOKED", userId, roleId,
@@ -186,7 +216,7 @@ public class AuthRoleService {
         }
         var remaining = new HashSet<Long>();
         desired.forEach(permission -> remaining.add(permission.getId()));
-        for (var link : rolePermissions.findByIdRoleIdAndScope(roleId, AuthRoleEntity.GLOBAL)) {
+        for (var link : rolePermissions.findEditableLinks(roleId, AuthRoleEntity.GLOBAL)) {
             if (!remaining.remove(link.getId().getPermissionId())) {
                 rolePermissions.delete(link);
             }
@@ -196,20 +226,45 @@ public class AuthRoleService {
         }
     }
 
-    private AuthRoleEntity lockManagedRole(Long roleId) {
-        AuthRoleEntity role = roles.findForUpdate(roleId).orElseThrow(() -> new WmsException(ROLE_NOT_FOUND));
-        if (!role.isManagedGlobal()) {
-            throw new WmsException(ROLE_NOT_API_MANAGED);
+    private AuthRoleEntity lockAssignmentRole(Long roleId, String actor) {
+        var role = lockRole(roleId);
+        if (role.isSystemAdministrator()) {
+            administratorGuard.requireSystemAdministrator(actor);
+        } else {
+            requireManagedRole(role);
         }
         return role;
     }
 
+    private AuthRoleEntity lockManagedRole(Long roleId) {
+        var role = lockRole(roleId);
+        requireManagedRole(role);
+        return role;
+    }
+
+    private AuthRoleEntity lockRole(Long roleId) {
+        return roles.findForUpdate(roleId).orElseThrow(() -> new WmsException(ROLE_NOT_FOUND));
+    }
+
+    private static void requireManagedRole(AuthRoleEntity role) {
+        if (!role.isManagedGlobal()) {
+            throw new WmsException(ROLE_NOT_API_MANAGED);
+        }
+    }
+
+    private static void requireVersion(AuthRoleEntity role, String version) {
+        if (version != null && !Long.toString(role.getVersion()).equals(version)) {
+            throw new WmsException(PROFILE_VERSION_CONFLICT);
+        }
+    }
+
     private static RoleDetail detail(AuthRoleEntity role, List<String> permissionCodes) {
         return new RoleDetail(role.getId().toString(), role.getCode(), role.getName(), role.isEnabled(),
-                role.isApiManaged(), permissionCodes);
+                role.isApiManaged(), permissionCodes, Long.toString(role.getVersion()));
     }
 
     private static RoleView view(AuthRoleEntity role) {
-        return new RoleView(role.getId().toString(), role.getCode(), role.getName(), role.isEnabled(), role.isApiManaged());
+        return new RoleView(role.getId().toString(), role.getCode(), role.getName(), role.isEnabled(),
+                role.isApiManaged(), Long.toString(role.getVersion()));
     }
 }

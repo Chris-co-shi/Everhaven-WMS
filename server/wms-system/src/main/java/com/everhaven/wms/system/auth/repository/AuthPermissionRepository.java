@@ -14,7 +14,7 @@ import java.util.Set;
 public interface AuthPermissionRepository extends Repository<AuthPermissionEntity, Long> {
     @Query("""
             select p from AuthPermissionEntity p
-            where p.scope = 'GLOBAL' and (:assignableOnly = false or p.apiAssignable = true)
+            where p.scope = 'GLOBAL' and p.code <> 'system:menu:manage' and (:assignableOnly = false or p.apiAssignable = true)
             order by p.code
             """)
     List<AuthPermissionEntity> findGlobalPermissions(@Param("assignableOnly") boolean assignableOnly);

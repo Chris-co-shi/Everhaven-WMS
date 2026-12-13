@@ -66,14 +66,14 @@ public class AuthRoleAdminController {
     public Result<RoleDetail> updateRole(@PathVariable("roleId") Long roleId,
                                          @RequestBody UpdateRole request) {
         return Result.success(roles.update(
-                roleId, request.name(), request.permissionCodes(), Long.toString(currentUser.require().userId())));
+                roleId, request.name(), request.permissionCodes(), request.version(), Long.toString(currentUser.require().userId())));
     }
 
     @PutMapping("/roles/{roleId}/enabled")
     @PreAuthorize(CAN_UPDATE)
     public Result<RoleDetail> setRoleEnabled(@PathVariable("roleId") Long roleId,
                                             @RequestBody SetRoleEnabled request) {
-        return Result.success(roles.setEnabled(roleId, request.enabled(), Long.toString(currentUser.require().userId())));
+        return Result.success(roles.setEnabled(roleId, request.enabled(), request.version(), Long.toString(currentUser.require().userId())));
     }
 
     @PostMapping("/roles")
@@ -88,6 +88,12 @@ public class AuthRoleAdminController {
     @PreAuthorize(CAN_READ)
     public Result<List<RoleView>> listUserRoles(@PathVariable("userId") Long userId) {
         return Result.success(roles.listUserRoles(userId));
+    }
+
+    @GetMapping("/users/{userId}/effective-permissions")
+    @PreAuthorize(CAN_READ)
+    public Result<List<String>> listEffectivePermissions(@PathVariable("userId") Long userId) {
+        return Result.success(roles.listUserEffectivePermissions(userId));
     }
 
     @PutMapping("/users/{userId}/roles/{roleId}")

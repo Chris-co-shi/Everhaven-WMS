@@ -66,6 +66,12 @@ function logout() {
         :collision-padding="12"
       >
         <DropdownMenuItem class="account-menu__item" as-child>
+          <RouterLink :to="{ name: 'account' }">
+            <UserRound :size="16" aria-hidden="true" />
+            <span>{{ t('navigation.account') }}</span>
+          </RouterLink>
+        </DropdownMenuItem>
+        <DropdownMenuItem class="account-menu__item" as-child>
           <RouterLink :to="{ name: 'preferences' }">
             <Settings :size="16" aria-hidden="true" />
             <span>{{ t('navigation.preferences') }}</span>

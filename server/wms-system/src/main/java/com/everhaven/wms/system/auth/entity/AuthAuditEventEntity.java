@@ -71,6 +71,15 @@ public class AuthAuditEventEntity {
         return success(eventType, "USER", userId, actor, occurredAt);
     }
 
+    /** 在业务写事务内建立关键变更成功事件，明细由调用方提供非敏感业务字段。 */
+    public static AuthAuditEventEntity managementSuccess(
+            String eventType, String targetType, Long targetId, AuthAuditActor actor,
+            OffsetDateTime occurredAt, Map<String, Object> details) {
+        var event = success(eventType, targetType, targetId, actor, occurredAt);
+        event.details = Map.copyOf(details);
+        return event;
+    }
+
     public static AuthAuditEventEntity roleSuccess(
             String eventType, Long roleId, AuthAuditActor actor, OffsetDateTime occurredAt) {
         return success(eventType, "ROLE", roleId, actor, occurredAt);
@@ -107,6 +116,23 @@ public class AuthAuditEventEntity {
         var event = accountSuccess("LOGIN_SUCCESS", userId,
                 new AuthAuditActor(userId.toString(), context.requestId()), occurredAt);
         event.setLoginContext(username, sessionId, context);
+        return event;
+    }
+
+    /** 追加口令校验前发生的限流拒绝。 */
+    public static AuthAuditEventEntity loginLimited(Long userId, String username, LoginAuditContext context,
+                                                   OffsetDateTime occurredAt) {
+        var event = loginFailed(userId, username, context, occurredAt);
+        event.eventType = "LOGIN_LIMITED";
+        return event;
+    }
+
+    /** 管理撤销只记录账号、会话、原因及请求关联。 */
+    public static AuthAuditEventEntity sessionRevoked(Long userId, Long sessionId, AuthAuditActor actor,
+                                                       OffsetDateTime occurredAt, String reason) {
+        var event = managementSuccess("SESSION_REVOKED", "USER", userId, actor, occurredAt,
+                Map.of("reason", reason, "revokedCount", 1));
+        event.sessionId = sessionId;
         return event;
     }
 

@@ -27,7 +27,9 @@ import './system-i18n.css'
 
 const { t } = useLocale()
 const session = useAuthSessionStore()
-const canWrite = computed(() => session.can('i18n:message:write'))
+const canManageCatalog = computed(() => session.can('i18n:message:write'))
+const canWrite = computed(() => canManageCatalog.value || session.can('i18n:translation:write'))
+const confirmingRestore = ref(false)
 const { height } = useWindowSize()
 const tableHeight = computed(() => Math.max(200, height.value - 280))
 const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
@@ -35,8 +37,8 @@ const { visible, total, search, keyword, page, pages, loading, error, reload } =
   messageApi.page,
 )
 const { locales, localeError, loadLocales } = useLocaleOptions()
-const enabledLocales = computed(() =>
-  locales.value.filter((item) => item.enabled).sort((a, b) => a.sortOrder - b.sortOrder),
+const translationLocales = computed(() =>
+  [...locales.value].sort((a, b) => a.sortOrder - b.sortOrder),
 )
 const action = ref<'create' | 'edit'>()
 const detail = ref<MessageDetail>()
@@ -98,6 +100,7 @@ watch(
 function selectTranslation(code: string) {
   translationErrors.value = {}
   duplicates.value = []
+  confirmingRestore.value = false
   translationForm.reset({
     localeCode: code,
     messageText:
@@ -107,8 +110,8 @@ function selectTranslation(code: string) {
 
 const defaultTranslationLocale = computed(
   () =>
-    enabledLocales.value.find((item) => item.defaultLocale)?.localeCode ??
-    enabledLocales.value[0]?.localeCode ??
+    translationLocales.value.find((item) => item.defaultLocale)?.localeCode ??
+    translationLocales.value[0]?.localeCode ??
     '',
 )
 
@@ -124,7 +127,13 @@ async function refresh() {
 onMounted(loadLocales)
 
 async function open(next: 'create' | 'edit', row: MessageSummary | undefined, event: MouseEvent) {
-  if (!canWrite.value || opening.value || needsListRefresh.value) return
+  if (
+    !canWrite.value ||
+    (next === 'create' && !canManageCatalog.value) ||
+    opening.value ||
+    needsListRefresh.value
+  )
+    return
   modalTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   opening.value = true
   success.value = ''
@@ -181,7 +190,7 @@ function handleWriteError(cause: unknown, errors: Record<string, string>, fields
 }
 
 async function saveDefinition(value: z.infer<typeof definitionSchema>) {
-  if (!canWrite.value || saving.value || blocked.value || !action.value) return
+  if (!canManageCatalog.value || saving.value || blocked.value || !action.value) return
   saving.value = true
   success.value = ''
   feedback.value = ''
@@ -238,6 +247,25 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     saving.value = false
   }
 }
+async function restoreStandard() {
+  const record = detail.value
+  const code = translation.value.localeCode
+  if (!record || !code || saving.value || blocked.value) return
+  saving.value = true
+  feedback.value = ''
+  try {
+    detail.value = await messageApi.restoreTranslation(record.messageKey, code, record.version)
+    selectTranslation(code)
+    success.value = t('ux.write.savedObject', [record.messageKey])
+    void refreshLocaleResources()
+    await reload()
+  } catch (cause) {
+    handleWriteError(cause, translationErrors.value, ['localeCode', 'messageText'])
+  } finally {
+    saving.value = false
+    confirmingRestore.value = false
+  }
+}
 </script>
 
 <template>
@@ -249,7 +277,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     :error="error"
     :empty="!visible.length"
     :filtered="!!keyword"
-    :can-create="canWrite"
+    :can-create="canManageCatalog"
     :pages="pages"
     :total="total"
     :busy="opening || saving || needsListRefresh"
@@ -308,6 +336,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     @close="close"
   >
     <form
+      v-if="canManageCatalog"
       class="system-fields"
       novalidate
       @submit.prevent="!saving && !blocked && submitWithFocus($event, definitionForm.handleSubmit)"
@@ -372,7 +401,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     >
       <h2 class="text-section-title font-semibold">{{ t('system.messages.translations') }}</h2>
       <p v-if="localeError" role="alert" class="text-destructive">{{ localeError }}</p>
-      <p v-else-if="!enabledLocales.length">{{ t('system.messages.noLocales') }}</p>
+      <p v-else-if="!translationLocales.length">{{ t('system.messages.noLocales') }}</p>
       <fieldset v-else class="system-fields" :disabled="saving">
         <translationForm.Field name="localeCode" v-slot="{ field }">
           <EverHavenFormField
@@ -391,7 +420,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
               :aria-describedby="describedBy"
               :disabled="saving || blocked"
               :options="
-                enabledLocales.map((option) => ({
+                translationLocales.map((option) => ({
                   value: option.localeCode,
                   label: `${option.nativeName} (${option.localeCode})`,
                 }))
@@ -430,7 +459,17 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
         <p v-if="duplicates.length" role="status" class="text-warning">
           {{ t('system.messages.duplicates', [duplicates.join(', ')]) }}
         </p>
+        <p v-if="confirmingRestore" role="status">{{ t('system.messages.restoreImpact') }}</p>
         <div class="system-actions">
+          <EverHavenButton
+            v-if="translation.localeCode"
+            type="button"
+            variant="outline"
+            :disabled="blocked"
+            @click="confirmingRestore ? restoreStandard() : (confirmingRestore = true)"
+          >
+            {{ t('system.messages.restoreStandard') }}
+          </EverHavenButton>
           <EverHavenButton
             v-if="duplicates.length"
             variant="outline"

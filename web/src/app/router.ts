@@ -42,25 +42,65 @@ const router = createRouter({
         // 保留已发布的旧地址，不再进入没有工作内容的系统概览。
         { path: 'system', name: 'system', redirect: { name: 'home' } },
         {
+          path: 'account',
+          name: 'account',
+          component: () => import('@/pages/system-account').then((page) => page.SystemAccountPage),
+          meta: { titleKey: 'navigation.account' },
+        },
+        {
+          path: 'system/enterprise',
+          name: 'enterprise',
+          component: () =>
+            import('@/pages/enterprise-profile').then((page) => page.EnterpriseProfilePage),
+          meta: {
+            titleKey: 'navigation.enterprise',
+            menu: true,
+            permission: 'system:enterprise:read',
+          },
+        },
+        {
           path: 'system/languages',
           name: 'languages',
           component: () =>
             import('@/pages/i18n-management').then((page) => page.LocaleManagementPage),
-          meta: { titleKey: 'navigation.languages', menu: true },
+          meta: { titleKey: 'navigation.languages', menu: true, permission: 'i18n:locale:write' },
         },
         {
           path: 'system/messages',
           name: 'messages',
           component: () =>
             import('@/pages/i18n-management').then((page) => page.MessageManagementPage),
-          meta: { titleKey: 'navigation.messages', menu: true },
+          meta: {
+            titleKey: 'navigation.messages',
+            menu: true,
+            permission: 'i18n:translation:write',
+          },
+        },
+        { path: 'system/menus', redirect: { name: 'home' } },
+        {
+          path: 'system/users',
+          name: 'users',
+          component: () => import('@/pages/system-users').then((page) => page.SystemUsersPage),
+          meta: { titleKey: 'navigation.users', menu: true, permission: 'auth:user:read' },
         },
         {
-          path: 'system/menus',
-          name: 'menus',
+          path: 'system/roles',
+          name: 'roles',
+          component: () => import('@/pages/system-roles').then((page) => page.SystemRolesPage),
+          meta: { titleKey: 'navigation.roles', menu: true, permission: 'auth:role:read' },
+        },
+        {
+          path: 'system/sessions',
+          name: 'sessions',
           component: () =>
-            import('@/pages/menu-management').then((page) => page.MenuManagementPage),
-          meta: { titleKey: 'navigation.menus', menu: true, permission: 'system:menu:manage' },
+            import('@/pages/security-sessions').then((page) => page.SecuritySessionsPage),
+          meta: { titleKey: 'navigation.sessions', menu: true, permission: 'auth:session:read' },
+        },
+        {
+          path: 'system/audit',
+          name: 'audit',
+          component: () => import('@/pages/security-audit').then((page) => page.SecurityAuditPage),
+          meta: { titleKey: 'navigation.audit', menu: true, permission: 'auth:audit:read' },
         },
         {
           path: 'preferences',
@@ -102,6 +142,9 @@ router.beforeEach(async (to) => {
   await until(() => session.status).not.toBe('initializing')
   if (session.status === 'anonymous' || session.status === 'expired') {
     return { name: 'sign-in', query: to.meta.menu ? { to: String(to.name) } : {} }
+  }
+  if (session.status === 'ready' && to.meta.permission && !session.can(to.meta.permission)) {
+    return { name: 'home' }
   }
 })
 

@@ -49,6 +49,17 @@ public class AuthSessionEntity {
         this.expiresAt = expiresAt;
     }
 
+    /** 在会话写锁内终止尚有效的会话，保留已有的结束时间和原因。 */
+    public boolean revokeByAdministrator(String operator, OffsetDateTime now) {
+        if (revokedAt != null || !expiresAt.isAfter(now)) {
+            return false;
+        }
+        revokedAt = now;
+        revokedBy = operator;
+        revokeReason = "ADMIN_REVOKED";
+        return true;
+    }
+
     /**
      * 在会话写锁覆盖的事务内记录刷新凭据重放导致的撤销。
      * 已撤销记录不允许覆盖原始撤销信息。

@@ -24,7 +24,7 @@ public class PreferenceController {
 
     @PatchMapping("/defaults")
     public Result<View> defaults(@RequestBody Change change) {
-        return Result.success(preferences.updateDefaults(change));
+        return Result.success(preferences.updateDefaults(change, Long.toString(current.require().userId())));
     }
 
     @GetMapping("/me")

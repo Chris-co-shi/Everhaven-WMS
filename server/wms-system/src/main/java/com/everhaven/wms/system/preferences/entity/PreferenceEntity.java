@@ -83,6 +83,11 @@ public class PreferenceEntity {
         return new PreferenceValues(locale, timeZone, dateFormat, timeFormat, numberFormat, theme, density, defaultPageSize);
     }
 
+    /** 由语言目录旧写入口同步企业默认语言，不改其他系统设置。 */
+    public void changeDefaultLanguage(String locale) {
+        this.locale = locale;
+    }
+
     public void update(PreferenceValues values) {
         locale = values.locale();
         timeZone = values.timeZone();

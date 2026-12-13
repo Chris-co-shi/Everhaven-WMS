@@ -65,7 +65,7 @@ public class AuthUserDetailsService implements UserDetailsService {
         AuthenticatedAccount(AuthUserEntity user, AuthUserCredentialEntity credential) {
             super(user.getUsername(), credential.getPasswordHash(), List.of());
             this.userId = user.getId();
-            this.canSignIn = user.isEnabled() && !credential.isMustChangePassword();
+            this.canSignIn = user.canSignIn();
         }
 
         Long userId() {

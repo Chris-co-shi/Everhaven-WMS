@@ -3,6 +3,9 @@ package com.everhaven.wms.system.i18n.controller;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.core.entity.Result;
+import com.everhaven.core.security.CurrentUserProvider;
+import com.everhaven.wms.common.security.WmsAuthenticatedUser;
+import com.everhaven.wms.system.i18n.service.I18nManagementWrites;
 import com.everhaven.wms.system.i18n.dto.DirectorySearch;
 import com.everhaven.wms.system.i18n.service.DirectoryPageService;
 import com.everhaven.i18n.management.I18nManagementService;
@@ -10,6 +13,7 @@ import com.everhaven.i18n.validation.I18nRules;
 import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.CreateMessage;
 import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.FindDuplicates;
 import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.SaveTranslation;
+import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.RestoreTranslation;
 import com.everhaven.wms.system.i18n.dto.I18nManagementRequests.UpdateMessage;
 import com.everhaven.wms.system.i18n.dto.I18nManagementResponses.MessageDetail;
 import com.everhaven.wms.system.i18n.dto.I18nManagementResponses.MessageSummary;
@@ -38,9 +42,15 @@ public class I18nManagementController {
 
     private final I18nManagementService service;
 
-    public I18nManagementController(I18nManagementService service, DirectoryPageService pages) {
+    private final I18nManagementWrites writes;
+    private final CurrentUserProvider<WmsAuthenticatedUser> current;
+
+    public I18nManagementController(I18nManagementService service, DirectoryPageService pages,
+                                     I18nManagementWrites writes, CurrentUserProvider<WmsAuthenticatedUser> current) {
         this.service = service;
         this.pages = pages;
+        this.writes = writes;
+        this.current = current;
     }
 
     private final DirectoryPageService pages;
@@ -66,9 +76,7 @@ public class I18nManagementController {
 
     @PostMapping
     public Result<MessageDetail> create(@RequestBody CreateMessage request) {
-        var created = MessageDetail.from(service.createMessage(request.messageKey(), request.context(),
-                request.enabled()));
-        return Result.success(created);
+        return Result.success(writes.create(request, current.require().userId()));
     }
 
     /**
@@ -78,8 +86,7 @@ public class I18nManagementController {
     public Result<MessageDetail> update(@PathVariable("messageKey") String messageKey,
                                         @RequestBody UpdateMessage request) {
         String key = validatePath(messageKey, I18nRules::messageKey);
-        return Result.success(MessageDetail.from(service.updateMessage(key, request.context(), request.enabled(),
-                request.expectedVersion())));
+        return Result.success(writes.update(key, request, current.require().userId()));
     }
 
     /**
@@ -91,8 +98,16 @@ public class I18nManagementController {
                                                   @RequestBody SaveTranslation request) {
         String key = validatePath(messageKey, I18nRules::messageKey);
         String language = validatePath(localeCode, I18nRules::localeCode);
-        return Result.success(MessageDetail.from(service.saveTranslation(key, language, request.messageText(),
-                request.expectedVersion())));
+        return Result.success(writes.saveTranslation(key, language, request.messageText(),
+                request.expectedVersion(), current.require().userId()));
+    }
+
+    @PostMapping("/{messageKey}/translations/{localeCode}/restore-standard")
+    public Result<MessageDetail> restoreStandardTranslation(@PathVariable("messageKey") String messageKey,
+            @PathVariable("localeCode") String localeCode, @RequestBody RestoreTranslation request) {
+        String key = validatePath(messageKey, I18nRules::messageKey);
+        String language = validatePath(localeCode, I18nRules::localeCode);
+        return Result.success(writes.restoreTranslation(key, language, request.expectedVersion(), current.require().userId()));
     }
 
     /**

@@ -23,6 +23,10 @@ const showSignIn = computed(
 )
 
 watchEffect(() => {
+  if (session.status === 'ready' && !route.meta.public && !allowed.value) {
+    void router.replace({ name: 'home' })
+    return
+  }
   if (session.status === 'ready' && (route.name === 'sign-in' || route.name === 'home')) {
     const name = resolveLandingRoute(
       router,

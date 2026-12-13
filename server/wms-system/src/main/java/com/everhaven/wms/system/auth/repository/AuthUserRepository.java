@@ -29,12 +29,17 @@ public interface AuthUserRepository extends Repository<AuthUserEntity, Long> {
     Optional<String> findUsernameById(@Param("id") Long id);
 
     @Query("""
-            select account from AuthUserEntity account
+            select account from AuthUserEntity account left join account.credential credential
             where (:username is null or locate(cast(:username as String), account.username) > 0)
               and (:enabled is null or account.enabled = :enabled)
+              and (:keyword is null or locate(cast(:keyword as String), account.username) > 0
+                or locate(cast(:keyword as String), lower(account.displayName)) > 0
+                or locate(cast(:keyword as String), lower(account.employeeNumber)) > 0)
+              and (:mustChangePassword is null or coalesce(credential.mustChangePassword, false) = :mustChangePassword)
             """)
-    Page<AuthUserEntity> search(
-            @Param("username") String username, @Param("enabled") Boolean enabled, Pageable pageable);
+    Page<AuthUserEntity> search(@Param("username") String username, @Param("enabled") Boolean enabled,
+            @Param("keyword") String keyword, @Param("mustChangePassword") Boolean mustChangePassword,
+            Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from AuthUserEntity account where account.id = :id")

@@ -16,7 +16,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.InetAddress;
 import java.time.OffsetDateTime;
+import java.util.StringJoiner;
 import java.time.ZoneOffset;
 import java.util.Locale;
 
@@ -46,6 +48,15 @@ public class AuthLoginAuditService {
         audit.save(AuthAuditEventEntity.loginFailed(userId, username, context, OffsetDateTime.now(ZoneOffset.UTC)));
     }
 
+    @Transactional
+    public void recordLimited(String submittedUsername, LoginAuditContext context) {
+        String username = AuthUserEntity.normalizeUsername(submittedUsername);
+        boolean identifiable = !username.isEmpty() && username.length() <= AuthUserEntity.USERNAME_MAX_LENGTH;
+        Long userId = identifiable ? users.findIdByUsername(username).orElse(null) : null;
+        audit.save(AuthAuditEventEntity.loginLimited(userId, identifiable ? username : null,
+                context, OffsetDateTime.now(ZoneOffset.UTC)));
+    }
+
     @Transactional(readOnly = true)
     public PageResult<Entry> page(PageQuery<Filter> query) {
         query.validateLimits(100, Integer.MAX_VALUE);
@@ -66,10 +77,24 @@ public class AuthLoginAuditService {
                 page.getTotalPages());
     }
 
+    private static String maskedSource(InetAddress source) {
+        if (source == null) return null;
+        byte[] address = source.getAddress();
+        if (address.length == 4) {
+            return Byte.toUnsignedInt(address[0]) + "." + Byte.toUnsignedInt(address[1]) + "."
+                    + Byte.toUnsignedInt(address[2]) + ".0/24";
+        }
+        var prefix = new StringJoiner(":");
+        for (int i = 0; i < 8; i += 2) {
+            prefix.add(Integer.toHexString(Byte.toUnsignedInt(address[i]) * 256 + Byte.toUnsignedInt(address[i + 1])));
+        }
+        return prefix + "::/64";
+    }
+
     private static Entry entry(AuthAuditEventEntity event) {
         return new Entry(event.getId().toString(), event.getEventType(), event.getOutcome(), event.getOccurredAt(),
                 event.getTargetId(), event.getLoginName(), event.getSessionId() == null ? null : event.getSessionId().toString(),
-                event.getSourceIp() == null ? null : event.getSourceIp().getHostAddress(),
+                maskedSource(event.getSourceIp()),
                 event.getDetails().get("userAgent") instanceof String userAgent ? userAgent : null, event.getRequestId());
     }
 }

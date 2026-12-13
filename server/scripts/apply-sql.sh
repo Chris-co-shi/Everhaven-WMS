@@ -37,6 +37,15 @@ migrations=(
   wms-system/src/main/resources/db/migration/V20261211_02__u2_navigation.sql
   wms-system/src/main/resources/db/migration/V20261211_03__u4_write_feedback.sql
   wms-system/src/main/resources/db/migration/V20261213_01__last_administrator_message.sql
+  wms-system/src/main/resources/db/migration/V20261213_02__administrator_grant_message.sql
+  wms-system/src/main/resources/db/migration/V20261213_03__management_sessions.sql
+  wms-system/src/main/resources/db/migration/V20261213_04__account_profiles.sql
+  wms-system/src/main/resources/db/migration/V20261213_05__enterprise_profile.sql
+  wms-system/src/main/resources/db/migration/V20261213_06__enterprise_default_locale.sql
+  wms-system/src/main/resources/db/migration/V20261213_07__system_ui_text.sql
+  wms-system/src/main/resources/db/migration/V20261213_08__retire_menu_management.sql
+  wms-system/src/main/resources/db/migration/V20261213_09__translation_standards.sql
+  wms-system/src/main/resources/db/migration/V20261213_10__role_profile_version.sql
 )
 # V20261210_04 是本地联调账号，生产清单排除。
 versions=" initial latest "

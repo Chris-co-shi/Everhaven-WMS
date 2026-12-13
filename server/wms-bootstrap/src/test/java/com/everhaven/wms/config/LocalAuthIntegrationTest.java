@@ -18,6 +18,7 @@ import com.everhaven.wms.system.i18n.service.LocaleManagementService;
 import com.everhaven.wms.web.RequestCorrelationFilter;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -37,6 +38,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -191,6 +193,11 @@ class LocalAuthIntegrationTest {
                 Pbkdf2PasswordEncoder.SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256);
         jdbc.update("insert into auth_user_credential (user_id, password_hash) values (?, ?)",
                 USER_ID, "{pbkdf2-wms-v1}" + encoder.encode(PASSWORD));
+    }
+
+    @AfterEach
+    void removeFixtureGrants() {
+        jdbc.update("delete from auth_user_role where user_id = ?", USER_ID);
     }
 
     @Test
@@ -524,10 +531,10 @@ class LocalAuthIntegrationTest {
         String assignment = ADMIN_USERS + "/" + USER_ID + "/roles/" + protectedRole;
         mvc.perform(put(assignment).header(HttpHeaders.AUTHORIZATION, administrator))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("AUTH_ROLE_NOT_API_MANAGED"));
+                .andExpect(jsonPath("$.code").value("AUTH_INVALID_ROLE_INPUT"));
         mvc.perform(delete(assignment).header(HttpHeaders.AUTHORIZATION, administrator))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("AUTH_ROLE_NOT_API_MANAGED"));
+                .andExpect(jsonPath("$.code").value("AUTH_LAST_ADMINISTRATOR"));
 
         String roleCode = "INVALID_" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
         mvc.perform(post(ADMIN_ROLES).header(HttpHeaders.AUTHORIZATION, administrator)
@@ -855,8 +862,8 @@ class LocalAuthIntegrationTest {
             seedManagementGrant(second, rolesRole);
             seedManagementGrant(pending, accountsRole);
             seedManagementGrant(pending, rolesRole);
-            var required = Set.of("auth:user:read", "auth:user:manage", "auth:role:read",
-                    "auth:role:create", "auth:role:update", "auth:role:grant");
+            var required = Set.of("auth:user:read", "auth:user:manage", "auth:user:reset-password", "auth:user:set-enabled",
+                    "auth:role:read", "auth:role:create", "auth:role:update", "auth:role:grant");
             assertFalse(globalPermissions.hasAdministrator(required, required.size()));
 
             seedManagementGrant(second, accountsRole);
@@ -942,6 +949,8 @@ class LocalAuthIntegrationTest {
                 return true;
             } catch (WmsException denied) {
                 assertEquals("AUTH_LAST_ADMINISTRATOR", denied.errorCode().code());
+                return false;
+            } catch (AccessDeniedException staleActor) {
                 return false;
             }
         };
@@ -1267,7 +1276,7 @@ class LocalAuthIntegrationTest {
                 .andExpect(jsonPath("$.data.records[1].eventType").value("LOGIN_SUCCESS"))
                 .andExpect(jsonPath("$.data.records[1].sessionId").value(sessionId))
                 .andExpect(jsonPath("$.data.records[1].requestId").value(loginResult.getResponse().getHeader("X-Request-Id")))
-                .andExpect(jsonPath("$.data.records[1].sourceIp").value("192.0.2.17"))
+                .andExpect(jsonPath("$.data.records[1].sourceIp").value("192.0.2.0/24"))
                 .andExpect(jsonPath("$.data.records[1].userAgent").value("WMS audit verification"))
                 .andExpect(jsonPath("$.data.records[2].eventType").value("LOGIN_FAILED"))
                 .andExpect(jsonPath("$.data.records[2].username").value(username));

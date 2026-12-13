@@ -32,23 +32,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/admin/menus": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_auth_admin_menus"];
-        put?: never;
-        post: operations["post_auth_admin_menus"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/admin/menus/{id}": {
+    "/auth/admin/management-history/page": {
         parameters: {
             query?: never;
             header?: never;
@@ -56,8 +40,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["put_auth_admin_menus_id"];
-        post?: never;
+        put?: never;
+        post: operations["post_auth_admin_management_history_page"];
         delete?: never;
         options?: never;
         head?: never;
@@ -208,6 +192,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/admin/users/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_auth_admin_users_id_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/users/{userId}/effective-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_auth_admin_users_userId_effective_permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/admin/users/{userId}/roles": {
         parameters: {
             query?: never;
@@ -235,6 +251,70 @@ export interface paths {
         put: operations["put_auth_admin_users_userId_roles_roleId"];
         post?: never;
         delete: operations["delete_auth_admin_users_userId_roles_roleId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/users/{userId}/sessions/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_auth_admin_users_userId_sessions_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/users/{userId}/sessions/revocations/{commandId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_auth_admin_users_userId_sessions_revocations_commandId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/users/{userId}/sessions/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_auth_admin_users_userId_sessions_revoke_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/users/{userId}/sessions/{sessionId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_auth_admin_users_userId_sessions_sessionId_revoke"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -282,6 +362,38 @@ export interface paths {
         get: operations["get_auth_me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_auth_me_account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["patch_auth_me_account"];
+        trace?: never;
+    };
+    "/auth/me/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_auth_me_account_password"];
         delete?: never;
         options?: never;
         head?: never;
@@ -464,6 +576,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/i18n/messages/{messageKey}/translations/{localeCode}/restore-standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_i18n_messages_messageKey_translations_localeCode_restore_standard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/i18n/runtime/bootstrap": {
         parameters: {
             query?: never;
@@ -505,6 +633,22 @@ export interface paths {
         };
         get: operations["get_i18n_runtime_locales"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/enterprise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_system_enterprise"];
+        put: operations["put_system_enterprise"];
         post?: never;
         delete?: never;
         options?: never;
@@ -670,6 +814,13 @@ export interface components {
             pageSize: number;
             params?: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Filter"] | null;
         };
+        "com.everhaven.core.entity.PageQueryCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Filter": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            params?: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Filter"] | null;
+        };
         "com.everhaven.core.entity.PageQueryCom.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Filter": {
             /** Format: int64 */
             pageNo: number;
@@ -712,6 +863,17 @@ export interface components {
             /** Format: int64 */
             pageSize: number;
             records: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Entry"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPages: number;
+        };
+        "com.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            records: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session"][];
             /** Format: int64 */
             total: number;
             /** Format: int64 */
@@ -768,6 +930,12 @@ export interface components {
             data: components["schemas"]["com.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthLoginAuditModels.Entry"];
             message: string;
         };
+        "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session"];
+            message: string;
+        };
         "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Entry": {
             /** @enum {string} */
             code: "success";
@@ -816,10 +984,16 @@ export interface components {
             data: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthLoginResponse"];
             message: string;
         };
-        "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView": {
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation": {
             /** @enum {string} */
             code: "success";
-            data: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"];
+            data: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile"];
             message: string;
         };
         "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthRoleModels.RoleDetail": {
@@ -832,6 +1006,12 @@ export interface components {
             /** @enum {string} */
             code: "success";
             data: components["schemas"]["com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleView"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.system.enterprise.EnterpriseProfileService.View": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.system.enterprise.EnterpriseProfileService.View"];
             message: string;
         };
         "com.everhaven.core.entity.ResultCom.everhaven.wms.system.i18n.dto.I18nManagementResponses.MessageDetail": {
@@ -952,6 +1132,8 @@ export interface components {
         };
         "com.everhaven.wms.system.auth.dto.AuthAccountPageParams": {
             enabled?: boolean | null;
+            keyword?: string | null;
+            mustChangePassword?: boolean | null;
             username?: string | null;
         };
         "com.everhaven.wms.system.auth.dto.AuthAccountView": {
@@ -959,20 +1141,37 @@ export interface components {
             createdAt: string;
             createdBy: string;
             displayName: string;
+            email: string | null;
+            employeeNumber: string | null;
             enabled: boolean;
             id: string;
+            lastSuccessfulLogin: string | null;
+            mustChangePassword: boolean;
+            note: string | null;
+            roleNames: string[];
             /** Format: date-time */
             updatedAt: string;
             updatedBy: string;
             username: string;
+            version: string;
         };
         "com.everhaven.wms.system.auth.dto.AuthAdminRequests.CreateAccount": {
             displayName: string;
+            email?: string | null;
+            employeeNumber?: string | null;
+            note?: string | null;
             password: string;
             username: string;
         };
         "com.everhaven.wms.system.auth.dto.AuthAdminRequests.ResetPassword": {
             newPassword: string;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthAdminRequests.SaveProfile": {
+            displayName: string;
+            email?: string | null;
+            employeeNumber?: string | null;
+            note?: string | null;
+            version: string;
         };
         "com.everhaven.wms.system.auth.dto.AuthAdminRequests.SetEnabled": {
             enabled: boolean;
@@ -1019,35 +1218,32 @@ export interface components {
             /** @enum {string} */
             tokenType: "Bearer";
         };
-        "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate": {
-            code: string;
-            enabled: boolean;
-            icon?: string | null;
-            messageKey: string;
-            parentId?: string | null;
-            permissionCode?: string | null;
-            routeName?: string | null;
-            /** Format: int32 */
-            sortOrder: number;
-            /** @enum {string} */
-            type: "GROUP" | "PAGE";
-            visible: boolean;
+        "com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Filter": {
+            status?: ("ACTIVE" | "ENDED" | "EXPIRED") | null;
         };
-        "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate": {
-            code: string;
-            enabled: boolean;
-            icon?: string | null;
-            messageKey: string;
-            parentId?: string | null;
-            permissionCode?: string | null;
-            routeName?: string | null;
+        "com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation": {
+            /** Format: date-time */
+            recordedAt: string;
             /** Format: int32 */
-            sortOrder: number;
+            revokedCount: number;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revoke": {
+            reason: string;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.RevokeAll": {
+            /** Format: uuid */
+            commandId: string;
+            reason: string;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session": {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            id: string;
+            revokedAt: string | null;
             /** @enum {string} */
-            type: "GROUP" | "PAGE";
-            /** Format: int32 */
-            version: number;
-            visible: boolean;
+            status: "ACTIVE" | "ENDED" | "EXPIRED";
         };
         "com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView": {
             code: string;
@@ -1066,6 +1262,21 @@ export interface components {
             version: number;
             visible: boolean;
         };
+        "com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.ChangePassword": {
+            currentPassword: string;
+            newPassword: string;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile": {
+            displayName: string;
+            email: string | null;
+            employeeNumber: string | null;
+            username: string;
+            version: string;
+        };
+        "com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.UpdateContact": {
+            email?: string | null;
+            version: string;
+        };
         "com.everhaven.wms.system.auth.dto.AuthRoleModels.CreateRole": {
             code: string;
             name: string;
@@ -1083,6 +1294,7 @@ export interface components {
             id: string;
             name: string;
             permissionCodes: string[];
+            version: string;
         };
         "com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleView": {
             apiManaged: boolean;
@@ -1090,13 +1302,16 @@ export interface components {
             enabled: boolean;
             id: string;
             name: string;
+            version: string;
         };
         "com.everhaven.wms.system.auth.dto.AuthRoleModels.SetRoleEnabled": {
             enabled: boolean;
+            version?: string | null;
         };
         "com.everhaven.wms.system.auth.dto.AuthRoleModels.UpdateRole": {
             name: string;
             permissionCodes: string[];
+            version?: string | null;
         };
         "com.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Entry": {
             actorSubject: string | null;
@@ -1117,6 +1332,17 @@ export interface components {
             from?: string | null;
             to?: string | null;
         };
+        "com.everhaven.wms.system.enterprise.EnterpriseProfileService.Change": {
+            name: string;
+            shortName?: string | null;
+            version: string;
+        };
+        "com.everhaven.wms.system.enterprise.EnterpriseProfileService.View": {
+            displayName: string;
+            name: string | null;
+            shortName: string | null;
+            version: string;
+        };
         "com.everhaven.wms.system.i18n.dto.DirectorySearch": {
             keyword?: string | null;
         };
@@ -1127,6 +1353,9 @@ export interface components {
         };
         "com.everhaven.wms.system.i18n.dto.I18nManagementRequests.FindDuplicates": {
             messageText: string;
+        };
+        "com.everhaven.wms.system.i18n.dto.I18nManagementRequests.RestoreTranslation": {
+            expectedVersion: string;
         };
         "com.everhaven.wms.system.i18n.dto.I18nManagementRequests.SaveTranslation": {
             expectedVersion: string;
@@ -1358,146 +1587,18 @@ export interface operations {
             };
         };
     };
-    get_auth_admin_menus: {
+    post_auth_admin_management_history_page: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultJava.util.ListCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"] | components["schemas"]["WmsFailure"];
-                };
+            query?: {
+                eventType?: string;
             };
-            /** @description 请求解析或绑定失败 */
-            400: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WmsFailure"];
-                };
-            };
-            /** @description 缺少有效会话 */
-            401: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 内部错误 */
-            500: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WmsFailure"];
-                };
-            };
-        };
-    };
-    post_auth_admin_menus: {
-        parameters: {
-            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuCreate"];
-            };
-        };
-        responses: {
-            /** @description 业务拒绝 */
-            200: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WmsFailure"];
-                };
-            };
-            /** @description Created */
-            201: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"];
-                };
-            };
-            /** @description 请求解析或绑定失败 */
-            400: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WmsFailure"];
-                };
-            };
-            /** @description 缺少有效会话 */
-            401: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 内部错误 */
-            500: {
-                headers: {
-                    "X-Request-Id": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WmsFailure"];
-                };
-            };
-        };
-    };
-    put_auth_admin_menus_id: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuUpdate"];
+                "application/json": components["schemas"]["com.everhaven.core.entity.PageQueryCom.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Filter"];
             };
         };
         responses: {
@@ -1508,7 +1609,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView"] | components["schemas"]["WmsFailure"];
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Entry"] | components["schemas"]["WmsFailure"];
                 };
             };
             /** @description 请求解析或绑定失败 */
@@ -2301,6 +2402,128 @@ export interface operations {
             };
         };
     };
+    put_auth_admin_users_id_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthAdminRequests.SaveProfile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthAccountView"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_auth_admin_users_userId_effective_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultJava.util.ListJava.lang.String"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
     get_auth_admin_users_userId_roles: {
         parameters: {
             query?: never;
@@ -2440,6 +2663,256 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["com.everhaven.core.entity.ResultJava.lang.Void"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_auth_admin_users_userId_sessions_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.core.entity.PageQueryCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Filter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_auth_admin_users_userId_sessions_revocations_commandId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                commandId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_auth_admin_users_userId_sessions_revoke_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.RevokeAll"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_auth_admin_users_userId_sessions_sessionId_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revoke"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation"] | components["schemas"]["WmsFailure"];
                 };
             };
             /** @description 请求解析或绑定失败 */
@@ -2645,6 +3118,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthCurrentUserView"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_auth_me_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    patch_auth_me_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.UpdateContact"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_auth_me_account_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.ChangePassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultJava.lang.Void"] | components["schemas"]["WmsFailure"];
                 };
             };
             /** @description 请求解析或绑定失败 */
@@ -3806,6 +4458,90 @@ export interface operations {
             };
         };
     };
+    post_i18n_messages_messageKey_translations_localeCode_restore_standard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageKey: string;
+                localeCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.i18n.dto.I18nManagementRequests.RestoreTranslation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.i18n.dto.I18nManagementResponses.MessageDetail"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 消息不存在 */
+            404: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 消息或版本冲突 */
+            409: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
     get_i18n_runtime_bootstrap: {
         parameters: {
             query?: {
@@ -3964,6 +4700,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WmsFailure"];
                 };
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_system_enterprise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.enterprise.EnterpriseProfileService.View"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    put_system_enterprise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.system.enterprise.EnterpriseProfileService.Change"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.system.enterprise.EnterpriseProfileService.View"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 内部错误 */
             500: {

@@ -3,6 +3,7 @@ package com.everhaven.wms.system.preferences.service;
 import com.everhaven.i18n.runtime.I18nLocalePolicy;
 import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.common.error.WmsFieldException;
+import com.everhaven.wms.system.auth.service.AuthSecurityAuditService;
 import com.everhaven.wms.system.i18n.service.I18nRuntimeResources;
 import com.everhaven.wms.system.preferences.dto.PreferenceModels.Change;
 import com.everhaven.wms.system.preferences.dto.PreferenceModels.Field;
@@ -18,9 +19,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static com.everhaven.wms.system.preferences.error.PreferenceErrorCode.INVALID;
@@ -43,6 +47,8 @@ public class PreferenceService {
     private final PreferenceRepository preferences;
     private final I18nLocalePolicy locales;
     private final I18nRuntimeResources resources;
+    private final EnterpriseDefaultLanguage defaultLanguage;
+    private final AuthSecurityAuditService audit;
 
     public View defaults() {
         var row = systemRow();
@@ -64,11 +70,24 @@ public class PreferenceService {
     }
 
     @Transactional
-    public View updateDefaults(Change change) {
-        var row = systemRow();
+    public View updateDefaults(Change change, String actor) {
+        var row = defaultLanguage.lockSettings();
         requireVersion(row, change.expectedVersion());
-        row.update(toModel(change(toDto(row.values()), change)));
-        preferences.flush();
+        var before = toDto(row.values());
+        var updated = change(before, change);
+        if (updated.locale() == null) {
+            throw new WmsFieldException(INVALID, "locale");
+        }
+        if (!updated.equals(before)) {
+            var now = OffsetDateTime.now(ZoneOffset.UTC);
+            if (!Objects.equals(before.locale(), updated.locale())) {
+                defaultLanguage.switchCatalog(updated.locale(), actor, now);
+            }
+            row.update(toModel(updated));
+            preferences.flush();
+            audit.recordManagementSuccess("SYSTEM_DEFAULTS_UPDATED", "SYSTEM_PREFERENCE", row.getId(), actor, now,
+                    Map.of("before", before, "after", updated));
+        }
         return view(row, baseline());
     }
 

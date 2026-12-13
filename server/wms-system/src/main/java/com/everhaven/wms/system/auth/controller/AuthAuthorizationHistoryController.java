@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -18,14 +18,20 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/auth/admin/authorization-history")
 public class AuthAuthorizationHistoryController {
 
     private final AuthSecurityAuditService audit;
 
-    @PostMapping("/page")
+    @PostMapping("/auth/admin/authorization-history/page")
     @PreAuthorize("@authGlobalAuthorization.hasPermission(authentication, 'auth:audit:read')")
     public Result<PageResult<Entry>> page(@RequestBody PageQuery<Filter> query) {
         return Result.success(audit.page(query));
+    }
+
+    @PostMapping("/auth/admin/management-history/page")
+    @PreAuthorize("@authGlobalAuthorization.hasPermission(authentication, 'auth:audit:read')")
+    public Result<PageResult<Entry>> managementPage(@RequestBody PageQuery<Filter> query,
+            @RequestParam(name = "eventType", required = false) String eventType) {
+        return Result.success(audit.managementPage(query, eventType));
     }
 }
