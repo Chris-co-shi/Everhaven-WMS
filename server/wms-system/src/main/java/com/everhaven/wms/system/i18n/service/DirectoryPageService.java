@@ -27,8 +27,12 @@ public class DirectoryPageService {
     }
 
     public PageResult<MessageSummary> messages(PageQuery<DirectorySearch> query) {
-        var page = messages.search(keyword(query), pageable(query)).map(message -> new MessageSummary(
-                message.getMessageKey(), message.getContext(), message.getEnabled(), message.getRevision()));
+        var filter = query.params();
+        var target = filter == null ? null : filter.targetLocale();
+        var byKey = filter == null ? null : filter.messageKeySearch();
+        var page = messages.search(keyword(query), target, byKey, pageable(query)).map(message -> new MessageSummary(
+                message.getMessageKey(), message.getContext(), message.getEnabled(), message.getRevision(),
+                message.getSourceLocale(), message.getSourceText(), message.getTargetText()));
         return result(page);
     }
 

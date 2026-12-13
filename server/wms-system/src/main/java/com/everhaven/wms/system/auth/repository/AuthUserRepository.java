@@ -9,12 +9,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
  * 为账号聚合提供持久化、读取和行级锁，串行协调登录与账号维护。
  */
 public interface AuthUserRepository extends Repository<AuthUserEntity, Long> {
+
+    List<AuthUserEntity> findAllById(Iterable<Long> ids);
 
     AuthUserEntity save(AuthUserEntity user);
 

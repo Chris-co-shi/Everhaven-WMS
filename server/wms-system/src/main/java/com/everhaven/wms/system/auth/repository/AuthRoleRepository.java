@@ -15,6 +15,8 @@ import java.util.Optional;
  */
 public interface AuthRoleRepository extends Repository<AuthRoleEntity, Long> {
 
+    List<AuthRoleEntity> findAllById(Iterable<Long> ids);
+
     AuthRoleEntity save(AuthRoleEntity role);
 
     List<AuthRoleEntity> findByScopeOrderByCode(String scope);

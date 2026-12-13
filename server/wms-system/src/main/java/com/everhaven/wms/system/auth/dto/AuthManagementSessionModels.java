@@ -23,9 +23,11 @@ public final class AuthManagementSessionModels {
      * @param expiresAt 会话绝对到期时间
      * @param revokedAt 实际结束时间，未撤销时为空
      * @param status 按查询时刻计算的状态
+     * @param loginIp 登录时可信请求入口采集的来源地址，可空
+     * @param loginUserAgent 登录时客户端声明的 User-Agent，可空
      */
     public record Session(String id, OffsetDateTime createdAt, OffsetDateTime expiresAt,
-                          OffsetDateTime revokedAt, Status status) {
+                          OffsetDateTime revokedAt, Status status, String loginIp, String loginUserAgent) {
     }
 
     /** @param reason 管理员填写的撤销原因 */

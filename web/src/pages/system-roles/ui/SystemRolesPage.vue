@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { apiRequest, needsReload, requestFeedback, type Payload } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -21,6 +21,15 @@ const selected = ref('')
 const modal = ref<'create' | 'edit' | 'status'>()
 const error = ref('')
 const blocked = ref(false)
+const permissionLost = ref(false)
+const writeAllowed = computed(
+  () =>
+    !!modal.value &&
+    session.can(modal.value === 'create' ? 'auth:role:create' : 'auth:role:update'),
+)
+watch(writeAllowed, (allowed) => {
+  if (!allowed && modal.value) permissionLost.value = true
+})
 const statusPending = ref(false)
 const editVersion = ref('')
 const roles = useQuery({
@@ -41,7 +50,7 @@ const defaults = { code: '', name: '', permissionCodes: [] as string[] }
 const form = useForm({
   defaultValues: defaults,
   onSubmit: async ({ value }) => {
-    if (blocked.value) return
+    if (blocked.value || permissionLost.value || !writeAllowed.value) return
     error.value = ''
     try {
       if (modal.value === 'create') {
@@ -79,6 +88,7 @@ const roleTitle = computed(() =>
 function begin(action: NonNullable<typeof modal.value>) {
   error.value = ''
   blocked.value = false
+  permissionLost.value = false
   const current = detail.data.value
   editVersion.value = current?.version ?? ''
   form.reset(
@@ -110,7 +120,7 @@ function refresh() {
   ])
 }
 async function changeStatus() {
-  if (blocked.value || !detail.data.value) return
+  if (blocked.value || permissionLost.value || !writeAllowed.value || !detail.data.value) return
   statusPending.value = true
   try {
     await apiRequest('put', '/auth/admin/roles/{roleId}/enabled', {
@@ -231,15 +241,21 @@ async function closeAndReload() {
           {{ t(detail.data.value?.enabled ? 'common.disabled' : 'common.enabled') }} ·
           {{ detail.data.value?.name }}
         </p>
-        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-if="permissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
+        <p v-else-if="error" role="alert">{{ error }}</p>
         <div class="flex gap-2">
-          <EverHavenButton v-if="blocked" variant="outline" @click="closeAndReload">{{
-            t('ux.write.readLatest')
-          }}</EverHavenButton>
+          <EverHavenButton
+            v-if="blocked && !permissionLost"
+            variant="outline"
+            @click="closeAndReload"
+            >{{ t('ux.write.readLatest') }}</EverHavenButton
+          >
           <EverHavenButton
             type="submit"
             :disabled="
               blocked ||
+              permissionLost ||
+              !writeAllowed ||
               pending ||
               statusPending ||
               (modal !== 'status' &&

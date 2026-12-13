@@ -1241,6 +1241,8 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             id: string;
+            loginIp: string | null;
+            loginUserAgent: string | null;
             revokedAt: string | null;
             /** @enum {string} */
             status: "ACTIVE" | "ENDED" | "EXPIRED";
@@ -1315,6 +1317,7 @@ export interface components {
         };
         "com.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Entry": {
             actorSubject: string | null;
+            actorUsername: string | null;
             details: {
                 [key: string]: unknown;
             };
@@ -1324,7 +1327,10 @@ export interface components {
             occurredAt: string;
             outcome: string;
             requestId: string | null;
+            roleLabel: string | null;
+            sessionId: string | null;
             targetId: string | null;
+            targetLabel: string | null;
             targetType: string | null;
         };
         "com.everhaven.wms.system.auth.dto.AuthSecurityAuditModels.Filter": {
@@ -1345,6 +1351,8 @@ export interface components {
         };
         "com.everhaven.wms.system.i18n.dto.DirectorySearch": {
             keyword?: string | null;
+            messageKeySearch?: boolean | null;
+            targetLocale?: string | null;
         };
         "com.everhaven.wms.system.i18n.dto.I18nManagementRequests.CreateMessage": {
             context?: string | null;
@@ -1377,6 +1385,9 @@ export interface components {
             context: string | null;
             enabled: boolean;
             messageKey: string;
+            sourceLocale: string | null;
+            sourceText: string | null;
+            targetText: string | null;
             version: string;
         };
         "com.everhaven.wms.system.i18n.dto.I18nManagementResponses.Translation": {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { apiRequest, needsReload, requestFeedback, type Payload } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -39,6 +39,15 @@ const roleId = ref('')
 const roleChange = ref<'grant' | 'revoke'>()
 const roleFeedback = ref('')
 const rolePending = ref(false)
+const permissionLost = ref(false)
+const rolePermissionLost = ref(false)
+const writeAllowed = computed(() => {
+  if (!mode.value) return false
+  if (mode.value === 'reset') return auth.can('auth:user:reset-password')
+  if (mode.value === 'enable' || mode.value === 'disable') return auth.can('auth:user:set-enabled')
+  return auth.can('auth:user:manage')
+})
+const canGrant = computed(() => auth.can('auth:role:grant'))
 const users = useQuery({
   queryKey: computed(() => ['system-users', keyword.value, status.value, page.value]),
   queryFn: ({ signal }) =>
@@ -125,7 +134,7 @@ const fields = ['displayName', 'employeeNumber', 'email', 'note'] as const
 const form = useForm({
   defaultValues: defaults,
   onSubmit: async ({ value }) => {
-    if (blocked.value) return
+    if (blocked.value || permissionLost.value || !writeAllowed.value) return
     error.value = ''
     try {
       if (mode.value === 'create') {
@@ -152,6 +161,14 @@ const form = useForm({
   },
 })
 const draft = form.useStore((state) => state.values)
+watch(writeAllowed, (allowed) => {
+  if (allowed || !mode.value) return
+  permissionLost.value = true
+  form.setFieldValue('password', '')
+})
+watch(canGrant, (allowed) => {
+  if (!allowed && roleChange.value) rolePermissionLost.value = true
+})
 const pending = form.useStore((state) => state.isSubmitting)
 const title = computed(() => t('system.account.' + (mode.value ?? 'edit')))
 
@@ -175,6 +192,7 @@ function close() {
 function open(action: NonNullable<typeof mode.value>, user?: User) {
   error.value = ''
   blocked.value = false
+  permissionLost.value = false
   form.reset(
     user
       ? {
@@ -209,7 +227,7 @@ async function readLatest() {
   blocked.value = false
 }
 async function changeStatus() {
-  if (blocked.value) return
+  if (blocked.value || permissionLost.value || !writeAllowed.value) return
   statePending.value = true
   try {
     await apiRequest('put', '/auth/admin/users/{id}/enabled', {
@@ -228,10 +246,12 @@ async function changeStatus() {
 function confirmRole(action: 'grant' | 'revoke', role?: Role) {
   if (role) roleId.value = role.id
   roleFeedback.value = ''
+  rolePermissionLost.value = false
   roleChange.value = action
 }
 async function writeRole() {
-  if (!roleChange.value || !roleDetail.data.value) return
+  if (!roleChange.value || !roleDetail.data.value || !canGrant.value || rolePermissionLost.value)
+    return
   rolePending.value = true
   roleFeedback.value = ''
   try {
@@ -460,17 +480,23 @@ async function writeRole() {
             @update:model-value="form.setFieldValue('password', $event)"
           />
         </EverHavenFormField>
-        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-if="permissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
+        <p v-else-if="error" role="alert">{{ error }}</p>
         <div class="flex gap-2">
-          <EverHavenButton v-if="blocked" variant="outline" @click="readLatest">{{
-            t('ux.write.readLatest')
-          }}</EverHavenButton>
+          <EverHavenButton
+            v-if="blocked && !permissionLost"
+            variant="outline"
+            @click="readLatest"
+            >{{ t('ux.write.readLatest') }}</EverHavenButton
+          >
           <EverHavenButton
             type="submit"
             :disabled="
               pending ||
               statePending ||
               blocked ||
+              permissionLost ||
+              !writeAllowed ||
               ((mode === 'create' || mode === 'edit') && !draft.displayName.trim()) ||
               (mode === 'create' && !draft.username.trim()) ||
               ((mode === 'create' || mode === 'reset') && !draft.password)
@@ -480,6 +506,9 @@ async function writeRole() {
           </EverHavenButton>
         </div>
       </form>
+      <template v-if="permissionLost" #footer>
+        <EverHavenButton variant="outline" @click="close">{{ t('common.close') }}</EverHavenButton>
+      </template>
     </EverHavenModal>
     <EverHavenModal
       :open="!!roleChange"
@@ -492,8 +521,12 @@ async function writeRole() {
       <div class="grid gap-3">
         <p v-if="roleChange === 'grant'">{{ t('system.role.impact') }}</p>
         <p>{{ roleDetail.data.value?.permissionCodes.join(' · ') }}</p>
-        <p v-if="roleFeedback" role="alert">{{ roleFeedback }}</p>
-        <EverHavenButton :disabled="rolePending || !roleDetail.data.value" @click="writeRole">
+        <p v-if="rolePermissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
+        <p v-else-if="roleFeedback" role="alert">{{ roleFeedback }}</p>
+        <EverHavenButton
+          :disabled="rolePending || !roleDetail.data.value || !canGrant || rolePermissionLost"
+          @click="writeRole"
+        >
           {{ t(roleChange === 'grant' ? 'system.role.grant' : 'system.role.revoke') }}
         </EverHavenButton>
       </div>

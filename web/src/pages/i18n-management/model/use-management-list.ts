@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/vue-query'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
@@ -13,6 +13,7 @@ export function useManagementList<T>(
     query: DirectoryQuery,
     signal: AbortSignal,
   ) => Promise<{ records: T[]; totalPages: number; total: number }>,
+  filter?: Ref<NonNullable<DirectoryQuery['params']>>,
 ) {
   const session = useAuthSessionStore()
   const route = useRoute()
@@ -35,7 +36,7 @@ export function useManagementList<T>(
     onCleanup(() => clearTimeout(timer))
   })
   const page = ref(1)
-  watch([keyword, defaultPageSize], () => (page.value = 1), { flush: 'sync' })
+  watch([keyword, defaultPageSize, () => filter?.value], () => (page.value = 1), { flush: 'sync' })
 
   const query = useQuery({
     queryKey: computed(
@@ -45,7 +46,7 @@ export function useManagementList<T>(
           directory,
           session.generation,
           {
-            params: { keyword: keyword.value },
+            params: { ...filter?.value, keyword: keyword.value },
             pageNo: page.value,
             pageSize: defaultPageSize.value,
           },

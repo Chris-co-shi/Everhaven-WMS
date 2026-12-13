@@ -178,12 +178,14 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".AuthAccountView")) return List.of("employeeNumber", "email", "note", "lastSuccessfulLogin");
         if (name.endsWith(".AuthPersonalAccountModels.Profile")) return List.of("employeeNumber", "email");
         if (name.endsWith(".EnterpriseProfileService.View")) return List.of("name", "shortName");
-        if (name.endsWith(".AuthManagementSessionModels.Session")) return List.of("revokedAt");
-        if (name.endsWith(".MessageSummary") || name.endsWith(".MessageDetail")) return List.of("context");
+        if (name.endsWith(".AuthManagementSessionModels.Session")) return List.of("revokedAt", "loginIp", "loginUserAgent");
+        if (name.endsWith(".MessageSummary")) return List.of("context", "sourceLocale", "sourceText", "targetText");
+        if (name.endsWith(".MessageDetail")) return List.of("context");
         if (name.endsWith(".AuthLoginAuditModels.Entry"))
             return List.of("userId", "username", "sessionId", "sourceIp", "userAgent", "requestId");
         if (name.endsWith(".AuthSecurityAuditModels.Entry"))
-            return List.of("actorSubject", "targetId", "targetType", "requestId");
+            return List.of("actorSubject", "targetId", "targetType", "requestId", "actorUsername",
+                    "targetLabel", "roleLabel", "sessionId");
         return List.of();
     }
 }

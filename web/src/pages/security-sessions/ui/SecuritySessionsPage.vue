@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@tanstack/vue-form'
 import { useQuery } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ApiError, apiRequest, requestFeedback } from '@/shared/api'
+import { ApiError, apiRequest, requestFeedback, type Payload } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } from '@/shared/ui'
@@ -29,7 +29,17 @@ const statusOptions = computed(() => [
   { value: 'ENDED', label: t('system.session.ended') },
   { value: 'EXPIRED', label: t('system.session.expired') },
 ])
-const revoke = ref<{ sessionId?: string; commandId?: string; userId: string }>()
+type Session = Payload<'post', '/auth/admin/users/{userId}/sessions/page'>['records'][number]
+const revoke = ref<{ session?: Session; commandId?: string; userId: string; account: string }>()
+const permissionLost = ref(false)
+const writeAllowed = computed(
+  () =>
+    !!revoke.value &&
+    auth.can(revoke.value.session ? 'auth:session:revoke' : 'auth:session:revoke-all'),
+)
+watch(writeAllowed, (allowed) => {
+  if (!allowed && revoke.value) permissionLost.value = true
+})
 const pendingCommand = ref<{ commandId: string; userId: string }>()
 const feedback = ref('')
 const error = ref('')
@@ -63,12 +73,12 @@ const form = useForm({
   defaultValues: { reason: '' },
   onSubmit: async ({ value }) => {
     const command = revoke.value
-    if (!command || pendingCommand.value) return
+    if (!command || pendingCommand.value || permissionLost.value || !writeAllowed.value) return
     error.value = ''
     try {
-      const result = command.sessionId
+      const result = command.session
         ? await apiRequest('post', '/auth/admin/users/{userId}/sessions/{sessionId}/revoke', {
-            path: { userId: command.userId, sessionId: command.sessionId },
+            path: { userId: command.userId, sessionId: command.session.id },
             data: value,
           })
         : await apiRequest('post', '/auth/admin/users/{userId}/sessions/revoke-all', {
@@ -99,17 +109,41 @@ function selectUser(value: string) {
   userId.value = value
   page.value = 1
 }
-function open(sessionId?: string) {
+function open(session?: Session) {
   form.reset()
+  permissionLost.value = false
   error.value = ''
   feedback.value = ''
-  revoke.value = sessionId
-    ? { userId: userId.value, sessionId }
-    : { userId: userId.value, commandId: crypto.randomUUID() }
+  const target = {
+    userId: userId.value,
+    account: matching.value.find((entry) => entry.value === userId.value)?.label ?? userId.value,
+  }
+  revoke.value = session ? { ...target, session } : { ...target, commandId: crypto.randomUUID() }
+}
+
+function loginClient(agent?: string | null) {
+  if (!agent) return t('common.unknown')
+  const browsers: [RegExp, string][] = [
+    [/Edg(?:A|iOS)?\//, 'Edge'],
+    [/OPR\//, 'Opera'],
+    [/Firefox\/|FxiOS\//, 'Firefox'],
+    [/Chrome\/|CriOS\//, 'Chrome'],
+    [/Safari\//, 'Safari'],
+  ]
+  const platforms: [RegExp, string][] = [
+    [/Android/, 'Android'],
+    [/iPad|iPhone|iPod/, 'iOS'],
+    [/Windows/, 'Windows'],
+    [/Mac OS X/, 'macOS'],
+    [/Linux/, 'Linux'],
+  ]
+  const name = browsers.find(([pattern]) => pattern.test(agent))?.[1]
+  const os = platforms.find(([pattern]) => pattern.test(agent))?.[1]
+  return [name ?? t('common.unknown'), os].filter(Boolean).join(' · ')
 }
 function time(timestamp: string | null) {
   return timestamp
-    ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(
         new Date(timestamp),
       )
     : '—'
@@ -186,6 +220,15 @@ async function checkResult() {
         {{ requestFeedback(sessionList.error.value) }}
       </p>
       <VxeTable v-else class="everhaven-data-table" :data="sessionList.data.value?.records ?? []">
+        <VxeColumn :title="t('system.session.identity')" min-width="235">
+          <template #default="{ row }">
+            <div :title="row.loginUserAgent">{{ loginClient(row.loginUserAgent) }}</div>
+            <div class="text-muted-foreground">{{ row.loginIp ?? t('common.unknown') }}</div>
+            <div class="text-muted-foreground">
+              {{ t('system.session.reference') }} {{ row.id }}
+            </div>
+          </template>
+        </VxeColumn>
         <VxeColumn :title="t('system.session.createdAt')" min-width="155">
           <template #default="{ row }">{{ time(row.createdAt) }}</template>
         </VxeColumn>
@@ -203,12 +246,9 @@ async function checkResult() {
           min-width="130"
         >
           <template #default="{ row }">
-            <EverHavenButton
-              v-if="row.status === 'ACTIVE'"
-              variant="outline"
-              @click="open(row.id)"
-              >{{ t('system.session.revoke') }}</EverHavenButton
-            >
+            <EverHavenButton v-if="row.status === 'ACTIVE'" variant="outline" @click="open(row)">{{
+              t('system.session.revoke')
+            }}</EverHavenButton>
           </template>
         </VxeColumn>
       </VxeTable>
@@ -224,15 +264,23 @@ async function checkResult() {
     </EverHavenListSurface>
     <EverHavenModal
       :open="!!revoke"
-      :title="t(revoke?.sessionId ? 'system.session.revoke' : 'system.session.revokeAll')"
-      :description="
-        matching.find((entry) => entry.value === revoke?.userId)?.label ?? revoke?.userId ?? ''
-      "
+      :title="t(revoke?.session ? 'system.session.revoke' : 'system.session.revokeAll')"
+      :description="revoke?.account ?? ''"
       :close-label="t('common.cancel')"
       :busy="busy"
       @close="revoke = undefined"
     >
       <form class="grid gap-4" @submit.prevent="form.handleSubmit">
+        <p>{{ t(revoke?.session ? 'system.session.singleimpact' : 'system.session.allimpact') }}</p>
+        <dl v-if="revoke?.session" class="grid gap-1">
+          <dt>{{ t('system.session.identity') }}</dt>
+          <dd>
+            {{ loginClient(revoke.session.loginUserAgent) }} ·
+            {{ revoke.session.loginIp ?? t('common.unknown') }}
+          </dd>
+          <dd>{{ t('system.session.reference') }} {{ revoke.session.id }}</dd>
+          <dd>{{ t('system.session.createdAt') }} {{ time(revoke.session.createdAt) }}</dd>
+        </dl>
         <EverHavenFormField id="session-reason" required :label="t('system.session.reason')">
           <EverHavenInput
             id="session-reason"
@@ -241,9 +289,13 @@ async function checkResult() {
             @update:model-value="form.setFieldValue('reason', $event)"
           />
         </EverHavenFormField>
-        <p v-if="error" role="alert">{{ error }}</p>
-        <EverHavenButton type="submit" :disabled="busy || !draft.reason.trim()">
-          {{ t(revoke?.sessionId ? 'system.session.revoke' : 'system.session.revokeAll') }}
+        <p v-if="permissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
+        <p v-else-if="error" role="alert">{{ error }}</p>
+        <EverHavenButton
+          type="submit"
+          :disabled="busy || permissionLost || !writeAllowed || !draft.reason.trim()"
+        >
+          {{ t(revoke?.session ? 'system.session.revoke' : 'system.session.revokeAll') }}
         </EverHavenButton>
       </form>
     </EverHavenModal>

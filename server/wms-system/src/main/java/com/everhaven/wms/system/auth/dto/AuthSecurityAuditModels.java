@@ -34,9 +34,14 @@ public final class AuthSecurityAuditModels {
      * @param targetId 授权操作对象 ID
      * @param requestId 请求关联标识
      * @param details 权限差异或其他白名单上下文
+     * @param actorUsername 已记录的操作者账号所对应的登录名
+     * @param targetLabel 对象当前可查询名称，缺失时保留原对象标识
+     * @param roleLabel 授撤角色的当前名称
+     * @param sessionId 指定撤销所对应的会话标识
      */
     public record Entry(String id, String eventType, String outcome, OffsetDateTime occurredAt,
                         String actorSubject, String targetType, String targetId, String requestId,
-                        Map<String, Object> details) {
+                        Map<String, Object> details, String actorUsername, String targetLabel,
+                        String roleLabel, String sessionId) {
     }
 }

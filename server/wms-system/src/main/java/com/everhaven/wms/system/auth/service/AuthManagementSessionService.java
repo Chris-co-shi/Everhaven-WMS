@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -58,8 +59,13 @@ public class AuthManagementSessionService {
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         var request = PageRequest.of((int) (query.pageNo() - 1), (int) query.pageSize(),
                 Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        var page = sessions.findSessions(userId, filter == null ? null : filter.name(), now, request)
-                .map(session -> view(session, now));
+        var rows = sessions.findSessions(userId, filter == null ? null : filter.name(), now, request);
+        var logins = new HashMap<Long, AuthAuditEventEntity>();
+        if (rows.hasContent()) {
+            events.findSessionLogins(Long.toString(userId), rows.stream().map(AuthSessionEntity::getId).toList())
+                    .forEach(event -> logins.putIfAbsent(event.getSessionId(), event));
+        }
+        var page = rows.map(session -> view(session, now, logins.get(session.getId())));
         return new PageResult<>(page.getContent(), query.pageNo(), page.getSize(),
                 page.getTotalElements(), page.getTotalPages());
     }
@@ -130,10 +136,13 @@ public class AuthManagementSessionService {
         return reason.strip();
     }
 
-    private static Session view(AuthSessionEntity row, OffsetDateTime now) {
+    private static Session view(AuthSessionEntity row, OffsetDateTime now, AuthAuditEventEntity login) {
         Status status = row.getRevokedAt() != null ? Status.ENDED
                 : row.getExpiresAt().isAfter(now) ? Status.ACTIVE : Status.EXPIRED;
-        return new Session(row.getId().toString(), row.getCreatedAt(), row.getExpiresAt(), row.getRevokedAt(), status);
+        var ip = login == null ? null : login.getSourceIp();
+        var client = login == null ? null : login.getDetails().get("userAgent");
+        return new Session(row.getId().toString(), row.getCreatedAt(), row.getExpiresAt(), row.getRevokedAt(),
+                status, ip == null ? null : ip.getHostAddress(), client instanceof String agent ? agent : null);
     }
 
     private static Revocation result(AuthAuditEventEntity event) {

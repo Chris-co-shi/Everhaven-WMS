@@ -15,6 +15,7 @@ defineProps<{
   total?: number
   busy?: boolean
   canCreate: boolean
+  searchLabel?: string
 }>()
 const emit = defineEmits<{ refresh: []; create: [event: MouseEvent] }>()
 const search = defineModel<string>('search', { required: true })
@@ -47,7 +48,8 @@ const { t } = useLocale()
       @retry="emit('refresh')"
     >
       <template #toolbar>
-        <EverHavenCrudSearch v-model="search" :label="t('common.search')" />
+        <EverHavenCrudSearch v-model="search" :label="searchLabel ?? t('common.search')" />
+        <slot name="filters" />
         <EverHavenButton
           class="ml-auto"
           variant="outline"

@@ -32,13 +32,37 @@ const canWrite = computed(() => canManageCatalog.value || session.can('i18n:tran
 const confirmingRestore = ref(false)
 const { height } = useWindowSize()
 const tableHeight = computed(() => Math.max(200, height.value - 280))
-const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
-  'messages',
-  messageApi.page,
-)
 const { locales, localeError, loadLocales } = useLocaleOptions()
 const translationLocales = computed(() =>
   [...locales.value].sort((a, b) => a.sortOrder - b.sortOrder),
+)
+const sourceLocale = computed(() => translationLocales.value.find((item) => item.defaultLocale))
+const targetSelection = ref('')
+const targetLocale = computed(
+  () =>
+    translationLocales.value.find((item) => item.localeCode === targetSelection.value) ??
+    translationLocales.value.find((item) => !item.defaultLocale && item.enabled) ??
+    sourceLocale.value ??
+    translationLocales.value[0],
+)
+const advanced = ref(false)
+const filter = computed(() => ({
+  targetLocale: targetLocale.value?.localeCode,
+  messageKeySearch: advanced.value,
+}))
+const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
+  'messages',
+  messageApi.page,
+  filter,
+)
+function localeLabel(nativeName: string, code: string) {
+  return `${nativeName} (${code})`
+}
+const languageOptions = computed(() =>
+  translationLocales.value.map((item) => ({
+    value: item.localeCode,
+    label: localeLabel(item.nativeName, item.localeCode),
+  })),
 )
 const action = ref<'create' | 'edit'>()
 const detail = ref<MessageDetail>()
@@ -108,15 +132,8 @@ function selectTranslation(code: string) {
   })
 }
 
-const defaultTranslationLocale = computed(
-  () =>
-    translationLocales.value.find((item) => item.defaultLocale)?.localeCode ??
-    translationLocales.value[0]?.localeCode ??
-    '',
-)
-
-watch(defaultTranslationLocale, (code) => {
-  if (action.value && !translation.value.localeCode) selectTranslation(code)
+watch(targetLocale, (item) => {
+  if (action.value && !translation.value.localeCode && item) selectTranslation(item.localeCode)
 })
 
 async function refresh() {
@@ -150,7 +167,7 @@ async function open(next: 'create' | 'edit', row: MessageSummary | undefined, ev
       enabled: snapshot?.enabled ?? true,
     })
     definitionErrors.value = {}
-    selectTranslation(defaultTranslationLocale.value)
+    selectTranslation(targetLocale.value?.localeCode ?? '')
     action.value = next
   } catch (cause) {
     notice.value = requestFeedback(cause)
@@ -238,7 +255,7 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     }
     detail.value = await messageApi.saveTranslation(messageKey, localeCode, text, expectedVersion)
     duplicates.value = []
-    success.value = t('ux.write.savedObject', [messageKey])
+    success.value = t('system.messages.translationsaved')
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
@@ -250,13 +267,13 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
 async function restoreStandard() {
   const record = detail.value
   const code = translation.value.localeCode
-  if (!record || !code || saving.value || blocked.value) return
+  if (!canWrite.value || !record || !code || saving.value || blocked.value) return
   saving.value = true
   feedback.value = ''
   try {
     detail.value = await messageApi.restoreTranslation(record.messageKey, code, record.version)
     selectTranslation(code)
-    success.value = t('ux.write.savedObject', [record.messageKey])
+    success.value = t('system.messages.translationsaved')
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
@@ -273,6 +290,7 @@ async function restoreStandard() {
     v-model:search="search"
     v-model:page="page"
     :title="t('navigation.messages')"
+    :search-label="t(advanced ? 'system.messages.key' : 'common.search')"
     :loading="loading"
     :error="error"
     :empty="!visible.length"
@@ -284,6 +302,18 @@ async function restoreStandard() {
     @refresh="refresh"
     @create="open('create', undefined, $event)"
   >
+    <template #filters>
+      <EverHavenSelect
+        :model-value="targetLocale?.localeCode"
+        :aria-label="t('system.messages.targetlocale')"
+        :placeholder="t('system.messages.targetlocale')"
+        :options="languageOptions"
+        @update:model-value="targetSelection = $event"
+      />
+      <EverHavenButton variant="outline" :aria-pressed="advanced" @click="advanced = !advanced">
+        {{ t('system.messages.advanced') }}
+      </EverHavenButton>
+    </template>
     <VxeTable
       class="everhaven-data-table"
       :data="visible"
@@ -291,7 +321,12 @@ async function restoreStandard() {
       show-overflow="title"
       :max-height="tableHeight"
     >
-      <VxeColumn field="messageKey" :title="t('system.messages.key')" min-width="120">
+      <VxeColumn
+        v-if="advanced"
+        field="messageKey"
+        :title="t('system.messages.key')"
+        min-width="120"
+      >
         <template #default="{ row }"
           ><span class="everhaven-table-text" tabindex="0">{{ row.messageKey }}</span></template
         >
@@ -300,6 +335,32 @@ async function restoreStandard() {
         <template #default="{ row }"
           ><span class="everhaven-table-text" tabindex="0">{{ row.context ?? '—' }}</span></template
         >
+      </VxeColumn>
+      <VxeColumn
+        field="sourceText"
+        :title="
+          sourceLocale
+            ? t('system.messages.sourcewithlocale', [sourceLocale.nativeName])
+            : t('system.messages.source')
+        "
+        min-width="180"
+      >
+        <template #default="{ row }">
+          {{ row.sourceText ?? t('system.messages.missingtext') }}
+        </template>
+      </VxeColumn>
+      <VxeColumn
+        field="targetText"
+        :title="
+          targetLocale
+            ? t('system.messages.targetwithlocale', [targetLocale.nativeName])
+            : t('system.messages.translation')
+        "
+        min-width="180"
+      >
+        <template #default="{ row }">
+          {{ row.targetText ?? t('system.messages.missingtext') }}
+        </template>
       </VxeColumn>
       <VxeColumn field="enabled" :title="t('common.enabled')" min-width="120">
         <template #default="{ row }">{{
@@ -328,85 +389,106 @@ async function restoreStandard() {
   <EverHavenModal
     :open="!!action && canWrite"
     :title="action ? t('system.messages.' + action) : ''"
-    :description="t('system.messages.keyHint')"
+    :description="detail?.context ?? ''"
     :close-label="t('common.close')"
     :trigger="modalTrigger"
     :busy="saving || checking"
     :busy-text="t('common.saving')"
     @close="close"
   >
-    <form
-      v-if="canManageCatalog"
-      class="system-fields"
-      novalidate
-      @submit.prevent="!saving && !blocked && submitWithFocus($event, definitionForm.handleSubmit)"
-    >
-      <fieldset class="system-fields" :disabled="saving">
-        <definitionForm.Field
-          v-for="name in ['messageKey', 'context'] as const"
-          :key="name"
-          :name="name"
-          v-slot="{ field }"
-        >
-          <EverHavenFormField
-            :id="'message-' + name"
-            :required="name === 'messageKey' && action === 'create'"
-            :label="t(name === 'messageKey' ? 'system.messages.key' : 'system.messages.context')"
-            :error="
-              definitionErrors[name] ||
-              (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)
-            "
-            v-slot="{ id, invalid, describedBy }"
+    <details v-if="canManageCatalog" :key="action" :open="action === 'create'">
+      <summary v-if="action === 'edit'" class="cursor-pointer">
+        {{ t('system.messages.advanced') }}
+      </summary>
+      <summary v-else class="cursor-pointer">{{ t('system.messages.key') }}</summary>
+      <form
+        class="system-fields pt-3"
+        novalidate
+        @submit.prevent="
+          !saving && !blocked && submitWithFocus($event, definitionForm.handleSubmit)
+        "
+      >
+        <fieldset class="system-fields" :disabled="saving">
+          <definitionForm.Field
+            v-for="name in ['messageKey', 'context'] as const"
+            :key="name"
+            :name="name"
+            v-slot="{ field }"
           >
-            <component
-              :is="name === 'messageKey' ? EverHavenInput : EverHavenTextarea"
-              :id="id"
-              :readonly="name === 'messageKey' && action === 'edit'"
-              :model-value="field.state.value"
-              :aria-invalid="invalid"
-              :aria-describedby="describedBy"
-              @blur="field.handleBlur"
-              @update:model-value="
-                (value: string) => {
-                  delete definitionErrors[name]
-                  field.handleChange(value)
-                }
+            <EverHavenFormField
+              :id="'message-' + name"
+              :required="name === 'messageKey' && action === 'create'"
+              :label="t(name === 'messageKey' ? 'system.messages.key' : 'system.messages.context')"
+              :error="
+                definitionErrors[name] ||
+                (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)
               "
-            />
-          </EverHavenFormField>
-        </definitionForm.Field>
-        <definitionForm.Field name="enabled" v-slot="{ field }">
-          <div class="system-flags">
-            <label
-              ><input
-                type="checkbox"
-                :checked="field.state.value"
-                @change="field.handleChange(($event.target as HTMLInputElement).checked)"
-              />{{ t('common.enabled') }}</label
+              v-slot="{ id, invalid, describedBy }"
             >
+              <component
+                :is="name === 'messageKey' ? EverHavenInput : EverHavenTextarea"
+                :id="id"
+                :readonly="name === 'messageKey' && action === 'edit'"
+                :model-value="field.state.value"
+                :aria-invalid="invalid"
+                :aria-describedby="describedBy"
+                @blur="field.handleBlur"
+                @update:model-value="
+                  (value: string) => {
+                    delete definitionErrors[name]
+                    field.handleChange(value)
+                  }
+                "
+              />
+            </EverHavenFormField>
+          </definitionForm.Field>
+          <definitionForm.Field name="enabled" v-slot="{ field }">
+            <div class="system-flags">
+              <label
+                ><input
+                  type="checkbox"
+                  :checked="field.state.value"
+                  @change="field.handleChange(($event.target as HTMLInputElement).checked)"
+                />{{ t('common.enabled') }}</label
+              >
+            </div>
+          </definitionForm.Field>
+          <div class="system-actions">
+            <EverHavenButton type="submit" :loading="saving" :disabled="blocked">{{
+              t('common.save')
+            }}</EverHavenButton>
           </div>
-        </definitionForm.Field>
-        <div class="system-actions">
-          <EverHavenButton type="submit" :loading="saving" :disabled="blocked">{{
-            t('common.save')
-          }}</EverHavenButton>
-        </div>
-      </fieldset>
-    </form>
+        </fieldset>
+      </form>
+    </details>
+    <details v-else-if="detail">
+      <summary class="cursor-pointer">{{ t('system.messages.advanced') }}</summary>
+      <p class="break-all">{{ t('system.messages.key') }} · {{ detail.messageKey }}</p>
+    </details>
     <form
       v-if="detail && action === 'edit'"
       class="system-fields border-t border-border pt-4"
       novalidate
       @submit.prevent="!saving && !blocked && submitWithFocus($event, translationForm.handleSubmit)"
     >
-      <h2 class="text-section-title font-semibold">{{ t('system.messages.translations') }}</h2>
+      <div v-if="sourceLocale" class="grid gap-1">
+        <p class="font-semibold">
+          {{ t('system.messages.sourcewithlocale', [sourceLocale.nativeName]) }}
+        </p>
+        <p class="whitespace-pre-wrap break-words">
+          {{
+            detail.translations.find((item) => item.localeCode === sourceLocale?.localeCode)
+              ?.messageText ?? t('system.messages.missingtext')
+          }}
+        </p>
+      </div>
       <p v-if="localeError" role="alert" class="text-destructive">{{ localeError }}</p>
       <p v-else-if="!translationLocales.length">{{ t('system.messages.noLocales') }}</p>
       <fieldset v-else class="system-fields" :disabled="saving">
         <translationForm.Field name="localeCode" v-slot="{ field }">
           <EverHavenFormField
             id="translation-locale"
-            :label="t('system.messages.selectLocale')"
+            :label="t('system.messages.targetlocale')"
             :error="
               translationErrors.localeCode ||
               (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)
@@ -419,12 +501,7 @@ async function restoreStandard() {
               :aria-invalid="invalid"
               :aria-describedby="describedBy"
               :disabled="saving || blocked"
-              :options="
-                translationLocales.map((option) => ({
-                  value: option.localeCode,
-                  label: `${option.nativeName} (${option.localeCode})`,
-                }))
-              "
+              :options="languageOptions"
               @update:model-value="selectTranslation"
             />
           </EverHavenFormField>
@@ -440,7 +517,7 @@ async function restoreStandard() {
             "
             v-slot="{ id, invalid, describedBy }"
           >
-            <EverHavenInput
+            <EverHavenTextarea
               :id="id"
               :model-value="field.state.value"
               :aria-invalid="invalid"
@@ -457,8 +534,12 @@ async function restoreStandard() {
         </translationForm.Field>
         <p class="text-muted-foreground">{{ t('system.messages.textHint', ['{0}']) }}</p>
         <p v-if="duplicates.length" role="status" class="text-warning">
-          {{ t('system.messages.duplicates', [duplicates.join(', ')]) }}
+          {{ t('system.messages.duplicatetranslation', [duplicates.length]) }}
         </p>
+        <details v-if="duplicates.length">
+          <summary class="cursor-pointer">{{ t('system.messages.advanced') }}</summary>
+          <p class="break-all">{{ duplicates.join(', ') }}</p>
+        </details>
         <p v-if="confirmingRestore" role="status">{{ t('system.messages.restoreImpact') }}</p>
         <div class="system-actions">
           <EverHavenButton

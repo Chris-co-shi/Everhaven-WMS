@@ -9549,6 +9549,26 @@
           "id": {
             "type": "string"
           },
+          "loginIp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loginUserAgent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revokedAt": {
             "anyOf": [
               {
@@ -9573,6 +9593,8 @@
           "createdAt",
           "expiresAt",
           "id",
+          "loginIp",
+          "loginUserAgent",
           "revokedAt",
           "status"
         ]
@@ -9917,6 +9939,16 @@
               }
             ]
           },
+          "actorUsername": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "details": {
             "type": "object",
             "additionalProperties": {}
@@ -9944,7 +9976,37 @@
               }
             ]
           },
+          "roleLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "targetId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetLabel": {
             "anyOf": [
               {
                 "type": "string"
@@ -9967,13 +10029,17 @@
         },
         "required": [
           "actorSubject",
+          "actorUsername",
           "details",
           "eventType",
           "id",
           "occurredAt",
           "outcome",
           "requestId",
+          "roleLabel",
+          "sessionId",
           "targetId",
+          "targetLabel",
           "targetType"
         ]
       },
@@ -10081,6 +10147,26 @@
         "type": "object",
         "properties": {
           "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageKeySearch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetLocale": {
             "anyOf": [
               {
                 "type": "string"
@@ -10245,6 +10331,36 @@
           "messageKey": {
             "type": "string"
           },
+          "sourceLocale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "string",
             "pattern": "^-?[0-9]+$"
@@ -10254,6 +10370,9 @@
           "context",
           "enabled",
           "messageKey",
+          "sourceLocale",
+          "sourceText",
+          "targetText",
           "version"
         ]
       },

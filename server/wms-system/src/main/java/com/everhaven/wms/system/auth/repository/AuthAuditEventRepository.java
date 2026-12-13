@@ -27,6 +27,14 @@ public interface AuthAuditEventRepository extends Repository<AuthAuditEventEntit
             """)
     List<LastLogin> findLastSuccessfulLogins(@Param("userIds") Collection<String> userIds);
 
+    @Query("""
+            select event from AuthAuditEventEntity event
+            where event.eventType = 'LOGIN_SUCCESS' and event.targetType = 'USER'
+              and event.targetId = :userId and event.sessionId in :sessionIds
+            order by event.occurredAt desc, event.id desc
+            """)
+    List<AuthAuditEventEntity> findSessionLogins(@Param("userId") String userId, @Param("sessionIds") Collection<Long> sessionIds);
+
     /** 单个账号的最近成功登录摘要，供用户列表与详情显示。 */
     interface LastLogin {
         String getUserId();
