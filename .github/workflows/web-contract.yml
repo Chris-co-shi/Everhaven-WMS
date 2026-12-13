@@ -268,7 +268,7 @@ jobs:
           echo "OpenAPI 兼容性已比较，基线 \`$BASE_SHA\`。" >> "$GITHUB_STEP_SUMMARY"
       - name: 保存 OpenAPI 兼容性原始报告
         if: always()
-        uses: actions/upload-artifact@ea165f8d65e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: wms-openapi-compatibility
           path: ${{ runner.temp }}/oasdiff.json
