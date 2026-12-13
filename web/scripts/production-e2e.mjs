@@ -374,6 +374,26 @@ try {
   )
   await page.screenshot({ path: uxEvidence + '/U3/messages-en-1920.png' })
   await page.setViewportSize({ width: 1366, height: 768 })
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Source text/ })
+    .waitFor()
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Translation ·/ })
+    .waitFor()
+  assert.equal(
+    await page
+      .locator('.vxe-header--column')
+      .filter({ hasText: /^Message key$/i })
+      .count(),
+    0,
+  )
+  await page.getByRole('button', { name: 'Technical details', exact: true }).click()
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Message key$/i })
+    .waitFor()
   const messageRows = page.locator('.vxe-body--row')
   const firstKey = (await messageRows.first().locator('td').first().innerText()).trim()
   await success(
@@ -487,7 +507,11 @@ try {
   await page.screenshot({ path: evidence + '/system-s1/account.png' })
   await page.goto(pageUrl('/system/audit'))
   await page.getByRole('heading', { name: '管理审计', exact: true }).waitFor()
-  await page.getByText('ENTERPRISE_PROFILE_UPDATED', { exact: true }).waitFor()
+  const enterpriseEvent = page.locator('.vxe-body--row').filter({ hasText: '修改企业档案' })
+  await enterpriseEvent.getByText('修改企业档案', { exact: true }).waitFor()
+  await enterpriseEvent.getByText('成功', { exact: true }).waitFor()
+  await enterpriseEvent.getByText('诊断信息', { exact: true }).click()
+  await enterpriseEvent.getByText(/ENTERPRISE_PROFILE_UPDATED/).waitFor()
   await page.screenshot({ path: evidence + '/system-s1/audit.png' })
   for (const [method, route] of [
     ['GET', '/auth/admin/menus'],
