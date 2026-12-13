@@ -94,20 +94,9 @@ jobs:
           echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum -c -
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
-      - name: 初始化临时 PostgreSQL
-        env:
-          PGPASSWORD: isolated-ci
-          PGHOST: 127.0.0.1
-          PGUSER: wms_test
-          PGDATABASE: wms_contract
-        run: |
-          bash server/scripts/apply-sql.sh initial V20261211_01
-          psql -X --no-password -v ON_ERROR_STOP=1 -f server/scripts/verify-u2-navigation.sql
-          bash server/scripts/apply-sql.sh V20261211_01 latest
-          bash server/scripts/apply-sql.sh V20261211_01 latest
       - name: Maven 回归、真实 HTTP 契约与生产打包
         env:
-          WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract
+          WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract?currentSchema=wms
           WMS_AUTH_TEST_JDBC_USER: wms_test
           WMS_AUTH_TEST_JDBC_PASSWORD: isolated-ci
           GITHUB_ACTOR: ${{ github.actor }}

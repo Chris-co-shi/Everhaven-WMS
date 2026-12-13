@@ -14,6 +14,8 @@ import com.everhaven.wms.system.auth.service.AuthAccountService;
 import com.everhaven.wms.system.auth.service.AuthAdministratorProvisioning;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.servers.Server;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +64,17 @@ import static org.junit.jupiter.api.Assertions.*;
 })
 @EnabledIfEnvironmentVariable(named = "WMS_AUTH_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
 class WebContractTest {
+
+    @BeforeAll
+    static void disableSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        // 恢复场景需要没有预置管理员可用，隔离库中只暂时停用这条种子账号。
+        jdbc.update("update auth_user set enabled = false where username = 'admin'");
+    }
+
+    @AfterAll
+    static void restoreSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        jdbc.update("update auth_user set enabled = true where username = 'admin'");
+    }
     /** 只在契约测试中开放文档读取，业务路由仍通过应用过滤链。 */
     @TestConfiguration(proxyBeanMethods = false)
     static class ExportConfiguration {

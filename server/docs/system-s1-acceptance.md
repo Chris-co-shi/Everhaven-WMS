@@ -73,7 +73,7 @@
 
 ## 文件清单
 
-以下为相对于当前 HEAD 的完整文件清单。截图位于本地 web/test-results/production-e2e/system-s1，包含用户、角色、会话、审计、个人账户和企业档案。
+以下为 SYS-S1 验收时的历史文件清单。旧 SQL 和手工执行器可在 Flyway 接入前的提交 `630bb2e` 中查阅。截图位于本地 web/test-results/production-e2e/system-s1，包含用户、角色、会话、审计、个人账户和企业档案。
 
 <details><summary>修改 62 个文件</summary>
 

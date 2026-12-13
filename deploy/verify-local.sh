@@ -52,7 +52,6 @@ trap cleanup EXIT
 
 createdb "$PGDATABASE"
 db_created=true
-bash server/scripts/apply-sql.sh > "$scratch/sql.log"
 mkdir -p "$scratch/site/current" "$scratch/site/shared/assets"
 cp -R web/dist/assets/. "$scratch/site/shared/assets/"
 cp web/dist/index.html web/dist/favicon.ico "$scratch/site/current/"
@@ -92,29 +91,16 @@ NGINX
 nginx_started=true
 
 export SPRING_PROFILES_ACTIVE=prod
-export POSTGRES_URL="jdbc:postgresql://127.0.0.1:$PGPORT/$PGDATABASE?currentSchema=public&connectTimeout=5"
+export POSTGRES_URL="jdbc:postgresql://127.0.0.1:$PGPORT/$PGDATABASE?currentSchema=wms&connectTimeout=5"
 export POSTGRES_USERNAME=$PGUSER POSTGRES_PASSWORD=$PGPASSWORD
 export WMS_ID_WORKER_ID=1 WMS_ID_DATA_CENTER_ID=0 WMS_JWT_SECRET
 WMS_JWT_SECRET=$(openssl rand -base64 32)
-export WMS_BOOTSTRAP_ADMIN_USERNAME=wms_e2e_admin WMS_BOOTSTRAP_ADMIN_DISPLAY_NAME='WMS E2E Admin'
-export WMS_BOOTSTRAP_ADMIN_TEMPORARY_PASSWORD="Aa7!$(openssl rand -hex 16)"
-java -jar "$jar" --spring.main.web-application-type=none --wms.auth.provision-admin=true \
-  > "$scratch/provision.log" 2>&1
-WMS_E2E_ADMIN_USERNAME=$WMS_BOOTSTRAP_ADMIN_USERNAME
-temporary=$WMS_BOOTSTRAP_ADMIN_TEMPORARY_PASSWORD
-unset WMS_BOOTSTRAP_ADMIN_USERNAME WMS_BOOTSTRAP_ADMIN_TEMPORARY_PASSWORD WMS_BOOTSTRAP_ADMIN_DISPLAY_NAME
-
 java -jar "$jar" > "$scratch/application.log" 2>&1 &
 app_pid=$!
 curl --noproxy '*' -fs --retry 25 --retry-connrefused --retry-delay 1 --max-time 3 \
   "http://127.0.0.1:$WMS_MANAGEMENT_PORT/actuator/health/readiness"
 
 export WMS_E2E_ORIGIN="https://localhost:$https_port" WMS_E2E_SELF_SIGNED=yes
-export WMS_E2E_ADMIN_USERNAME WMS_E2E_ADMIN_PASSWORD="Aa7!$(openssl rand -hex 16)"
-curl --noproxy '*' -fsS --cacert "$scratch/tls.crt" -H 'Content-Type: application/json' \
-  --data-binary @- "$WMS_E2E_ORIGIN/api/auth/password/complete" > /dev/null <<JSON
-{"username":"$WMS_E2E_ADMIN_USERNAME","temporaryPassword":"$temporary","newPassword":"$WMS_E2E_ADMIN_PASSWORD"}
-JSON
-unset temporary
+export WMS_E2E_ADMIN_USERNAME=admin WMS_E2E_ADMIN_PASSWORD=admin
 cd "$repo/web"
 pnpm test:e2e

@@ -17,7 +17,7 @@ import java.util.Objects;
 @Table(name = "system_enterprise_profile")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class EnterpriseProfile {
-    static final long ID = -4500;
+    static final long ID = 2132015332905185433L;
 
     @Id
     private Long id;

@@ -31,7 +31,7 @@
 
 ### 2. 高优先级 · 数据库有密码默认值，首位管理员缺少可核验的生产交付流程
 
-受版本控制的应用配置为数据库连接和密码提供了默认值。漏配凭据时，应用会尝试用默认配置连接。JWT 签名密钥已要求从配置注入并检查长度。认证迁移初始化了系统管理角色和权限，本次未发现生产首位管理员的一次性开通或恢复流程。Postman 集合里的管理员密码变量为空。此前约定的本地 `admin/admin` 是否存在于任何实际环境，本次没有登录或查询验证。[数据源配置](../wms-bootstrap/src/main/resources/application.yml#L15) · [JWT 密钥装配](../wms-bootstrap/src/main/java/com/everhaven/wms/config/SecurityConfig.java#L63) · [管理角色迁移](../wms-system/src/main/resources/db/migration/V20261207_03__create_auth_admin_rbac_and_audit.sql#L112)
+受版本控制的应用配置为数据库连接和密码提供了默认值。漏配凭据时，应用会尝试用默认配置连接。JWT 签名密钥已要求从配置注入并检查长度。认证迁移初始化了系统管理角色和权限，本次未发现生产首位管理员的一次性开通或恢复流程。Postman 集合里的管理员密码变量为空。此前约定的本地 `admin/admin` 是否存在于任何实际环境，本次没有登录或查询验证。[数据源配置](../wms-bootstrap/src/main/resources/application.yml#L15) · [JWT 密钥装配](../wms-bootstrap/src/main/java/com/everhaven/wms/config/SecurityConfig.java#L63) · 管理角色迁移（历史 SQL `V20261207_03__create_auth_admin_rbac_and_audit.sql`）
 
 **处理与验收**　部署环境必须显式提供数据库凭据，缺失时启动失败。若任何环境曾复用仓库默认密码，应在数据库端轮换。首位管理员通过一次性秘密开通，建立具名管理账号后撤销临时凭据，并具备可审计的恢复途径。部署验收还应确认外部入口强制 HTTPS、运行账号只拥有所需数据库权限，以及反向代理后记录的来源 IP 是否符合审计要求。当前登录审计读取 Servlet 的 remoteAddr。[登录来源采集](../wms-system/src/main/java/com/everhaven/wms/system/auth/controller/AuthController.java#L44) · [Keycloak 临时管理员与恢复](https://www.keycloak.org/server/bootstrap-admin-recovery)
 
@@ -55,7 +55,7 @@
 
 ### 6. 运营阶段 · 登录历史能回查，权限变更明细和保留策略还需补齐
 
-登录历史已保存登录名快照、时间、结果、来源和 requestId，且独立于会话。账号可共用时，记录能识别账号或会话，具体自然人归属依赖具名账号管理。角色更新只记 `ROLE_UPDATED` 和角色 ID，无法从该事件还原具体增加、移除了哪些权限。请求日志有 401/403 状态，管理员登录历史查询只涵盖登录、失败和退出。仓库中未找到过期会话的批量清理或审计归档任务。[角色更新事件](../wms-system/src/main/java/com/everhaven/wms/system/auth/service/AuthRoleService.java#L84) · [审计事件字段](../wms-system/src/main/java/com/everhaven/wms/system/auth/entity/AuthAuditEventEntity.java#L68) · [登录历史迁移](../wms-system/src/main/resources/db/migration/V20261209_01__add_auth_login_history.sql#L1) · [访问日志](../wms-bootstrap/src/main/java/com/everhaven/wms/web/RequestCorrelationFilter.java#L35)
+登录历史已保存登录名快照、时间、结果、来源和 requestId，且独立于会话。账号可共用时，记录能识别账号或会话，具体自然人归属依赖具名账号管理。角色更新只记 `ROLE_UPDATED` 和角色 ID，无法从该事件还原具体增加、移除了哪些权限。请求日志有 401/403 状态，管理员登录历史查询只涵盖登录、失败和退出。仓库中未找到过期会话的批量清理或审计归档任务。[角色更新事件](../wms-system/src/main/java/com/everhaven/wms/system/auth/service/AuthRoleService.java#L84) · [审计事件字段](../wms-system/src/main/java/com/everhaven/wms/system/auth/entity/AuthAuditEventEntity.java#L68) · 登录历史迁移（历史 SQL `V20261209_01__add_auth_login_history.sql`） · [访问日志](../wms-bootstrap/src/main/java/com/everhaven/wms/web/RequestCorrelationFilter.java#L35)
 
 **处理与验收**　对授权变更记录操作者、目标和权限差异，给需追查的管理拒绝记录动作与结果。会话按失效时间分批清理，审计按业务追溯窗口单独保留，限制写入、归档和查询权限。以“清理会话后仍可查询两个月前某天的登录与权限变更”为验收场景，归档数据也要验证能读回。[Keycloak 登录与管理事件](https://www.keycloak.org/docs/latest/server_admin/index.html#configuring-auditing-to-track-events)
 
@@ -64,7 +64,7 @@
 1. **下一轮先处理现有暴露面。** 收紧三组业务写入口，移除数据库密码默认值，明确生产管理员开通与恢复。业务权限随功能发布，现阶段只维护已投入使用的权限项。
 2. **真实用户试运行前完成账号生命周期。** 接入登录失败保护，打通临时凭据改密和续登，联测撤销与并发。部署时验证 TLS 和密钥管理。现有 HS256 单密钥配置意味着直接换钥会使旧签名令牌失效，应确定是计划内重新登录还是需要新旧密钥过渡。
 3. **具备审计追溯要求时落地保留与回查。** 用户提出的两个月是最低验收场景，实际保留期限由业务确定。运维侧另需核验备份恢复、登录异常告警及发布依赖的漏洞扫描结果。
-4. **组织模型稳定后再引入数据权限。** 角色及权限表已预留 WAREHOUSE 作用域，当前授予关系和权限查询只处理 GLOBAL。未来先明确用户可访问的仓库，再把范围一致地用于列表、详情及写入。菜单可复用动作权限做展示。Redis 的引入以会话查询的实测负载为依据。管理员若需从公网操作，再结合入口暴露程度评估 MFA。[当前授予约束](../wms-system/src/main/resources/db/migration/V20261207_03__create_auth_admin_rbac_and_audit.sql#L58) · [ERPNext 用户数据范围](https://docs.frappe.io/erpnext/user-permissions)
+4. **组织模型稳定后再引入数据权限。** 角色及权限表已预留 WAREHOUSE 作用域，当前授予关系和权限查询只处理 GLOBAL。未来先明确用户可访问的仓库，再把范围一致地用于列表、详情及写入。菜单可复用动作权限做展示。Redis 的引入以会话查询的实测负载为依据。管理员若需从公网操作，再结合入口暴露程度评估 MFA。当前授予约束（历史 SQL `V20261207_03__create_auth_admin_rbac_and_audit.sql`） · [ERPNext 用户数据范围](https://docs.frappe.io/erpnext/user-permissions)
 
 ## 本次验证与边界
 

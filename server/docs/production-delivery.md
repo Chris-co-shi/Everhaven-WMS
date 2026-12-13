@@ -28,20 +28,15 @@ mvn -B -ntp -s server/.mvn/framework-settings.xml -f server/pom.xml \
 
 ## PostgreSQL 初始化和升级
 
-迁移连接使用维护者账户和显式目标。令 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER`、`PGOPTIONS='-c search_path=wms'` 指向目标，由 `PGPASSFILE` （权限 0600）或受控服务配置提供凭据。事先创建目标库和 schema，并让迁移角色拥有 schema。运行角色只需要连接数据库、使用 schema、读写 WMS 表及访问所需序列。以下命令中的数据库名和角色名按目标环境替换。
+启动前创建 PostgreSQL 数据库并配置 `POSTGRES_URL`。该 URL 的 `currentSchema` 须与 `POSTGRES_SCHEMA` 一致，默认 schema 为 `wms`。如果迁移角色无权创建 schema，先创建空 schema 并授权该角色管理其中的对象。Flyway 默认复用应用数据源。分离迁移角色与运行角色时，通过受控环境变量提供 `SPRING_FLYWAY_USER` 和 `SPRING_FLYWAY_PASSWORD`，并维护新对象的运行角色权限。
 
-```sql
-GRANT CONNECT ON DATABASE wms TO wms_runtime;
-GRANT USAGE ON SCHEMA wms TO wms_runtime;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA wms TO wms_runtime;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA wms TO wms_runtime;
-```
+首次接入 Flyway 指向空 schema。已用历史脚本初始化、且没有 Flyway 历史表的非空 schema 会使启动失败。对需保留数据的环境，切换前须另行制定并验证数据接入方案。
 
-在初次迁移后、每次增加对象后重新核对运行账号授权。新库执行 `bash server/scripts/apply-sql.sh initial`。脚本显式维护 18 项清单，按版本初始化 I18n、Auth/RBAC、主数据、菜单、Preferences、UI 文案、唯一约束。历史 `V20261210_04__init_admin.sql` 专供开发联调。生产首位管理员按 [安全上线与运维](security-operations.md#首位管理员开通与恢复) 开通，同源 HTTP 路径为 `/api/auth/password/complete`。
+启动 JAR 后，Flyway 依次应用 [系统基线](../wms-system/src/main/resources/db/migration/system/V1__initialize_system.sql)和[主数据基线](../wms-masterdata/src/main/resources/db/migration/masterdata/V2__initialize_masterdata.sql)。成功版本写入目标 schema 的 `flyway_schema_history`，随后 Hibernate 校验表结构。后续变更在所属模块目录添加全局递增且唯一的 `V3__描述.sql` 等版本。发布前备份并核对待执行版本。迁移失败时，应用停止启动，当前 PostgreSQL 事务回滚，先前成功版本保留。
 
-升级先停止写入、备份，再用发布记录中**已提交的最后版本**执行增量，例如 `bash server/scripts/apply-sql.sh V20261210_05`。脚本按单文件事务运行，带事务的历史脚本保留原边界。任一脚本失败即停止，当前文件回滚。前面已提交的文件仍有效，按最后一条“已提交”记录核对后续跑。全量清单按一次性执行管理。单个脚本的幂等条件以该文件为准，遇部分升级优先核对结构与数据。
+本次开发基线统一使用 Snowflake 预置 ID。已运行旧版 `V1` 的开发环境需指向新的空 schema，Flyway 会按校验和识别旧基线。
 
-从阶段 5 之前升级时，先查 `SELECT code,count(*) FROM wms.uom_category GROUP BY code HAVING count(*) > 1;`（表已存在时）。新增唯一约束会因历史重复编码回滚。重复数据由维护人员结合业务修正后续跑。SQL 完成后再启动 JAR，由 Hibernate 校验结构。
+空库随应用启动初始化固定管理员 `admin`，初始登录及恢复命令见[安全上线与运维](security-operations.md#首位管理员开通与恢复)。
 
 ## Nginx、JAR 与原子发布
 
@@ -76,7 +71,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA wms TO wms_runtime;
 3. 入口异常用 Nginx 请求日志定位状态、上游耗时和 Request ID，再用 `journalctl -u everhaven-wms --since '-15 min'` 查应用。请求日志不含查询串。限制日志目录读取权限。若代理报 502/504，核对回环端口、进程、连接池及数据库可达性。JPA 启动失败优先检查 SQL 版本、角色授权及 schema。认证失败查已有授权/登录审计，技术失败使用 Request ID。前端控制台只记录诊断分类、版本、联网标志和可校验的 Request ID。
 4. 回退应用时，将 `current.next` 指向兼容的前版目录后原子替换 `current`，重启并检查 readiness、版本和页面。若旧 JAR 与新 schema 不兼容，按数据库恢复流程切换，评估备份点后的写入损失。
 
-隔离端到端验收需要本机 PostgreSQL、可创建临时库的专用账号、Nginx 和 Playwright。构建上述产物后执行 `cd web && pnpm exec playwright install chromium`，回到根目录并设置 `WMS_E2E_ISOLATED=yes`、`PGHOST=127.0.0.1`、`PGPORT`、`PGUSER`、`PGPASSWORD`，运行 `bash deploy/verify-local.sh`。本机 Chrome 设置 `WMS_E2E_CHROME_CHANNEL=chrome`。其他 Nginx 安装提供 `WMS_E2E_NGINX_BIN` 和 `WMS_E2E_NGINX_MIME_TYPES`。端口冲突时可设 `WMS_E2E_APP_PORT`、`WMS_E2E_MANAGEMENT_PORT`、`WMS_E2E_HTTP_PORT`、`WMS_E2E_HTTPS_PORT`。默认端口为 1900、1901、19080、19443。
+隔离端到端验收需要本机 PostgreSQL、可创建临时库的专用账号、Nginx 和 Playwright。构建上述产物后执行 `cd web && pnpm exec playwright install chromium`，回到根目录并设置 `WMS_E2E_ISOLATED=yes`、`PGHOST=127.0.0.1`、`PGPORT`、`PGUSER`、`PGPASSWORD`，运行 `bash deploy/verify-local.sh`。验收在临时数据库使用基线的 `admin / admin` 登录。本机 Chrome 设置 `WMS_E2E_CHROME_CHANNEL=chrome`。其他 Nginx 安装提供 `WMS_E2E_NGINX_BIN` 和 `WMS_E2E_NGINX_MIME_TYPES`。端口冲突时可设 `WMS_E2E_APP_PORT`、`WMS_E2E_MANAGEMENT_PORT`、`WMS_E2E_HTTP_PORT`、`WMS_E2E_HTTPS_PORT`。默认端口为 1900、1901、19080、19443。
 
 ## 备份与恢复
 

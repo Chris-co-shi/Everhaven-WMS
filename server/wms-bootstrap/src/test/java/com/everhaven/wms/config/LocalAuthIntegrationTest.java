@@ -18,7 +18,9 @@ import com.everhaven.wms.system.i18n.service.LocaleManagementService;
 import com.everhaven.wms.web.RequestCorrelationFilter;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -105,6 +107,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "WMS_AUTH_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
 class LocalAuthIntegrationTest {
+
+    @BeforeAll
+    static void disableSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        // 恢复场景需要没有预置管理员可用，隔离库中只暂时停用这条种子账号。
+        jdbc.update("update auth_user set enabled = false where username = 'admin'");
+    }
+
+    @AfterAll
+    static void restoreSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        jdbc.update("update auth_user set enabled = true where username = 'admin'");
+    }
 
     private static final long USER_ID = 860001L;
     private static final String USERNAME = "auth-test-operator";
@@ -799,7 +812,12 @@ class LocalAuthIntegrationTest {
     void provisionsOnlyWhenNoUsableAdministratorRemains() throws Exception {
         String first = "bootstrap-" + UUID.randomUUID();
         String second = "recovery-" + UUID.randomUUID();
-        assertEquals(0L, jdbc.queryForObject("select count(*) from auth_user_role where role_id = -1", Long.class));
+        assertEquals(0L, jdbc.queryForObject("""
+                select count(*) from auth_user_role assignment
+                join auth_user account on account.id = assignment.user_id
+                join auth_role role on role.id = assignment.role_id
+                where account.enabled and role.code = 'SYSTEM_ADMIN' and role.scope = 'GLOBAL'
+                """, Long.class));
         try {
             administrators.provision(first, "首位管理员", PASSWORD, 1440);
             assertThrows(IllegalStateException.class,
@@ -900,8 +918,10 @@ class LocalAuthIntegrationTest {
         long secondId = Long.parseLong(second.id());
         try {
             // 两名存量管理员用于并发断言，关系属于隔离测试夹具。
-            seedManagementGrant(firstId, -1L);
-            seedManagementGrant(secondId, -1L);
+            long administratorRole = jdbc.queryForObject(
+                    "select id from auth_role where code = 'SYSTEM_ADMIN' and scope = 'GLOBAL'", Long.class);
+            seedManagementGrant(firstId, administratorRole);
+            seedManagementGrant(secondId, administratorRole);
             login(first.username(), PASSWORD);
             login(second.username(), PASSWORD);
             var start = new CyclicBarrier(2);
@@ -932,7 +952,8 @@ class LocalAuthIntegrationTest {
                 insert into auth_role_permission (role_id, permission_id, scope)
                 select ?, p.id, p.scope from auth_role_permission r
                 join auth_permission p on p.id = r.permission_id and p.scope = r.scope
-                where r.role_id = -1 and p.code like ?
+                join auth_role admin on admin.id = r.role_id and admin.scope = r.scope
+                where admin.code = 'SYSTEM_ADMIN' and admin.scope = 'GLOBAL' and p.code like ?
                 """, id, permissionPrefix);
     }
 
