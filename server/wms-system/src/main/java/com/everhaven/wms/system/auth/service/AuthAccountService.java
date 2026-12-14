@@ -3,6 +3,7 @@ package com.everhaven.wms.system.auth.service;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
+import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.system.auth.dto.AuthAccountPageParams;
 import com.everhaven.wms.system.auth.dto.AuthAccountView;
 import com.everhaven.wms.system.auth.dto.AuthPersonalAccountModels.Profile;
@@ -16,7 +17,6 @@ import com.everhaven.wms.system.auth.repository.AuthUserRepository;
 import com.everhaven.wms.system.auth.repository.AuthUserRoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -76,15 +76,15 @@ public class AuthAccountService {
                                           String actor, String employeeNumber, String email, String note) {
         String normalizedUsername = AuthUserEntity.normalizeUsername(username);
         if (normalizedUsername.isEmpty() || normalizedUsername.length() > AuthUserEntity.USERNAME_MAX_LENGTH) {
-            throw new WmsException(INVALID_ACCOUNT_INPUT);
+            throw new WmsFieldException(INVALID_ACCOUNT_INPUT, "username");
         }
-        String name = requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH);
-        String operator = requiredText(actor, 128);
+        String name = requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH, "displayName");
+        String operator = requiredText(actor, 128, "actor");
         String passwordHash = encode(password);
         var now = now();
         var account = AuthUserEntity.create(normalizedUsername, name, passwordHash, temporary, now, operator);
-        account.updateProfile(name, optionalText(employeeNumber, 64), optionalEmail(email),
-                optionalText(note, 1000), now, operator);
+        account.updateProfile(name, optionalText(employeeNumber, 64, "employeeNumber"), optionalEmail(email),
+                optionalText(note, 1000, "note"), now, operator);
         users.save(account);
         record("ACCOUNT_CREATED", account.getId(), operator, now);
         return view(account);
@@ -102,7 +102,7 @@ public class AuthAccountService {
             throw invalidCredentials();
         }
         if (temporaryPassword.equals(newPassword)) {
-            throw new WmsException(INVALID_ACCOUNT_INPUT);
+            throw new WmsFieldException(INVALID_ACCOUNT_INPUT, "newPassword");
         }
         String operator = user.getId().toString();
         user.resetPassword(encode(newPassword), false, now, operator);
@@ -126,7 +126,7 @@ public class AuthAccountService {
         Boolean enabled = params == null ? null : params.enabled();
         String profileKeyword = AuthUserEntity.normalizeUsername(params == null ? null : params.keyword());
         Boolean mustChangePassword = params == null ? null : params.mustChangePassword();
-        var request = PageRequest.of((int) (query.pageNo() - 1), (int) query.pageSize(), Sort.by("username", "id"));
+        var request = PageRequest.of((int) (query.pageNo() - 1), (int) query.pageSize());
         var page = users.search(keyword.isEmpty() ? null : keyword, enabled,
                 profileKeyword.isEmpty() ? null : profileKeyword, mustChangePassword, request);
         return new PageResult<>(detailedViews(page.getContent()), query.pageNo(), page.getSize(),
@@ -135,8 +135,8 @@ public class AuthAccountService {
 
     @Transactional
     public AuthAccountView updateDisplayName(Long userId, String displayName, String actor) {
-        String name = requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH);
-        String operator = requiredText(actor, 128);
+        String name = requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH, "displayName");
+        String operator = requiredText(actor, 128, "actor");
         var account = lockAccount(userId);
         var now = now();
         if (account.updateDisplayName(name, now, operator)) {
@@ -151,8 +151,8 @@ public class AuthAccountService {
         var account = lockAccount(userId);
         requireVersion(account, expectedVersion);
         var now = now();
-        if (account.updateProfile(requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH),
-                optionalText(employeeNumber, 64), optionalEmail(email), optionalText(note, 1000), now, actor)) {
+        if (account.updateProfile(requiredText(displayName, AuthUserEntity.DISPLAY_NAME_MAX_LENGTH, "displayName"),
+                optionalText(employeeNumber, 64, "employeeNumber"), optionalEmail(email), optionalText(note, 1000, "note"), now, actor)) {
             managementAudit.recordManagementSuccess("ACCOUNT_PROFILE_UPDATED", "USER", userId, actor, now,
                     Map.of("version", Long.toString(account.getVersion())));
         }
@@ -183,10 +183,10 @@ public class AuthAccountService {
         var account = lockAccount(userId);
         if (!account.canSignIn() || currentPassword == null || currentPassword.length() > 1024
                 || !passwords.matches(currentPassword, account.getCredential().getPasswordHash())) {
-            throw new WmsException(INCORRECT_CURRENT_PASSWORD);
+            throw new WmsFieldException(INCORRECT_CURRENT_PASSWORD, "currentPassword");
         }
         if (currentPassword.equals(newPassword)) {
-            throw new WmsException(INVALID_ACCOUNT_INPUT);
+            throw new WmsFieldException(INVALID_ACCOUNT_INPUT, "newPassword");
         }
         var now = now();
         String actor = Long.toString(userId);
@@ -200,7 +200,7 @@ public class AuthAccountService {
         if (enabled == null) {
             throw new WmsException(INVALID_ACCOUNT_INPUT);
         }
-        String operator = requiredText(actor, 128);
+        String operator = requiredText(actor, 128, "actor");
         boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var account = lockAccount(userId);
         administratorGuard.protectSystemAdministratorAccount(userId, operator);
@@ -219,7 +219,7 @@ public class AuthAccountService {
 
     @Transactional
     public void resetPassword(Long userId, String newPassword, boolean mustChangePassword, String actor) {
-        String operator = requiredText(actor, 128);
+        String operator = requiredText(actor, 128, "actor");
         String passwordHash = encode(newPassword);
         boolean hadAdministrator = administratorGuard.lockAndHasAdministrator();
         var account = lockAccount(userId);
@@ -247,10 +247,10 @@ public class AuthAccountService {
         return passwords.encode(password);
     }
 
-    private static String requiredText(String value, int maxLength) {
+    private static String requiredText(String value, int maxLength, String field) {
         String normalized = value == null ? "" : value.strip();
         if (normalized.isEmpty() || normalized.length() > maxLength) {
-            throw new WmsException(INVALID_ACCOUNT_INPUT);
+            throw new WmsFieldException(INVALID_ACCOUNT_INPUT, field);
         }
         return normalized;
     }
@@ -264,17 +264,17 @@ public class AuthAccountService {
         }
     }
 
-    private static String optionalText(String value, int limit) {
+    private static String optionalText(String value, int limit, String field) {
         if (value == null || value.isBlank()) {
             return null;
         }
-        return requiredText(value, limit);
+        return requiredText(value, limit, field);
     }
 
     private static String optionalEmail(String value) {
-        String email = optionalText(value, 254);
+        String email = optionalText(value, 254, "email");
         if (email != null && !email.matches("[^@\\s]+@[^@\\s]+")) {
-            throw new WmsException(INVALID_ACCOUNT_INPUT);
+            throw new WmsFieldException(INVALID_ACCOUNT_INPUT, "email");
         }
         return email;
     }

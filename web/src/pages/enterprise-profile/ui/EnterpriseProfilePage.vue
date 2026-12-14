@@ -2,10 +2,10 @@
 import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { apiRequest, needsReload, requestFeedback } from '@/shared/api'
+import { apiRequest, formFeedback, needsReload, requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { EverHavenButton, EverHavenFormField, EverHavenInput } from '@/shared/ui'
+import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { EverHavenManagementHeader, EverHavenSuccessToast } from '@/shared/ui/management'
 
 const { t } = useLocale()
@@ -18,6 +18,8 @@ const query = useQuery({
 })
 const writeAllowed = computed(() => session.can('system:enterprise:write'))
 const blocked = ref(false)
+const fields = ['name', 'shortName'] as const
+const fieldErrors = ref<Partial<Record<(typeof fields)[number], string>>>({})
 const message = ref('')
 const success = ref('')
 const form = useForm({
@@ -26,6 +28,7 @@ const form = useForm({
     const current = query.data.value
     if (!current || !writeAllowed.value || blocked.value) return
     message.value = ''
+    fieldErrors.value = {}
     success.value = ''
     try {
       const saved = await apiRequest('put', '/system/enterprise', {
@@ -39,12 +42,18 @@ const form = useForm({
       form.reset({ name: saved.name ?? '', shortName: saved.shortName ?? '' })
       success.value = t('system.account.saved')
     } catch (cause) {
-      message.value = requestFeedback(cause, true)
+      const feedback = formFeedback(cause, fields)
+      fieldErrors.value = feedback.fieldErrors
+      message.value = feedback.message
       blocked.value = needsReload(cause)
     }
   },
 })
-const fields = ['name', 'shortName'] as const
+function updateField(field: (typeof fields)[number], value: string) {
+  form.setFieldValue(field, value)
+  delete fieldErrors.value[field]
+}
+
 const draft = form.useStore((state) => state.values)
 const pending = form.useStore((state) => state.isSubmitting)
 const dirty = form.useStore((state) => state.isDirty)
@@ -75,7 +84,7 @@ async function acknowledgeLatest() {
     <form
       v-else
       class="grid gap-4 rounded-lg border bg-card p-5"
-      @submit.prevent="form.handleSubmit"
+      @submit.prevent="submitWithFocus($event, form.handleSubmit)"
     >
       <p v-if="!query.data.value?.name" class="text-muted-foreground">
         {{ query.data.value?.displayName }}
@@ -86,16 +95,20 @@ async function acknowledgeLatest() {
         :key="field"
         :label="t('system.enterprise.' + field)"
         :required="field === 'name'"
+        :error="fieldErrors[field]"
+        v-slot="{ id, invalid, describedBy }"
       >
         <EverHavenInput
-          :id="'enterprise-' + field"
+          :id="id"
+          :aria-invalid="invalid"
+          :aria-describedby="describedBy"
           :model-value="draft[field]"
           :readonly="!writeAllowed"
           :maxlength="field === 'name' ? 160 : 80"
-          @update:model-value="form.setFieldValue(field, $event)"
+          @update:model-value="updateField(field, $event)"
         />
       </EverHavenFormField>
-      <p v-if="message" role="alert">{{ message }}</p>
+      <p v-if="message" role="alert" tabindex="-1" class="text-destructive">{{ message }}</p>
       <div v-if="writeAllowed" class="flex gap-2">
         <EverHavenButton
           type="submit"

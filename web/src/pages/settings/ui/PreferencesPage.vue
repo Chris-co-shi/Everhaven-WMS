@@ -31,7 +31,12 @@ const query = props.system
         apiRequest('get', '/system/preferences/defaults', { signal }),
     }
   : personalPreferencesQuery
-const { data, isError, refetch } = useQuery({ ...query, refetchOnWindowFocus: false })
+const {
+  data,
+  error: queryError,
+  isError,
+  refetch,
+} = useQuery({ ...query, refetchOnWindowFocus: false })
 const options = useQuery({
   queryKey: ['preferences', 'options'],
   queryFn: ({ signal }) => apiRequest('get', '/system/preferences/options', { signal }),
@@ -91,6 +96,7 @@ function displayedValue(field: Field) {
 }
 
 function edit(field: Field, value: string) {
+  violations.value = violations.value.filter((violation) => violation.field !== field)
   const original = baseline.value?.overrides[field] ?? null
   const effective = baseline.value?.effective[field]
   const selected = value === '' ? null : field === 'defaultPageSize' ? Number(value) : value
@@ -218,8 +224,13 @@ const mutation = useMutation({
     blocked.value = needsReload(error)
     stale.value = error instanceof ApiError && error.code === 'DATA_VERSION_CONFLICT'
     latest.value = undefined
-    failure.value = requestFeedback(error, true)
-    if (error instanceof ApiError) violations.value = error.violations
+    violations.value = error instanceof ApiError && !blocked.value ? error.violations : []
+    if (
+      !violations.value.length ||
+      violations.value.some(({ field }) => !fieldList.some((name) => name === field))
+    ) {
+      failure.value = requestFeedback(error, true)
+    }
   },
 })
 
@@ -240,7 +251,7 @@ async function reload() {
     const [updated, available] = await Promise.all([refetch(), options.refetch()])
     if (signal.aborted) return
     if (updated.error || available.error || !updated.data) {
-      failure.value = t('preferences.loadFailed')
+      failure.value = requestFeedback(updated.error ?? available.error)
       return
     }
     if (blocked.value) {
@@ -294,7 +305,7 @@ function confirmLatest() {
       {{ t('preferences.company.description') }}
     </p>
     <p v-if="isError || options.isError.value" class="preferences-feedback" role="alert">
-      {{ t('preferences.loadFailed') }}
+      {{ requestFeedback(queryError ?? options.error.value) }}
     </p>
     <form
       v-if="data && options.data.value"

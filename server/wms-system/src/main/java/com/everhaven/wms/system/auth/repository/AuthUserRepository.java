@@ -39,6 +39,8 @@ public interface AuthUserRepository extends Repository<AuthUserEntity, Long> {
                 or locate(cast(:keyword as String), lower(account.displayName)) > 0
                 or locate(cast(:keyword as String), lower(account.employeeNumber)) > 0)
               and (:mustChangePassword is null or coalesce(credential.mustChangePassword, false) = :mustChangePassword)
+            order by case when account.username = :keyword or lower(account.employeeNumber) = :keyword
+                          then 0 else 1 end, account.username, account.id
             """)
     Page<AuthUserEntity> search(@Param("username") String username, @Param("enabled") Boolean enabled,
             @Param("keyword") String keyword, @Param("mustChangePassword") Boolean mustChangePassword,

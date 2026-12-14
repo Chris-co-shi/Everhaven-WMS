@@ -61,8 +61,8 @@ function choose(code: string, checked: boolean) {
 </script>
 
 <template>
-  <div class="grid gap-3">
-    <div class="flex gap-2 lg:hidden">
+  <div class="role-permission-picker">
+    <div class="role-permission-picker__view-switch">
       <EverHavenButton
         variant="outline"
         :aria-pressed="compactView === 'browse'"
@@ -76,19 +76,19 @@ function choose(code: string, checked: boolean) {
         >{{ t('system.role.selectedcount', [selected.length]) }}</EverHavenButton
       >
     </div>
-    <div class="grid items-start gap-4 lg:grid-cols-[11rem_minmax(0,1fr)_17rem]">
+    <div class="role-permission-picker__panels">
       <nav
         class="min-w-0 rounded-lg border border-border bg-card p-3"
-        :class="{ 'hidden lg:block': compactView === 'selected' }"
+        :class="{ 'role-permission-picker__inactive-view': compactView === 'selected' }"
         :aria-label="t('system.role.permissionmodules')"
       >
         <h3 class="mb-2 px-2 font-medium">{{ t('system.role.permissionmodules') }}</h3>
-        <div class="flex flex-wrap gap-1 lg:grid">
+        <div class="role-permission-picker__modules">
           <EverHavenButton
             v-for="module in ['', ...modules]"
             :key="module"
-            class="justify-start"
-            :variant="activeModule === module ? 'default' : 'ghost'"
+            class="role-permission-picker__module"
+            variant="ghost"
             :aria-pressed="activeModule === module"
             @click="activeModule = module"
             >{{
@@ -100,12 +100,16 @@ function choose(code: string, checked: boolean) {
 
       <section
         class="min-w-0 rounded-lg border border-border bg-card"
-        :class="{ 'hidden lg:block': compactView === 'selected' }"
+        :class="{ 'role-permission-picker__inactive-view': compactView === 'selected' }"
         aria-labelledby="role-available-heading"
       >
         <header class="grid gap-3 border-b border-border p-4">
           <h3 id="role-available-heading" class="font-medium">{{ t('system.role.available') }}</h3>
-          <EverHavenCrudSearch v-model="search" :label="t('system.role.searchpermissions')" />
+          <EverHavenCrudSearch
+            v-model="search"
+            class="role-permission-picker__search"
+            :label="t('system.role.searchpermissions')"
+          />
         </header>
         <p v-if="!visible.length" class="p-4 text-muted-foreground">
           {{ t('system.role.nomatches') }}
@@ -154,7 +158,7 @@ function choose(code: string, checked: boolean) {
 
       <section
         class="min-w-0 rounded-lg border border-border bg-card"
-        :class="{ 'hidden lg:block': compactView === 'browse' }"
+        :class="{ 'role-permission-picker__inactive-view': compactView === 'browse' }"
         aria-labelledby="role-selected-heading"
       >
         <h3
@@ -195,3 +199,71 @@ function choose(code: string, checked: boolean) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.role-permission-picker {
+  container: role-permissions / inline-size;
+  display: grid;
+  min-width: 0;
+  gap: var(--everhaven-space-3);
+}
+
+.role-permission-picker__view-switch,
+.role-permission-picker__modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--everhaven-space-1);
+}
+
+.role-permission-picker__panels {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--everhaven-space-4);
+}
+
+.role-permission-picker__inactive-view {
+  display: none;
+}
+
+.role-permission-picker__module.everhaven-ui-button {
+  min-width: 0;
+  max-width: 100%;
+  justify-content: start;
+  padding-block: var(--everhaven-space-2);
+  padding-inline: var(--everhaven-space-3);
+  color: var(--everhaven-color-text-primary);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.role-permission-picker__module.everhaven-ui-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--everhaven-color-brand) 12%, transparent);
+  color: var(--everhaven-color-brand);
+  box-shadow: inset 2px 0 var(--everhaven-color-brand);
+}
+
+.role-permission-picker__search.everhaven-crud-search {
+  width: min(100%, 32rem);
+}
+
+@container role-permissions (min-width: 62rem) {
+  .role-permission-picker__panels {
+    grid-template-columns: minmax(11.5rem, 14rem) minmax(0, 1fr) minmax(13rem, 16rem);
+  }
+
+  .role-permission-picker__modules {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .role-permission-picker__view-switch {
+    display: none;
+  }
+
+  .role-permission-picker__inactive-view {
+    display: block;
+  }
+}
+</style>

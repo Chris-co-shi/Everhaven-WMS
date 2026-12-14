@@ -129,6 +129,9 @@ async function closeAndReload() {
       <p v-if="!detail.data.value.apiManaged">{{ t('system.role.builtin') }}</p>
       <div>
         <h3 class="font-medium">{{ t('system.role.permissions') }}</h3>
+        <p v-if="catalog.isError.value" role="alert" class="text-destructive">
+          {{ requestFeedback(catalog.error.value) }}
+        </p>
         <p>
           {{
             detail.data.value.permissionCodes

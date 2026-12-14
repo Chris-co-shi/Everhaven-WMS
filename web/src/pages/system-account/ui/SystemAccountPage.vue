@@ -2,9 +2,16 @@
 import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ref, watch } from 'vue'
-import { apiRequest, needsReload, requestFeedback, signOut } from '@/shared/api'
+import {
+  ApiError,
+  apiRequest,
+  formFeedback,
+  needsReload,
+  requestFeedback,
+  signOut,
+} from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
-import { EverHavenButton, EverHavenFormField, EverHavenInput } from '@/shared/ui'
+import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { EverHavenManagementHeader, EverHavenSuccessToast } from '@/shared/ui/management'
 
 const { t } = useLocale()
@@ -15,7 +22,10 @@ const profile = useQuery({
   queryFn: ({ signal }) => apiRequest('get', '/auth/me/account', { signal }),
 })
 const error = ref('')
+const emailError = ref('')
 const passwordError = ref('')
+const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as const
+const fieldErrors = ref<Partial<Record<(typeof passwordFields)[number], string>>>({})
 const success = ref('')
 const profileBlocked = ref(false)
 const passwordBlocked = ref(false)
@@ -27,6 +37,7 @@ const contactForm = useForm({
     if (!current || profileBlocked.value) return
     error.value = ''
     success.value = ''
+    emailError.value = ''
     try {
       const updated = await apiRequest('patch', '/auth/me/account', {
         data: { version: current.version, email: value.email.trim() || null },
@@ -35,7 +46,9 @@ const contactForm = useForm({
       contactForm.reset({ email: updated.email ?? '' })
       success.value = t('system.account.saved')
     } catch (cause) {
-      error.value = requestFeedback(cause, true)
+      const feedback = formFeedback(cause, ['email'])
+      emailError.value = feedback.fieldErrors.email ?? ''
+      error.value = feedback.message
       profileBlocked.value = needsReload(cause)
     }
   },
@@ -65,12 +78,13 @@ const passwordForm = useForm({
   onSubmit: async ({ value }) => {
     if (passwordBlocked.value) return
     passwordError.value = ''
+    fieldErrors.value = {}
     if (value.newPassword !== value.confirmation) {
-      passwordError.value = t('system.account.passwordMismatch')
+      fieldErrors.value.confirmation = t('system.account.passwordMismatch')
       return
     }
     if ([...value.newPassword].length < 15 || [...value.newPassword].length > 128) {
-      passwordError.value = t('auth.login.newPasswordLength')
+      fieldErrors.value.newPassword = t('auth.login.newPasswordLength')
       return
     }
     try {
@@ -81,13 +95,33 @@ const passwordForm = useForm({
       await signOut()
     } catch (cause) {
       passwordBlocked.value = needsReload(cause)
-      passwordError.value = requestFeedback(cause, true)
+      const code = cause instanceof ApiError ? cause.code : undefined
+      const feedback = formFeedback(
+        cause,
+        ['currentPassword', 'newPassword'],
+        code === 'AUTH_INVALID_PASSWORD_LENGTH'
+          ? 'newPassword'
+          : code === 'AUTH_INCORRECT_CURRENT_PASSWORD'
+            ? 'currentPassword'
+            : undefined,
+      )
+      fieldErrors.value = feedback.fieldErrors
+      passwordError.value = feedback.message
     }
   },
 })
 const password = passwordForm.useStore((state) => state.values)
 const passwordPending = passwordForm.useStore((state) => state.isSubmitting)
-const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as const
+function updateEmail(value: string) {
+  emailError.value = ''
+  contactForm.setFieldValue('email', value)
+}
+
+function updatePassword(field: (typeof passwordFields)[number], value: string) {
+  delete fieldErrors.value[field]
+  if (field === 'newPassword') delete fieldErrors.value.confirmation
+  passwordForm.setFieldValue(field, value)
+}
 </script>
 
 <template>
@@ -103,7 +137,7 @@ const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as con
     <form
       v-else-if="profile.data.value"
       class="grid gap-4 rounded-lg border bg-card p-5"
-      @submit.prevent="contactForm.handleSubmit"
+      @submit.prevent="submitWithFocus($event, contactForm.handleSubmit)"
     >
       <dl class="grid gap-3 sm:grid-cols-3">
         <div>
@@ -119,17 +153,24 @@ const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as con
           <dd>{{ profile.data.value.employeeNumber || '—' }}</dd>
         </div>
       </dl>
-      <EverHavenFormField id="personal-email" :label="t('system.account.email')">
+      <EverHavenFormField
+        id="personal-email"
+        :label="t('system.account.email')"
+        :error="emailError"
+        v-slot="{ id, invalid, describedBy }"
+      >
         <EverHavenInput
-          id="personal-email"
+          :id="id"
+          :aria-invalid="invalid"
+          :aria-describedby="describedBy"
           type="email"
           autocomplete="email"
           :maxlength="254"
           :model-value="contact.email"
-          @update:model-value="contactForm.setFieldValue('email', $event)"
+          @update:model-value="updateEmail"
         />
       </EverHavenFormField>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="error" role="alert" tabindex="-1" class="text-destructive">{{ error }}</p>
       <div>
         <EverHavenButton
           type="submit"
@@ -146,7 +187,7 @@ const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as con
     </form>
     <form
       class="grid gap-4 rounded-lg border bg-card p-5"
-      @submit.prevent="passwordForm.handleSubmit"
+      @submit.prevent="submitWithFocus($event, passwordForm.handleSubmit)"
     >
       <h2 class="text-lg font-semibold">{{ t('system.account.changePassword') }}</h2>
       <p class="text-muted-foreground">{{ t('system.account.changePasswordImpact') }}</p>
@@ -156,16 +197,22 @@ const passwordFields = ['currentPassword', 'newPassword', 'confirmation'] as con
         :key="field"
         required
         :label="t('system.account.' + field)"
+        :error="fieldErrors[field]"
+        v-slot="{ id, invalid, describedBy }"
       >
         <EverHavenInput
-          :id="'personal-' + field"
+          :id="id"
+          :aria-invalid="invalid"
+          :aria-describedby="describedBy"
           type="password"
           :autocomplete="field === 'currentPassword' ? 'current-password' : 'new-password'"
           :model-value="password[field]"
-          @update:model-value="passwordForm.setFieldValue(field, $event)"
+          @update:model-value="updatePassword(field, $event)"
         />
       </EverHavenFormField>
-      <p v-if="passwordError" role="alert">{{ passwordError }}</p>
+      <p v-if="passwordError" role="alert" tabindex="-1" class="text-destructive">
+        {{ passwordError }}
+      </p>
       <div>
         <EverHavenButton
           type="submit"

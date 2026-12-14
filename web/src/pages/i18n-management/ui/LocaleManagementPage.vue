@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { formatDecimal } from '@/shared/preferences'
-import { ApiError, needsReload, requestFeedback } from '@/shared/api'
+import { formFeedback, needsReload, requestFeedback } from '@/shared/api'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import { EverHavenModal } from '@/shared/ui/management'
@@ -158,14 +158,15 @@ async function submit(value: typeof values.value) {
     blocked.value = needsReload(cause)
     review.reject(cause)
     needsListRefresh.value = blocked.value
-    const violations = cause instanceof ApiError ? cause.violations : []
-    for (const violation of violations) fieldErrors.value[violation.field] = violation.message
-    if (
-      !violations.length ||
-      violations.some(({ field }) => ![...textFields, 'sortOrder'].some((name) => name === field))
-    ) {
-      feedback.value = requestFeedback(cause, true)
-    }
+    const fields =
+      current === 'delete'
+        ? []
+        : current === 'create'
+          ? [...textFields, 'sortOrder']
+          : ['displayName', 'nativeName', 'sortOrder']
+    const result = formFeedback(cause, fields)
+    Object.assign(fieldErrors.value, result.fieldErrors)
+    feedback.value = result.message
   } finally {
     saving.value = false
   }
@@ -341,7 +342,7 @@ async function submit(value: typeof values.value) {
           >
         </div>
       </fieldset>
-      <p v-if="feedback" role="alert" class="text-destructive">{{ feedback }}</p>
+      <p v-if="feedback" role="alert" tabindex="-1" class="text-destructive">{{ feedback }}</p>
     </form>
 
     <div v-if="blocked" class="system-fields">

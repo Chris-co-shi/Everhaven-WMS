@@ -2,10 +2,18 @@
 import { useForm } from '@tanstack/vue-form'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { ApiError, apiRequest, requestFeedback, type Payload } from '@/shared/api'
+import { ApiError, apiRequest, formFeedback, requestFeedback, type Payload } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } from '@/shared/ui'
+import {
+  EverHavenButton,
+  EverHavenFormField,
+  EverHavenInput,
+  EverHavenReferenceSelect,
+  EverHavenSelect,
+  submitWithFocus,
+} from '@/shared/ui'
+import type { ReferenceOption } from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudPagination,
@@ -19,9 +27,9 @@ import {
 const { t, locale } = useLocale()
 const auth = useAuthSessionStore()
 const { page, filterValue, apply } = useListQuery()
-const draftSearch = ref('')
-const search = ref('')
 const userId = computed(() => filterValue('user'))
+const selectedAccount = ref<ReferenceOption>()
+const canFindAccount = computed(() => auth.can('auth:user:read'))
 const status = computed(() => {
   const value = filterValue('status')
   return value === 'ACTIVE' || value === 'ENDED' || value === 'EXPIRED' ? value : undefined
@@ -46,22 +54,31 @@ watch(writeAllowed, (allowed) => {
 const pendingCommand = ref<{ commandId: string; userId: string }>()
 const feedback = ref('')
 const error = ref('')
-const users = useQuery({
-  queryKey: computed(() => ['session-user-search', search.value]),
-  enabled: computed(() => auth.can('auth:user:read')),
-  queryFn: ({ signal }) =>
-    apiRequest('post', '/auth/admin/users/page', {
-      signal,
-      data: { pageNo: 1, pageSize: 20, params: { keyword: search.value } },
-    }),
-})
-const matching = computed(
-  () =>
-    users.data.value?.records.map((user) => ({
-      value: user.id,
-      label: user.displayName + ' · ' + user.username,
-    })) ?? [],
-)
+const reasonError = ref('')
+type Account = Payload<'get', '/auth/admin/users/{id}'>
+
+function accountOption(account: Account): ReferenceOption {
+  return {
+    id: account.id,
+    name: account.displayName,
+    code: account.username,
+    detail: account.employeeNumber
+      ? t('system.account.employeeNumber') + ' ' + account.employeeNumber
+      : undefined,
+  }
+}
+
+async function searchAccounts(keyword: string, page: number, signal: AbortSignal) {
+  const result = await apiRequest('post', '/auth/admin/users/page', {
+    signal,
+    data: { pageNo: page, pageSize: 20, params: { keyword } },
+  })
+  return { records: result.records.map(accountOption), totalPages: result.totalPages }
+}
+
+async function resolveAccount(id: string, signal: AbortSignal) {
+  return accountOption(await apiRequest('get', '/auth/admin/users/{id}', { signal, path: { id } }))
+}
 const sessionList = useQuery({
   queryKey: computed(() => ['security-sessions', userId.value, status.value, page.value]),
   enabled: computed(() => !!userId.value),
@@ -77,7 +94,7 @@ const form = useForm({
   onSubmit: async ({ value }) => {
     const command = revoke.value
     if (!command || pendingCommand.value || permissionLost.value || !writeAllowed.value) return
-    error.value = ''
+    error.value = reasonError.value = ''
     try {
       const result = command.session
         ? await apiRequest('post', '/auth/admin/users/{userId}/sessions/{sessionId}/revoke', {
@@ -92,7 +109,9 @@ const form = useForm({
       revoke.value = undefined
       await sessionList.refetch()
     } catch (cause) {
-      error.value = requestFeedback(cause, true)
+      const feedback = formFeedback(cause, ['reason'])
+      reasonError.value = feedback.fieldErrors.reason ?? ''
+      error.value = feedback.message
       if (cause instanceof ApiError && cause.writeOutcomeUnknown) {
         if (command.commandId)
           pendingCommand.value = { userId: command.userId, commandId: command.commandId }
@@ -107,13 +126,21 @@ const busy = form.useStore((state) => state.isSubmitting)
 function open(session?: Session) {
   form.reset()
   permissionLost.value = false
-  error.value = ''
+  error.value = reasonError.value = ''
   feedback.value = ''
   const target = {
     userId: userId.value,
-    account: matching.value.find((entry) => entry.value === userId.value)?.label ?? userId.value,
+    account:
+      selectedAccount.value?.id === userId.value
+        ? selectedAccount.value.name + ' · ' + selectedAccount.value.code
+        : userId.value,
   }
   revoke.value = session ? { ...target, session } : { ...target, commandId: crypto.randomUUID() }
+}
+
+function updateReason(value: string) {
+  reasonError.value = ''
+  form.setFieldValue('reason', value)
 }
 
 function loginClient(agent?: string | null) {
@@ -165,35 +192,35 @@ async function checkResult() {
 
 <template>
   <section class="grid gap-4" aria-labelledby="security-sessions-title">
-    <EverHavenManagementHeader title-id="security-sessions-title" :title="t('navigation.sessions')">
-      <template #actions>
-        <EverHavenButton
-          v-if="userId && auth.can('auth:session:revoke-all')"
-          :disabled="!!pendingCommand"
-          @click="open()"
-        >
-          {{ t('system.session.revokeAll') }}
-        </EverHavenButton>
-      </template>
-    </EverHavenManagementHeader>
-    <div v-if="auth.can('auth:user:read')" class="flex flex-wrap gap-2">
-      <form class="flex gap-2" @submit.prevent="search = draftSearch.trim()">
-        <EverHavenInput
-          v-model="draftSearch"
-          type="search"
-          :aria-label="t('common.search')"
-          :placeholder="t('common.search')"
+    <EverHavenManagementHeader
+      title-id="security-sessions-title"
+      :title="t('navigation.sessions')"
+    />
+    <div v-if="canFindAccount || userId" class="flex flex-wrap items-end gap-3">
+      <div v-if="canFindAccount" class="grid w-full max-w-sm gap-2">
+        <span class="text-sm font-medium">{{ t('system.session.account') }}</span>
+        <EverHavenReferenceSelect
+          :model-value="userId"
+          :label="t('system.session.account')"
+          :placeholder="t('system.session.selectaccount')"
+          :search-placeholder="t('system.session.searchaccount')"
+          :scope-key="auth.generation"
+          :search="searchAccounts"
+          :resolve="resolveAccount"
+          @selection="selectedAccount = $event"
+          @update:model-value="apply({ user: $event || undefined, status: undefined })"
         />
-        <EverHavenButton type="submit" variant="outline">{{ t('common.search') }}</EverHavenButton>
-      </form>
-      <EverHavenSelect
-        :model-value="userId"
-        :options="matching"
-        :placeholder="t('navigation.users')"
-        @update:model-value="apply({ user: $event, status: undefined })"
-      />
+      </div>
+      <EverHavenButton
+        v-if="userId && auth.can('auth:session:revoke-all')"
+        variant="outline"
+        class="sm:ml-auto"
+        :disabled="!!pendingCommand"
+        @click="open()"
+      >
+        {{ t('system.session.revokeAll') }}
+      </EverHavenButton>
     </div>
-    <p v-if="users.isError.value" role="alert">{{ requestFeedback(users.error.value) }}</p>
     <p v-if="feedback" role="status">{{ feedback }}</p>
     <p v-if="error && !revoke" role="alert">{{ error }}</p>
     <EverHavenButton v-if="pendingCommand" variant="outline" @click="checkResult">{{
@@ -217,7 +244,12 @@ async function checkResult() {
       <p v-if="sessionList.isError.value" role="alert">
         {{ requestFeedback(sessionList.error.value) }}
       </p>
-      <VxeTable v-else class="everhaven-data-table" :data="sessionList.data.value?.records ?? []">
+      <VxeTable
+        v-else
+        class="everhaven-data-table"
+        :data="sessionList.data.value?.records ?? []"
+        :row-config="{ keyField: 'id', useKey: true }"
+      >
         <VxeColumn :title="t('system.session.identity')" min-width="235">
           <template #default="{ row }">
             <div :title="row.loginUserAgent">{{ loginClient(row.loginUserAgent) }}</div>
@@ -260,6 +292,12 @@ async function checkResult() {
         />
       </template>
     </EverHavenListSurface>
+    <p
+      v-else-if="canFindAccount"
+      class="rounded-lg border bg-card px-4 py-8 text-center text-muted-foreground"
+    >
+      {{ t('system.session.selectaccountempty') }}
+    </p>
     <EverHavenModal
       :open="!!revoke"
       :title="t(revoke?.session ? 'system.session.revoke' : 'system.session.revokeAll')"
@@ -268,7 +306,7 @@ async function checkResult() {
       :busy="busy"
       @close="revoke = undefined"
     >
-      <form class="grid gap-4" @submit.prevent="form.handleSubmit">
+      <form class="grid gap-4" @submit.prevent="submitWithFocus($event, form.handleSubmit)">
         <p>{{ t(revoke?.session ? 'system.session.singleimpact' : 'system.session.allimpact') }}</p>
         <dl v-if="revoke?.session" class="grid gap-1">
           <dt>{{ t('system.session.identity') }}</dt>
@@ -279,16 +317,26 @@ async function checkResult() {
           <dd>{{ t('system.session.reference') }} {{ revoke.session.id }}</dd>
           <dd>{{ t('system.session.createdAt') }} {{ time(revoke.session.createdAt) }}</dd>
         </dl>
-        <EverHavenFormField id="session-reason" required :label="t('system.session.reason')">
+        <EverHavenFormField
+          id="session-reason"
+          required
+          :label="t('system.session.reason')"
+          :error="permissionLost ? undefined : reasonError"
+          v-slot="{ id, invalid, describedBy }"
+        >
           <EverHavenInput
-            id="session-reason"
+            :id="id"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
             :model-value="draft.reason"
             :maxlength="256"
-            @update:model-value="form.setFieldValue('reason', $event)"
+            @update:model-value="updateReason($event)"
           />
         </EverHavenFormField>
-        <p v-if="permissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
-        <p v-else-if="error" role="alert">{{ error }}</p>
+        <p v-if="permissionLost" role="alert" tabindex="-1" class="text-destructive">
+          {{ t('system.write.permissionlost') }}
+        </p>
+        <p v-else-if="error" role="alert" tabindex="-1" class="text-destructive">{{ error }}</p>
         <EverHavenButton
           type="submit"
           :disabled="busy || permissionLost || !writeAllowed || !draft.reason.trim()"

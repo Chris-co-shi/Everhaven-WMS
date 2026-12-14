@@ -8,7 +8,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { ApiError, needsReload, requestFeedback } from '@/shared/api'
+import { ApiError, formFeedback, needsReload, requestFeedback } from '@/shared/api'
 import {
   EverHavenButton,
   EverHavenFormField,
@@ -200,15 +200,18 @@ function confirmLatest() {
   review.reset()
 }
 
-function handleWriteError(cause: unknown, errors: Record<string, string>, fields: string[]) {
+function handleWriteError(
+  cause: unknown,
+  errors: Record<string, string>,
+  fields: string[],
+  fallbackField?: string,
+) {
   blocked.value = needsReload(cause)
   review.reject(cause)
   needsListRefresh.value = blocked.value
-  const violations = cause instanceof ApiError ? cause.violations : []
-  for (const violation of violations) errors[violation.field] = violation.message
-  if (!violations.length || violations.some(({ field }) => !fields.includes(field))) {
-    feedback.value = requestFeedback(cause, true)
-  }
+  const result = formFeedback(cause, fields, fallbackField)
+  Object.assign(errors, result.fieldErrors)
+  feedback.value = result.message
 }
 
 async function saveDefinition(value: z.infer<typeof definitionSchema>) {
@@ -234,7 +237,14 @@ async function saveDefinition(value: z.infer<typeof definitionSchema>) {
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
-    handleWriteError(cause, definitionErrors.value, ['messageKey', 'context'])
+    handleWriteError(
+      cause,
+      definitionErrors.value,
+      action.value === 'create' ? ['messageKey', 'context'] : ['context'],
+      cause instanceof ApiError && cause.code === 'framework.i18n.message_key_conflict'
+        ? 'messageKey'
+        : undefined,
+    )
   } finally {
     saving.value = false
   }
@@ -264,7 +274,17 @@ async function saveTranslation(value: z.infer<typeof translationSchema>, confirm
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
-    handleWriteError(cause, translationErrors.value, ['localeCode', 'messageText'])
+    handleWriteError(
+      cause,
+      translationErrors.value,
+      ['localeCode', 'messageText'],
+      cause instanceof ApiError &&
+        ['I18N_STANDARD_TRANSLATION_PLACEHOLDERS', 'framework.i18n.placeholder_mismatch'].includes(
+          cause.code,
+        )
+        ? 'messageText'
+        : undefined,
+    )
   } finally {
     saving.value = false
   }
@@ -282,7 +302,7 @@ async function restoreStandard() {
     void refreshLocaleResources()
     await reload()
   } catch (cause) {
-    handleWriteError(cause, translationErrors.value, ['localeCode', 'messageText'])
+    handleWriteError(cause, translationErrors.value, ['localeCode'])
   } finally {
     saving.value = false
     confirmingRestore.value = false

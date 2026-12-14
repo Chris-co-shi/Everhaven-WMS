@@ -292,6 +292,28 @@
   color: var(--everhaven-color-text-secondary);
   opacity: 1;
 }
+.everhaven-reference-select__trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--everhaven-space-2);
+  min-width: 0;
+  min-height: calc(var(--everhaven-control-height-default) - 2px);
+  padding: 0 var(--everhaven-space-3);
+  text-align: start;
+}
+.everhaven-reference-select__trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.everhaven-reference-select__trigger svg {
+  flex: none;
+}
+.everhaven-reference-select__trigger:focus-visible {
+  outline: none;
+}
 .everhaven-reference-select__clear {
   margin-right: var(--everhaven-space-2);
   border: 0;
@@ -314,6 +336,25 @@
 .everhaven-reference-select__content p {
   margin: var(--everhaven-space-2);
   color: var(--everhaven-color-text-secondary);
+}
+.everhaven-reference-select__content--dropdown {
+  width: min(24rem, var(--reka-combobox-content-available-width, 24rem));
+}
+.everhaven-reference-select__search {
+  position: sticky;
+  top: calc(-1 * var(--everhaven-space-2));
+  z-index: 1;
+  display: flex;
+  padding: var(--everhaven-space-2) 0;
+  background: var(--everhaven-color-bg-surface);
+}
+.everhaven-reference-select__search input {
+  min-height: var(--everhaven-control-height-default);
+  border: 1px solid var(--everhaven-color-control-outline);
+  border-radius: var(--everhaven-radius-control);
+}
+.everhaven-reference-select__search input:focus-visible {
+  border-color: var(--everhaven-color-brand);
 }
 .everhaven-reference-select__item {
   display: grid;

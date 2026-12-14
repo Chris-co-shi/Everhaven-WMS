@@ -2,7 +2,7 @@
 import { reactive, ref } from 'vue'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { completePassword, requestFeedback, signIn } from '@/shared/api'
+import { ApiError, completePassword, formFeedback, signIn } from '@/shared/api'
 import { EverHavenButton, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import './auth-entry.css'
 
@@ -52,7 +52,15 @@ async function submit() {
       form.password = ''
     }
   } catch (cause) {
-    feedback.value = requestFeedback(cause)
+    const result = formFeedback(
+      cause,
+      changing.value ? ['username', 'password', 'newPassword'] : ['username', 'password'],
+      changing.value && cause instanceof ApiError && cause.code === 'AUTH_INVALID_PASSWORD_LENGTH'
+        ? 'newPassword'
+        : undefined,
+    )
+    Object.assign(errors, result.fieldErrors)
+    feedback.value = result.message
   } finally {
     submitting.value = false
   }

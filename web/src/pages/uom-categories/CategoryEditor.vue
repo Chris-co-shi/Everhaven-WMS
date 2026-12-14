@@ -3,7 +3,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue'
 import { useForm } from '@tanstack/vue-form'
 import { useMutation } from '@tanstack/vue-query'
 import { z } from '@/shared/lib/validation'
-import { ApiError, needsReload, requestFeedback } from '@/shared/api'
+import { ApiError, formFeedback, needsReload, requestFeedback } from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { EverHavenModal } from '@/shared/ui/management'
@@ -80,17 +80,9 @@ const form = useForm({
       stale.value =
         error instanceof ApiError &&
         ['UOM_CATEGORY_STALE', 'DATA_VERSION_CONFLICT'].includes(error.code)
-      const violations = error instanceof ApiError ? error.violations : []
-      for (const violation of violations) {
-        const name = names.find((field) => field === violation.field)
-        if (name && !props.deleting) fieldErrors.value[name] = violation.message
-      }
-      if (
-        blocked.value ||
-        !violations.length ||
-        violations.some((entry) => !names.some((name) => name === entry.field))
-      )
-        globalError.value = requestFeedback(error, true)
+      const feedback = formFeedback(error, props.deleting ? [] : names)
+      fieldErrors.value = feedback.fieldErrors
+      globalError.value = feedback.message
     }
   },
 })

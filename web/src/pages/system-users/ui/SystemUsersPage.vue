@@ -2,10 +2,23 @@
 import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { apiRequest, needsReload, requestFeedback, type Payload } from '@/shared/api'
+import {
+  ApiError,
+  apiRequest,
+  formFeedback,
+  needsReload,
+  requestFeedback,
+  type Payload,
+} from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } from '@/shared/ui'
+import {
+  EverHavenButton,
+  EverHavenFormField,
+  EverHavenInput,
+  EverHavenSelect,
+  submitWithFocus,
+} from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudPagination,
@@ -133,11 +146,22 @@ const defaults = {
   password: '',
 }
 const fields = ['displayName', 'employeeNumber', 'email', 'note'] as const
+const createFields = ['username', ...fields, 'password'] as const
+type UserField = (typeof createFields)[number]
+const fieldErrors = ref<Partial<Record<UserField, string>>>({})
 const form = useForm({
   defaultValues: defaults,
   onSubmit: async ({ value }) => {
     if (blocked.value || permissionLost.value || !writeAllowed.value) return
     error.value = ''
+    fieldErrors.value = {}
+    const required = t('common.required')
+    if (mode.value === 'create' && !value.username.trim()) fieldErrors.value.username = required
+    if ((mode.value === 'create' || mode.value === 'edit') && !value.displayName.trim())
+      fieldErrors.value.displayName = required
+    if ((mode.value === 'create' || mode.value === 'reset') && !value.password)
+      fieldErrors.value.password = required
+    if (Object.keys(fieldErrors.value).length) return
     try {
       if (mode.value === 'create') {
         const created = await apiRequest('post', '/auth/admin/users', { data: value })
@@ -158,11 +182,27 @@ const form = useForm({
       await refresh()
     } catch (cause) {
       blocked.value = needsReload(cause)
-      error.value = requestFeedback(cause, true)
+      const activeFields: readonly UserField[] =
+        mode.value === 'create' ? createFields : mode.value === 'edit' ? fields : ['password']
+      const feedback = formFeedback(
+        cause,
+        activeFields,
+        cause instanceof ApiError && cause.code === 'AUTH_INVALID_PASSWORD_LENGTH'
+          ? 'password'
+          : undefined,
+      )
+      fieldErrors.value = feedback.fieldErrors
+      error.value = feedback.message
     }
   },
 })
 const draft = form.useStore((state) => state.values)
+
+function updateField(field: UserField, value: string) {
+  form.setFieldValue(field, value)
+  delete fieldErrors.value[field]
+}
+
 watch(writeAllowed, (allowed) => {
   if (allowed || !mode.value) return
   permissionLost.value = true
@@ -185,6 +225,7 @@ function close() {
 }
 function open(action: NonNullable<typeof mode.value>, user?: User) {
   error.value = ''
+  fieldErrors.value = {}
   blocked.value = false
   permissionLost.value = false
   form.reset(
@@ -409,6 +450,13 @@ async function writeRole() {
           }}</EverHavenButton>
         </div>
         <p v-if="roleFeedback && !roleChange" role="alert">{{ roleFeedback }}</p>
+        <p
+          v-if="roles.isError.value || assigned.isError.value || effective.isError.value"
+          role="alert"
+          class="text-destructive"
+        >
+          {{ requestFeedback(roles.error.value ?? assigned.error.value ?? effective.error.value) }}
+        </p>
         <h3>{{ t('system.account.permissions') }}</h3>
         <p>{{ effective.data.value?.join(' · ') || '—' }}</p>
       </template>
@@ -424,7 +472,10 @@ async function writeRole() {
       <form
         class="grid gap-4"
         @submit.prevent="
-          mode === 'enable' || mode === 'disable' ? changeStatus() : form.handleSubmit()
+          submitWithFocus(
+            $event,
+            mode === 'enable' || mode === 'disable' ? changeStatus : form.handleSubmit,
+          )
         "
       >
         <p v-if="mode === 'disable'">{{ t('system.account.disableImpact') }}</p>
@@ -434,11 +485,16 @@ async function writeRole() {
           id="new-user-username"
           required
           :label="t('auth.username')"
+          :error="permissionLost ? undefined : fieldErrors.username"
+          v-slot="{ id, invalid, describedBy }"
         >
           <EverHavenInput
-            id="new-user-username"
+            :id="id"
+            aria-required="true"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
             :model-value="draft.username"
-            @update:model-value="form.setFieldValue('username', $event)"
+            @update:model-value="updateField('username', $event)"
           />
         </EverHavenFormField>
         <template v-if="mode === 'edit' || mode === 'create'">
@@ -447,11 +503,17 @@ async function writeRole() {
             :id="'user-' + field"
             :key="field"
             :label="t('system.account.' + field)"
+            :required="field === 'displayName'"
+            :error="permissionLost ? undefined : fieldErrors[field]"
+            v-slot="{ id, invalid, describedBy }"
           >
             <EverHavenInput
-              :id="'user-' + field"
+              :id="id"
+              :aria-required="field === 'displayName' || undefined"
+              :aria-invalid="invalid"
+              :aria-describedby="describedBy"
               :model-value="draft[field]"
-              @update:model-value="form.setFieldValue(field, $event)"
+              @update:model-value="updateField(field, $event)"
             />
           </EverHavenFormField>
         </template>
@@ -460,17 +522,26 @@ async function writeRole() {
           id="new-user-password"
           required
           :label="t('auth.temporaryPassword')"
+          :error="permissionLost ? undefined : fieldErrors.password"
+          v-slot="{ id, invalid, describedBy }"
         >
           <EverHavenInput
-            id="new-user-password"
+            :id="id"
             type="password"
             autocomplete="new-password"
             :model-value="draft.password"
-            @update:model-value="form.setFieldValue('password', $event)"
+            aria-required="true"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
+            @update:model-value="updateField('password', $event)"
           />
         </EverHavenFormField>
-        <p v-if="permissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
-        <p v-else-if="error" role="alert">{{ error }}</p>
+        <p v-if="permissionLost" class="text-sm text-destructive" role="alert" tabindex="-1">
+          {{ t('system.write.permissionlost') }}
+        </p>
+        <p v-else-if="error" class="text-sm text-destructive" role="alert" tabindex="-1">
+          {{ error }}
+        </p>
         <div class="flex gap-2">
           <EverHavenButton
             v-if="blocked && !permissionLost"
@@ -480,16 +551,7 @@ async function writeRole() {
           >
           <EverHavenButton
             type="submit"
-            :disabled="
-              pending ||
-              statePending ||
-              blocked ||
-              permissionLost ||
-              !writeAllowed ||
-              ((mode === 'create' || mode === 'edit') && !draft.displayName.trim()) ||
-              (mode === 'create' && !draft.username.trim()) ||
-              ((mode === 'create' || mode === 'reset') && !draft.password)
-            "
+            :disabled="pending || statePending || blocked || permissionLost || !writeAllowed"
           >
             {{ title }}
           </EverHavenButton>
@@ -509,7 +571,10 @@ async function writeRole() {
     >
       <div class="grid gap-3">
         <p v-if="roleChange === 'grant'">{{ t('system.role.impact') }}</p>
-        <p>{{ roleDetail.data.value?.permissionCodes.join(' · ') }}</p>
+        <p v-if="roleDetail.isError.value" role="alert" class="text-destructive">
+          {{ requestFeedback(roleDetail.error.value) }}
+        </p>
+        <p v-else>{{ roleDetail.data.value?.permissionCodes.join(' · ') }}</p>
         <p v-if="rolePermissionLost" role="alert">{{ t('system.write.permissionlost') }}</p>
         <p v-else-if="roleFeedback" role="alert">{{ roleFeedback }}</p>
         <EverHavenButton

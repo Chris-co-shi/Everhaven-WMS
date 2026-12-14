@@ -1,6 +1,7 @@
 package com.everhaven.wms.system.auth.service;
 
 import com.everhaven.wms.common.error.WmsException;
+import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.system.auth.model.AuthAuditActor;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.PermissionView;
 import com.everhaven.wms.system.auth.dto.AuthRoleModels.RoleDetail;
@@ -88,9 +89,11 @@ public class AuthRoleService {
     @Transactional
     public RoleView create(String code, String name, Set<String> permissionCodes, String actor) {
         String normalizedCode = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
-        if (!normalizedCode.matches("[A-Z][A-Z0-9_]{0,63}") || AuthRoleEntity.SYSTEM_ADMIN.equals(normalizedCode)
-                || permissionCodes == null || permissionCodes.isEmpty()) {
-            throw new WmsException(INVALID_ROLE_INPUT);
+        if (!normalizedCode.matches("[A-Z][A-Z0-9_]{0,63}") || AuthRoleEntity.SYSTEM_ADMIN.equals(normalizedCode)) {
+            throw new WmsFieldException(INVALID_ROLE_INPUT, "code");
+        }
+        if (permissionCodes == null || permissionCodes.isEmpty()) {
+            throw new WmsFieldException(INVALID_ROLE_INPUT, "permissionCodes");
         }
         String normalizedName = validateDefinition(name, permissionCodes);
         var now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -197,9 +200,11 @@ public class AuthRoleService {
 
     private static String validateDefinition(String name, Set<String> permissionCodes) {
         String normalizedName = name == null ? "" : name.strip();
-        if (normalizedName.isEmpty() || normalizedName.length() > 128 || permissionCodes == null
-                || permissionCodes.stream().anyMatch(value -> value == null || value.isBlank())) {
-            throw new WmsException(INVALID_ROLE_INPUT);
+        if (normalizedName.isEmpty() || normalizedName.length() > 128) {
+            throw new WmsFieldException(INVALID_ROLE_INPUT, "name");
+        }
+        if (permissionCodes == null || permissionCodes.stream().anyMatch(value -> value == null || value.isBlank())) {
+            throw new WmsFieldException(INVALID_ROLE_INPUT, "permissionCodes");
         }
         return normalizedName;
     }
@@ -212,7 +217,7 @@ public class AuthRoleService {
         var desired = permissionCodes.isEmpty() ? List.<AuthPermissionEntity>of()
                 : permissions.findByScopeAndApiAssignableTrueAndCodeIn(AuthRoleEntity.GLOBAL, permissionCodes);
         if (desired.size() != permissionCodes.size()) {
-            throw new WmsException(PERMISSION_NOT_ASSIGNABLE);
+            throw new WmsFieldException(PERMISSION_NOT_ASSIGNABLE, "permissionCodes");
         }
         var remaining = new HashSet<Long>();
         desired.forEach(permission -> remaining.add(permission.getId()));

@@ -3,10 +3,23 @@ import { useForm } from '@tanstack/vue-form'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError, apiRequest, needsReload, requestFeedback, type Payload } from '@/shared/api'
+import {
+  ApiError,
+  apiRequest,
+  formFeedback,
+  needsReload,
+  requestFeedback,
+  type Payload,
+} from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
-import { EverHavenButton, EverHavenFormField, EverHavenInput } from '@/shared/ui'
+import {
+  EverHavenButton,
+  EverHavenFormField,
+  EverHavenInput,
+  focusAfterRender,
+  submitWithFocus,
+} from '@/shared/ui'
 import { EverHavenManagementHeader, EverHavenModal } from '@/shared/ui/management'
 import RolePermissionPicker from './RolePermissionPicker.vue'
 
@@ -36,6 +49,10 @@ const saving = ref(false)
 const checking = ref(false)
 const stopped = ref<'conflict' | 'unknown' | 'permission'>()
 const feedback = ref('')
+const fields = ['code', 'name', 'permissionCodes'] as const
+const fieldErrors = ref<Partial<Record<(typeof fields)[number], string>>>({})
+const editor = ref<HTMLFormElement>()
+
 let active = true
 onScopeDispose(() => (active = false))
 
@@ -48,6 +65,16 @@ const form = useForm({
     else await save(value)
   },
 })
+function updateText(field: 'code' | 'name', value: string) {
+  form.setFieldValue(field, value)
+  delete fieldErrors.value[field]
+}
+
+function updatePermissions(value: string[]) {
+  form.setFieldValue('permissionCodes', value)
+  delete fieldErrors.value.permissionCodes
+}
+
 const draft = form.useStore((state) => state.values)
 const nameByCode = computed(
   () => new Map(catalog.data.value?.map(({ code, name }) => [code, name])),
@@ -98,6 +125,7 @@ watch(
     reviewing.value = saving.value = checking.value = false
     stopped.value = undefined
     feedback.value = ''
+    fieldErrors.value = {}
     form.reset(defaults)
   },
   { immediate: true },
@@ -125,6 +153,7 @@ async function save(value: typeof defaults) {
   const roleId = props.roleId
   saving.value = true
   feedback.value = ''
+  fieldErrors.value = {}
   try {
     const payload = { name: value.name.trim(), permissionCodes: [...value.permissionCodes] }
     const saved = role
@@ -143,7 +172,15 @@ async function save(value: typeof defaults) {
     }
   } catch (cause) {
     if (!active || props.roleId !== roleId) return
-    feedback.value = requestFeedback(cause, true)
+    const result = formFeedback(
+      cause,
+      role ? ['name', 'permissionCodes'] : fields,
+      cause instanceof ApiError && cause.code === 'AUTH_ROLE_PERMISSION_NOT_ASSIGNABLE'
+        ? 'permissionCodes'
+        : undefined,
+    )
+    feedback.value = result.message
+    fieldErrors.value = result.fieldErrors
     if (!canWrite.value) stopped.value = 'permission'
     else if (cause instanceof ApiError && cause.code === 'DATA_VERSION_CONFLICT') {
       stopped.value = 'conflict'
@@ -154,6 +191,14 @@ async function save(value: typeof defaults) {
       saving.value = false
     }
   }
+}
+
+async function confirmSave() {
+  await save(draft.value)
+  await focusAfterRender(
+    editor.value ?? null,
+    '[aria-invalid="true"], [role="alert"][tabindex="-1"]',
+  )
 }
 
 async function readLatest() {
@@ -209,27 +254,44 @@ function continueFromLatest() {
 
     <form
       v-if="editable && (canWrite || stopped === 'permission')"
+      ref="editor"
       class="grid gap-4"
-      @submit.prevent="form.handleSubmit"
+      @submit.prevent="submitWithFocus($event, form.handleSubmit)"
     >
       <div class="grid gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2">
-        <EverHavenFormField id="role-code" :label="t('system.role.code')" required>
+        <EverHavenFormField
+          id="role-code"
+          :label="t('system.role.code')"
+          required
+          :error="fieldErrors.code"
+          v-slot="{ id, invalid, describedBy }"
+        >
           <EverHavenInput
-            id="role-code"
+            :id="id"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
             :model-value="draft.code"
             :readonly="!!roleId"
             :disabled="disabled"
             :maxlength="64"
-            @update:model-value="form.setFieldValue('code', $event)"
+            @update:model-value="updateText('code', $event)"
           />
         </EverHavenFormField>
-        <EverHavenFormField id="role-name" :label="t('system.role.name')" required>
+        <EverHavenFormField
+          id="role-name"
+          :label="t('system.role.name')"
+          required
+          :error="fieldErrors.name"
+          v-slot="{ id, invalid, describedBy }"
+        >
           <EverHavenInput
-            id="role-name"
+            :id="id"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
             :model-value="draft.name"
             :disabled="disabled"
             :maxlength="128"
-            @update:model-value="form.setFieldValue('name', $event)"
+            @update:model-value="updateText('name', $event)"
           />
         </EverHavenFormField>
       </div>
@@ -242,10 +304,23 @@ function continueFromLatest() {
         :model-value="draft.permissionCodes"
         :permissions="catalog.data.value ?? []"
         :disabled="disabled"
-        @update:model-value="form.setFieldValue('permissionCodes', $event)"
+        @update:model-value="updatePermissions"
       />
 
-      <p v-if="feedback && stopped !== 'permission'" role="alert" class="text-destructive">
+      <p
+        v-if="fieldErrors.permissionCodes"
+        role="alert"
+        tabindex="-1"
+        class="text-sm text-destructive"
+      >
+        {{ fieldErrors.permissionCodes }}
+      </p>
+      <p
+        v-if="feedback && stopped !== 'permission'"
+        role="alert"
+        tabindex="-1"
+        class="text-destructive"
+      >
         {{ feedback }}
       </p>
       <div
@@ -310,7 +385,7 @@ function continueFromLatest() {
         <EverHavenButton variant="outline" :disabled="saving" @click="reviewing = false">
           {{ t('common.cancel') }}
         </EverHavenButton>
-        <EverHavenButton :disabled="!canSave" :loading="saving" @click="save(draft)">
+        <EverHavenButton :disabled="!canSave" :loading="saving" @click="confirmSave">
           {{ t('system.role.confirmsave') }}
         </EverHavenButton>
       </template>

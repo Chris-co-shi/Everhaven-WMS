@@ -3,6 +3,7 @@ package com.everhaven.wms.system.auth.service;
 import com.everhaven.core.entity.PageQuery;
 import com.everhaven.core.entity.PageResult;
 import com.everhaven.wms.common.error.WmsException;
+import com.everhaven.wms.common.error.WmsFieldException;
 import com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Filter;
 import com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Revocation;
 import com.everhaven.wms.system.auth.dto.AuthManagementSessionModels.Session;
@@ -131,7 +132,7 @@ public class AuthManagementSessionService {
 
     private static String reason(String reason) {
         if (reason == null || reason.isBlank() || reason.strip().length() > 256) {
-            throw new WmsException(INVALID_REVOCATION);
+            throw new WmsFieldException(INVALID_REVOCATION, "reason");
         }
         return reason.strip();
     }

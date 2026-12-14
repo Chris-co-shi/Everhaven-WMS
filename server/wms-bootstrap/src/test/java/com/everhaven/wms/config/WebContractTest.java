@@ -389,6 +389,10 @@ class WebContractTest {
         try {
             String admin = completeAndLogin(administratorName, temporary, password);
             String users = "/auth/admin/users";
+            var invalidEmail = body(administratorRequest("POST", users, Map.of(
+                    "username", username, "displayName", "具名用户", "password", temporary,
+                    "email", "invalid-email"), admin), 200, "AUTH_INVALID_ACCOUNT_INPUT");
+            assertEquals("email", invalidEmail.get("violations").get(0).get("field").asString());
             String userId = body(administratorRequest("POST", users, Map.of(
                     "username", username, "displayName", "具名用户", "password", temporary, "employeeNumber", suffix,
                     "email", "contact@example.invalid", "note", "管理员备注"), admin), 201, "success").get("id").asString();
@@ -431,9 +435,10 @@ class WebContractTest {
                     Map.of("enabled", false), member).statusCode());
 
             String parallelSession = administratorToken(username, password);
-            body(administratorRequest("POST", self + "/password",
+            var incorrectPassword = body(administratorRequest("POST", self + "/password",
                     Map.of("currentPassword", "incorrect", "newPassword", replacement), member),
                     200, "AUTH_INCORRECT_CURRENT_PASSWORD");
+            assertEquals("currentPassword", incorrectPassword.get("violations").get(0).get("field").asString());
             body(administratorRequest("GET", self, null, parallelSession), 200, "success");
             body(administratorRequest("POST", self + "/password",
                     Map.of("currentPassword", password, "newPassword", replacement), member), 200, "success");
