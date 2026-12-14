@@ -102,7 +102,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "wms.id.data-center-id=0",
         "wms.auth.access-token-minutes=5",
         "wms.auth.session-hours=6",
-        "wms.auth.login-source-max=3"
+        "wms.auth.login-source-max=3",
+        // 仅在集成测试中开启请求摘要，验证 DEBUG 日志与响应、审计的关联。
+        "logging.level.com.everhaven.wms.http.access=DEBUG"
 })
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "WMS_AUTH_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
