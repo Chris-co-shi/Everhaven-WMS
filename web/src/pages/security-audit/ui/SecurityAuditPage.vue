@@ -1,48 +1,81 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { apiRequest, requestFeedback, type Payload } from '@/shared/api'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenInput } from '@/shared/ui'
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudPagination,
+  EverHavenCrudSearch,
+  EverHavenListFilters,
   EverHavenListSurface,
   EverHavenManagementHeader,
+  useListQuery,
 } from '@/shared/ui/management'
 
 const { t, locale } = useLocale()
-const type = ref<'management' | 'login'>('management')
-const page = ref(1)
-const search = ref('')
-const filter = ref('')
+const { search, keyword, page, filterValue, apply, reset } = useListQuery()
+const type = computed(() => (filterValue('view') === 'login' ? 'login' : 'management'))
+const fromDate = computed(() => filterValue('from'))
+const throughDate = computed(() => filterValue('through'))
+const dateCount = computed(() => Number(!!fromDate.value) + Number(!!throughDate.value))
+const changed = computed(() => !!search.value.trim() || dateCount.value > 0)
+const rangeError = computed(() =>
+  fromDate.value && throughDate.value && fromDate.value > throughDate.value
+    ? t('ux.list.daterange')
+    : '',
+)
+const actorError = computed(() =>
+  type.value === 'management' &&
+  keyword.value &&
+  (!/^[1-9][0-9]{0,18}$/.test(keyword.value) || BigInt(keyword.value) > 9223372036854775807n)
+    ? t('common.invalidInput')
+    : '',
+)
+
+function dateBoundary(value: string, exclusive = false) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  const date = new Date(value + 'T00:00:00')
+  if (Number.isNaN(date.getTime())) return undefined
+  if (exclusive) date.setDate(date.getDate() + 1)
+  return date.toISOString()
+}
+
 type AuditPage =
   | Payload<'post', '/auth/admin/login-history/page'>
   | Payload<'post', '/auth/admin/management-history/page'>
-const query = useQuery<AuditPage>({
-  queryKey: computed(() => ['security-audit', type.value, filter.value, page.value]),
-  queryFn: ({ signal }) => {
-    const data = { pageNo: page.value, pageSize: 20 }
-    return type.value === 'login'
+const query = useQuery({
+  queryKey: computed(
+    () =>
+      [
+        'security-audit',
+        type.value,
+        keyword.value,
+        fromDate.value,
+        throughDate.value,
+        page.value,
+      ] as const,
+  ),
+  enabled: computed(() => !rangeError.value && !actorError.value),
+  queryFn: ({ signal, queryKey }): Promise<AuditPage> => {
+    const [, view, keyword, from, through, pageNo] = queryKey
+    const data = { pageNo, pageSize: 20 }
+    const range = { from: dateBoundary(from), to: dateBoundary(through, true) }
+    return view === 'login'
       ? apiRequest('post', '/auth/admin/login-history/page', {
           signal,
-          data: { ...data, params: { username: filter.value || undefined } },
+          data: { ...data, params: { ...range, username: keyword || undefined } },
         })
       : apiRequest('post', '/auth/admin/management-history/page', {
           signal,
-          data: { ...data, params: { actorId: filter.value || undefined } },
+          data: { ...data, params: { ...range, actorId: keyword || undefined } },
         })
   },
 })
 function show(next: typeof type.value) {
-  type.value = next
-  search.value = ''
-  filter.value = ''
-  page.value = 1
-}
-function findEvents() {
-  filter.value = search.value.trim()
-  page.value = 1
+  if (next !== type.value)
+    reset({ view: next === 'login' ? 'login' : undefined, from: undefined, through: undefined })
 }
 type ManagementEntry = Payload<'post', '/auth/admin/management-history/page'>['records'][number]
 
@@ -128,21 +161,41 @@ function time(value: string) {
             >{{ t('system.audit.login') }}</EverHavenButton
           >
         </div>
-        <form class="flex gap-2" @submit.prevent="findEvents">
-          <EverHavenInput
+        <EverHavenListFilters
+          :changed="changed"
+          :additional-count="dateCount"
+          @reset="reset({ from: undefined, through: undefined })"
+        >
+          <EverHavenCrudSearch
             v-model="search"
-            :type="type === 'login' ? 'search' : 'text'"
+            :label="t(type === 'login' ? 'auth.username' : 'system.audit.actorid')"
             :inputmode="type === 'management' ? 'numeric' : undefined"
-            :aria-label="t(type === 'login' ? 'auth.username' : 'system.audit.actorid')"
-            :placeholder="t(type === 'login' ? 'auth.username' : 'system.audit.actorid')"
-            :pattern="type === 'management' ? '[1-9][0-9]*' : undefined"
+            :maxlength="type === 'management' ? 19 : 64"
           />
-          <EverHavenButton type="submit" variant="outline">{{
-            t('common.search')
-          }}</EverHavenButton>
-        </form>
+          <template #more>
+            <label class="grid gap-1">
+              <span>{{ t('ux.list.fromdate') }}</span>
+              <EverHavenInput
+                type="date"
+                :model-value="fromDate"
+                :max="throughDate || undefined"
+                @update:model-value="apply({ from: $event || undefined })"
+              />
+            </label>
+            <label class="grid gap-1">
+              <span>{{ t('ux.list.throughdate') }}</span>
+              <EverHavenInput
+                type="date"
+                :model-value="throughDate"
+                :min="fromDate || undefined"
+                @update:model-value="apply({ through: $event || undefined })"
+              />
+            </label>
+          </template>
+        </EverHavenListFilters>
       </template>
-      <p v-if="query.isError.value" role="alert">{{ requestFeedback(query.error.value) }}</p>
+      <p v-if="rangeError || actorError" role="alert">{{ rangeError || actorError }}</p>
+      <p v-else-if="query.isError.value" role="alert">{{ requestFeedback(query.error.value) }}</p>
       <VxeTable v-else class="everhaven-data-table" :data="query.data.value?.records ?? []">
         <VxeColumn :title="t('system.audit.time')" min-width="160">
           <template #default="{ row }">{{ time(row.occurredAt) }}</template>

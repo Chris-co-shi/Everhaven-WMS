@@ -89,3 +89,47 @@
   color: var(--everhaven-color-text-secondary);
   font-size: var(--everhaven-font-size-sm);
 }
+
+.everhaven-crud-search__field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--everhaven-space-2);
+}
+
+.everhaven-crud-search__field svg {
+  flex: none;
+}
+
+.everhaven-crud-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.everhaven-crud-search .everhaven-crud-search__clear {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+}
+
+.everhaven-list-filters,
+.everhaven-list-filters__more {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--everhaven-toolbar-gap);
+}
+
+.everhaven-list-filters__more {
+  padding-top: var(--everhaven-toolbar-gap);
+  border-top: 1px solid var(--everhaven-color-border);
+}
+
+.everhaven-list-filters .everhaven-select-trigger {
+  width: auto;
+  min-width: 9rem;
+  max-width: 100%;
+}

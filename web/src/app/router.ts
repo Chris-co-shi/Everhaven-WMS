@@ -90,6 +90,19 @@ const router = createRouter({
           meta: { titleKey: 'navigation.roles', menu: true, permission: 'auth:role:read' },
         },
         {
+          path: 'system/roles/new',
+          name: 'role-create',
+          component: () => import('@/pages/system-roles').then((page) => page.RoleEditorPage),
+          meta: { titleKey: 'system.role.create', permission: 'auth:role:read' },
+        },
+        {
+          path: 'system/roles/:roleId/edit',
+          name: 'role-edit',
+          component: () => import('@/pages/system-roles').then((page) => page.RoleEditorPage),
+          props: true,
+          meta: { titleKey: 'system.role.edit', permission: 'auth:role:read' },
+        },
+        {
           path: 'system/sessions',
           name: 'sessions',
           component: () =>

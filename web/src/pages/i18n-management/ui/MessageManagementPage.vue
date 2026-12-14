@@ -5,6 +5,7 @@ import { useForm } from '@tanstack/vue-form'
 import { z } from '@/shared/lib/validation'
 import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { ApiError, needsReload, requestFeedback } from '@/shared/api'
@@ -37,24 +38,28 @@ const translationLocales = computed(() =>
   [...locales.value].sort((a, b) => a.sortOrder - b.sortOrder),
 )
 const sourceLocale = computed(() => translationLocales.value.find((item) => item.defaultLocale))
-const targetSelection = ref('')
-const targetLocale = computed(
+const route = useRoute()
+const targetSelection = computed(() =>
+  typeof route.query.target === 'string' ? route.query.target : '',
+)
+const defaultTarget = computed(
   () =>
-    translationLocales.value.find((item) => item.localeCode === targetSelection.value) ??
     translationLocales.value.find((item) => !item.defaultLocale && item.enabled) ??
     sourceLocale.value ??
     translationLocales.value[0],
 )
-const advanced = ref(false)
+const targetLocale = computed(
+  () =>
+    translationLocales.value.find((item) => item.localeCode === targetSelection.value) ??
+    defaultTarget.value,
+)
+const advanced = computed(() => route.query.key === '1')
 const filter = computed(() => ({
   targetLocale: targetLocale.value?.localeCode,
   messageKeySearch: advanced.value,
 }))
-const { visible, total, search, keyword, page, pages, loading, error, reload } = useManagementList(
-  'messages',
-  messageApi.page,
-  filter,
-)
+const { visible, total, search, keyword, page, pages, loading, error, reload, apply, reset } =
+  useManagementList('messages', messageApi.page, filter)
 function localeLabel(nativeName: string, code: string) {
   return `${nativeName} (${code})`
 }
@@ -290,7 +295,9 @@ async function restoreStandard() {
     v-model:search="search"
     v-model:page="page"
     :title="t('navigation.messages')"
-    :search-label="t(advanced ? 'system.messages.key' : 'common.search')"
+    :search-label="t(advanced ? 'system.messages.key' : 'system.messages.searchtext')"
+    :can-reset="!!(search.trim() || targetSelection || advanced)"
+    @reset="reset({ target: undefined, key: undefined })"
     :loading="loading"
     :error="error"
     :empty="!visible.length"
@@ -308,9 +315,15 @@ async function restoreStandard() {
         :aria-label="t('system.messages.targetlocale')"
         :placeholder="t('system.messages.targetlocale')"
         :options="languageOptions"
-        @update:model-value="targetSelection = $event"
+        @update:model-value="
+          apply({ target: $event === defaultTarget?.localeCode ? undefined : $event })
+        "
       />
-      <EverHavenButton variant="outline" :aria-pressed="advanced" @click="advanced = !advanced">
+      <EverHavenButton
+        variant="outline"
+        :aria-pressed="advanced"
+        @click="apply({ key: advanced ? undefined : '1' })"
+      >
         {{ t('system.messages.advanced') }}
       </EverHavenButton>
     </template>

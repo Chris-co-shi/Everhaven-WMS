@@ -105,7 +105,9 @@ function edit(field: Field, value: string) {
 const formatExample = new Date('2026-12-11T18:45:00Z')
 
 function exampleLabel(field: Field, value: string | number) {
-  const previewLocale = locale.value
+  const previewLocale = props.system
+    ? (draft.value.locale ?? baseline.value?.effective.locale ?? locale.value)
+    : locale.value
   if (field === 'dateFormat') {
     return new Intl.DateTimeFormat(previewLocale, {
       timeZone: 'UTC',
@@ -127,7 +129,7 @@ function exampleLabel(field: Field, value: string | number) {
     }).format(12345.67)
     return value === 'locale' ? t('preferences.option.locale') + ' · ' + example : example
   }
-  if (field === 'theme' && value === 'system') return t('preferences.theme.system')
+  if (field === 'theme' && value === 'system') return t('preferences.theme.device')
   return label(field, value)
 }
 
@@ -140,20 +142,28 @@ function label(field: Field, value: string | number) {
   return t(field === 'theme' ? `theme.${value}` : `preferences.option.${value}`)
 }
 
+function presetLabel(field: Field) {
+  // 仅当接口确认企业没有自定义值时，生效值才是 WMS 预设。
+  const snapshot = baseline.value
+  const preset = snapshot?.effective[field]
+  return snapshot?.overrides[field] == null && preset != null
+    ? t('preferences.company.presetvalue', [exampleLabel(field, preset)])
+    : t('preferences.company.restorepreset')
+}
+
 const choices = computed(() =>
   Object.fromEntries(
     fieldList.map((field) => {
       const available = options.data.value?.[fields[field]] ?? []
       const stored = displayedValue(field)
-      const optionLabel = props.system ? label : exampleLabel
       return [
         field,
         [
-          ...(props.system ? [{ label: t('preferences.inherit'), value: '' }] : []),
+          ...(props.system && field !== 'locale' ? [{ label: presetLabel(field), value: '' }] : []),
           ...(stored !== '' && !available.some((value) => value === stored)
             ? [{ label: String(stored), value: stored, disabled: true }]
             : []),
-          ...available.map((value) => ({ label: String(optionLabel(field, value)), value })),
+          ...available.map((value) => ({ label: String(exampleLabel(field, value)), value })),
         ],
       ] as const
     }),
@@ -277,13 +287,12 @@ function confirmLatest() {
     :class="system ? 'p-6' : 'preferences-page--personal'"
     aria-labelledby="preferences-title"
   >
-    <h1
-      id="preferences-title"
-      class="preferences-title text-page-title font-semibold"
-      :class="{ 'mb-6': system }"
-    >
+    <h1 id="preferences-title" class="preferences-title text-page-title font-semibold">
       {{ t(system ? 'navigation.preferences-defaults' : 'navigation.preferences') }}
     </h1>
+    <p v-if="system" class="mt-2 mb-6 text-sm text-muted-foreground">
+      {{ t('preferences.company.description') }}
+    </p>
     <p v-if="isError || options.isError.value" class="preferences-feedback" role="alert">
       {{ t('preferences.loadFailed') }}
     </p>
@@ -318,13 +327,6 @@ function confirmLatest() {
               "
               @update:model-value="edit(field, $event)"
             />
-            <p
-              v-if="system && !changed && data.effective[field] != null && draft[field] == null"
-              :id="`preference-${field}-effective`"
-              class="preferences-field__hint"
-            >
-              {{ label(field, data.effective[field]!) }}
-            </p>
             <div
               v-if="errorsByField[field]?.length"
               :id="`preference-${field}-errors`"
@@ -371,9 +373,14 @@ function confirmLatest() {
         <dt>{{ t('ux.write.latestFields') }}</dt>
         <dd v-for="field in fieldList" :key="field">
           {{ t('preferences.' + field) }} ·
-          {{ latest.overrides[field] == null ? t('preferences.inherit') + ' · ' : '' }}
           {{
-            latest.effective[field] == null ? '—' : exampleLabel(field, latest.effective[field]!)
+            latest.effective[field] == null
+              ? '—'
+              : system && latest.overrides[field] == null && field !== 'locale'
+                ? t('preferences.company.presetvalue', [
+                    exampleLabel(field, latest.effective[field]!),
+                  ])
+                : exampleLabel(field, latest.effective[field]!)
           }}
         </dd>
       </dl>
@@ -433,7 +440,6 @@ function confirmLatest() {
   scroll-margin-bottom: calc(var(--everhaven-control-height-default) + var(--everhaven-space-8));
 }
 
-.preferences-field__hint,
 .preferences-field__error {
   margin-top: var(--everhaven-space-1);
   color: var(--everhaven-color-text-secondary);

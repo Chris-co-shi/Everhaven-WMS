@@ -177,6 +177,7 @@ async function submit(value: typeof values.value) {
     v-model:search="search"
     v-model:page="page"
     :title="t('navigation.languages')"
+    :search-label="t('system.locales.searchname')"
     :loading="loading"
     :error="error"
     :empty="!visible.length"

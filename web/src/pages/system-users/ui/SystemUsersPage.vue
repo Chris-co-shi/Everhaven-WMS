@@ -9,9 +9,12 @@ import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } 
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudPagination,
+  EverHavenCrudSearch,
+  EverHavenListFilters,
   EverHavenListSurface,
   EverHavenManagementHeader,
   EverHavenModal,
+  useListQuery,
 } from '@/shared/ui/management'
 
 type User = Payload<'get', '/auth/admin/users/{id}'>
@@ -19,16 +22,14 @@ type Role = Payload<'get', '/auth/admin/roles'>[number]
 const { t, locale } = useLocale()
 const auth = useAuthSessionStore()
 const client = useQueryClient()
-const search = ref('')
-const keyword = ref('')
-const status = ref('')
+const { search, keyword, page, filterValue, apply, reset } = useListQuery()
+const status = computed(() => filterValue('status'))
 const statusOptions = computed(() => [
-  { value: '', label: t('common.status') },
+  { value: '', label: t('ux.list.allstatuses') },
   { value: 'enabled', label: t('common.enabled') },
   { value: 'disabled', label: t('common.disabled') },
   { value: 'pending', label: t('system.account.pending') },
 ])
-const page = ref(1)
 const targetId = ref('')
 const mode = ref<'create' | 'edit' | 'reset' | 'enable' | 'disable'>()
 const version = ref('')
@@ -49,17 +50,18 @@ const writeAllowed = computed(() => {
 })
 const canGrant = computed(() => auth.can('auth:role:grant'))
 const users = useQuery({
-  queryKey: computed(() => ['system-users', keyword.value, status.value, page.value]),
-  queryFn: ({ signal }) =>
+  queryKey: computed(() => ['system-users', keyword.value, status.value, page.value] as const),
+  queryFn: ({ queryKey: [, keyword, status, page], signal }) =>
     apiRequest('post', '/auth/admin/users/page', {
       signal,
       data: {
-        pageNo: page.value,
+        pageNo: page,
         pageSize: 20,
         params: {
-          keyword: keyword.value,
-          enabled: status.value ? status.value !== 'disabled' : undefined,
-          mustChangePassword: status.value === 'pending' ? true : undefined,
+          keyword,
+          enabled: status ? status !== 'disabled' : undefined,
+          mustChangePassword:
+            status === 'pending' ? true : status === 'enabled' ? false : undefined,
         },
       },
     }),
@@ -172,14 +174,6 @@ watch(canGrant, (allowed) => {
 const pending = form.useStore((state) => state.isSubmitting)
 const title = computed(() => t('system.account.' + (mode.value ?? 'edit')))
 
-function selectStatus(value: string) {
-  status.value = value
-  page.value = 1
-}
-function applySearch() {
-  keyword.value = search.value.trim()
-  page.value = 1
-}
 function select(id: string) {
   targetId.value = id
   roleId.value = ''
@@ -285,23 +279,18 @@ async function writeRole() {
     </EverHavenManagementHeader>
     <EverHavenListSurface :loading="users.isFetching.value" :loading-text="t('common.loading')">
       <template #toolbar>
-        <form class="flex flex-wrap gap-2" @submit.prevent="applySearch">
-          <EverHavenInput
-            v-model="search"
-            type="search"
-            :aria-label="t('common.search')"
-            :placeholder="t('common.search')"
-          />
+        <EverHavenListFilters
+          :changed="!!(search.trim() || status)"
+          @reset="reset({ status: undefined })"
+        >
+          <EverHavenCrudSearch v-model="search" :label="t('system.account.searchusers')" />
           <EverHavenSelect
             :model-value="status"
             :options="statusOptions"
-            :placeholder="t('common.status')"
-            @update:model-value="selectStatus"
+            :aria-label="t('common.status')"
+            @update:model-value="apply({ status: $event || undefined })"
           />
-          <EverHavenButton type="submit" variant="outline">{{
-            t('common.search')
-          }}</EverHavenButton>
-        </form>
+        </EverHavenListFilters>
       </template>
       <p v-if="users.isError.value" role="alert">{{ requestFeedback(users.error.value) }}</p>
       <VxeTable

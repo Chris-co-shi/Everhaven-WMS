@@ -11,14 +11,18 @@ import { useLocale } from '@/shared/i18n'
 import { defaultPageSize } from '@/shared/preferences'
 import { EverHavenButton, EverHavenReferenceSelect } from '@/shared/ui'
 import { EverHavenDataTable, VxeColumn, VxeTable } from '@/shared/ui/data-table'
-import { EverHavenCrudSearch, EverHavenManagementHeader } from '@/shared/ui/management'
+import {
+  EverHavenCrudSearch,
+  EverHavenManagementHeader,
+  useListQuery,
+} from '@/shared/ui/management'
 import { categories, type Category, type SortField } from './api'
 import CategoryEditor from './CategoryEditor.vue'
 
 const session = useAuthSessionStore()
 const { t } = useLocale()
 const canWrite = computed(() => session.can('masterdata:uom-category:write'))
-const page = ref(1)
+const { search, keyword, page } = useListQuery()
 const sort = ref<{ field: SortField; descending: boolean }>()
 const editor = ref<{ record?: Category; deleting: boolean; trigger?: HTMLElement }>()
 const notice = ref('')
@@ -27,12 +31,6 @@ const opening = ref(false)
 const scope = new AbortController()
 const route = useRoute()
 const router = useRouter()
-const keyword = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
-const search = ref(keyword.value)
-watch(keyword, (value) => {
-  page.value = 1
-  search.value = value
-})
 const reference = computed({
   get: () =>
     typeof route.query.category === 'string' && /^\d{1,19}$/.test(route.query.category)
@@ -48,19 +46,6 @@ const GridCheck = import.meta.env.DEV
   ? defineAsyncComponent(() => import('./EditableGridCheck.vue'))
   : undefined
 
-watch(search, (value, _, onCleanup) => {
-  if (value.trim() === keyword.value) return
-  const apply = () => {
-    void router.replace({ query: { ...route.query, q: value.trim() || undefined } })
-  }
-  if (!value.trim()) {
-    page.value = 1
-    apply()
-    return
-  }
-  const timer = setTimeout(apply, 250)
-  onCleanup(() => clearTimeout(timer))
-})
 watch(
   defaultPageSize,
   () => {

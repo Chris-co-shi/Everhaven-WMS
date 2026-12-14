@@ -2,7 +2,6 @@
 import { useForm } from '@tanstack/vue-form'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { ApiError, apiRequest, requestFeedback, type Payload } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
@@ -10,21 +9,25 @@ import { EverHavenButton, EverHavenFormField, EverHavenInput, EverHavenSelect } 
 import { VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudPagination,
+  EverHavenListFilters,
   EverHavenListSurface,
   EverHavenManagementHeader,
   EverHavenModal,
+  useListQuery,
 } from '@/shared/ui/management'
 
 const { t, locale } = useLocale()
 const auth = useAuthSessionStore()
-const route = useRoute()
+const { page, filterValue, apply } = useListQuery()
 const draftSearch = ref('')
 const search = ref('')
-const userId = ref(typeof route.query.user === 'string' ? route.query.user : '')
-const page = ref(1)
-const status = ref<'ACTIVE' | 'ENDED' | 'EXPIRED'>()
+const userId = computed(() => filterValue('user'))
+const status = computed(() => {
+  const value = filterValue('status')
+  return value === 'ACTIVE' || value === 'ENDED' || value === 'EXPIRED' ? value : undefined
+})
 const statusOptions = computed(() => [
-  { value: '', label: t('common.status') },
+  { value: '', label: t('ux.list.allstatuses') },
   { value: 'ACTIVE', label: t('system.session.active') },
   { value: 'ENDED', label: t('system.session.ended') },
   { value: 'EXPIRED', label: t('system.session.expired') },
@@ -101,14 +104,6 @@ const form = useForm({
 })
 const draft = form.useStore((state) => state.values)
 const busy = form.useStore((state) => state.isSubmitting)
-function selectStatus(value: string) {
-  status.value = value === 'ACTIVE' || value === 'ENDED' || value === 'EXPIRED' ? value : undefined
-  page.value = 1
-}
-function selectUser(value: string) {
-  userId.value = value
-  page.value = 1
-}
 function open(session?: Session) {
   form.reset()
   permissionLost.value = false
@@ -195,14 +190,7 @@ async function checkResult() {
         :model-value="userId"
         :options="matching"
         :placeholder="t('navigation.users')"
-        @update:model-value="selectUser"
-      />
-      <EverHavenSelect
-        v-if="userId"
-        :model-value="status"
-        :options="statusOptions"
-        :placeholder="t('common.status')"
-        @update:model-value="selectStatus"
+        @update:model-value="apply({ user: $event, status: undefined })"
       />
     </div>
     <p v-if="users.isError.value" role="alert">{{ requestFeedback(users.error.value) }}</p>
@@ -216,6 +204,16 @@ async function checkResult() {
       :loading="sessionList.isFetching.value"
       :loading-text="t('common.loading')"
     >
+      <template #toolbar>
+        <EverHavenListFilters :changed="!!status" @reset="apply({ status: undefined })">
+          <EverHavenSelect
+            :model-value="status ?? ''"
+            :options="statusOptions"
+            :aria-label="t('common.status')"
+            @update:model-value="apply({ status: $event || undefined })"
+          />
+        </EverHavenListFilters>
+      </template>
       <p v-if="sessionList.isError.value" role="alert">
         {{ requestFeedback(sessionList.error.value) }}
       </p>

@@ -3,7 +3,11 @@ import { useId } from 'vue'
 import { useLocale } from '@/shared/i18n'
 import { EverHavenDataTable } from '@/shared/ui/data-table'
 import { EverHavenButton } from '@/shared/ui'
-import { EverHavenCrudSearch, EverHavenManagementHeader } from '@/shared/ui/management'
+import {
+  EverHavenCrudSearch,
+  EverHavenListFilters,
+  EverHavenManagementHeader,
+} from '@/shared/ui/management'
 
 defineProps<{
   title: string
@@ -16,8 +20,9 @@ defineProps<{
   busy?: boolean
   canCreate: boolean
   searchLabel?: string
+  canReset?: boolean
 }>()
-const emit = defineEmits<{ refresh: []; create: [event: MouseEvent] }>()
+const emit = defineEmits<{ refresh: []; reset: []; create: [event: MouseEvent] }>()
 const search = defineModel<string>('search', { required: true })
 const page = defineModel<number>('page', { required: true })
 const titleId = useId()
@@ -48,16 +53,20 @@ const { t } = useLocale()
       @retry="emit('refresh')"
     >
       <template #toolbar>
-        <EverHavenCrudSearch v-model="search" :label="searchLabel ?? t('common.search')" />
-        <slot name="filters" />
-        <EverHavenButton
-          class="ml-auto"
-          variant="outline"
-          :disabled="loading"
-          @click="emit('refresh')"
-        >
-          {{ t('common.refresh') }}
-        </EverHavenButton>
+        <EverHavenListFilters :changed="!!canReset" @reset="emit('reset')">
+          <EverHavenCrudSearch v-model="search" :label="searchLabel ?? t('common.search')" />
+          <slot name="filters" />
+          <template #actions>
+            <EverHavenButton
+              class="ml-auto"
+              variant="outline"
+              :disabled="loading"
+              @click="emit('refresh')"
+            >
+              {{ t('common.refresh') }}
+            </EverHavenButton>
+          </template>
+        </EverHavenListFilters>
       </template>
       <slot v-if="!error && !empty" />
     </EverHavenDataTable>
