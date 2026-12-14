@@ -9,5 +9,5 @@ export {
   signIn,
   signOut,
 } from './client'
-export { needsReload, requestFeedback } from './feedback'
+export { formFeedback, needsReload, requestFeedback } from './feedback'
 export type { Input, Payload, Schema } from './contract'

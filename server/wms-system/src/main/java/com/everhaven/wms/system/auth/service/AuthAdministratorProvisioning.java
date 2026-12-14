@@ -23,6 +23,7 @@ import java.time.ZoneOffset;
 public class AuthAdministratorProvisioning {
 
     private final AuthAdministratorRepository administrators;
+    private final AuthAdministratorGuard administratorGuard;
     private final AuthRoleRepository roles;
     private final AuthUserRoleRepository assignments;
     private final AuthAccountService accounts;
@@ -30,13 +31,12 @@ public class AuthAdministratorProvisioning {
 
     @Transactional
     public void provision(String username, String displayName, String password, long temporaryMinutes) {
-        administrators.lockForProvisioning();
-        boolean hasAdministrator = administrators.hasUsableAdministrator(temporaryMinutes);
-        if (hasAdministrator) {
+        boolean hasAdministrator = administratorGuard.lockAndHasAdministrator();
+        if (hasAdministrator || administrators.hasPendingBootstrapAdministrator(temporaryMinutes)) {
             throw new IllegalStateException("仍有有效管理员，已拒绝重复开通");
         }
         var user = accounts.createTemporary(username, displayName, password, "ADMIN_PROVISION");
-        var role = roles.findByCodeAndScopeAndEnabledTrue("SYSTEM_ADMIN", AuthRoleEntity.GLOBAL)
+        var role = roles.findByCodeAndScopeAndEnabledTrue(AuthRoleEntity.SYSTEM_ADMIN, AuthRoleEntity.GLOBAL)
                 .orElseThrow(() -> new IllegalStateException("内置管理员角色不可用，已取消开通"));
         Long granted = role.getId();
         if (assignments.grant(Long.valueOf(user.id()), granted, "ADMIN_PROVISION") != 1) {

@@ -19,6 +19,8 @@ public enum AuthRoleErrorCode implements ErrorCode {
             "该角色由运维管理，或不属于全局作用域"),
     ROLE_DISABLED("AUTH_ROLE_DISABLED", "system.auth.role.disabled", "已停用的角色不能授予"),
     ACCOUNT_DISABLED("AUTH_ROLE_ACCOUNT_DISABLED", "system.auth.role.account_disabled", "已停用的账号不能被授予角色"),
+    ACCOUNT_PASSWORD_CHANGE_REQUIRED("AUTH_ROLE_ACCOUNT_PASSWORD_CHANGE_REQUIRED",
+            "system.auth.role.account_password_change_required", "账号完成首次改密后才能授予系统管理员角色"),
     PERMISSION_NOT_ASSIGNABLE("AUTH_ROLE_PERMISSION_NOT_ASSIGNABLE", "system.auth.role.permission_not_assignable",
             "所选权限不存在或不允许通过管理接口转授");
 

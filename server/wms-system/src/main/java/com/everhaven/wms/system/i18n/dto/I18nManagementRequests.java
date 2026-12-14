@@ -57,6 +57,13 @@ public final class I18nManagementRequests {
         }
     }
 
+    /** @param expectedVersion 恢复标准译文时用于检查聚合是否已变化 */
+    public record RestoreTranslation(@JsonFormat(shape = JsonFormat.Shape.STRING) Long expectedVersion) {
+        public RestoreTranslation {
+            expectedVersion = I18nRules.version(expectedVersion);
+        }
+    }
+
     /**
      * 按当前语言和完整译文查询其他消息键的请求。
      *

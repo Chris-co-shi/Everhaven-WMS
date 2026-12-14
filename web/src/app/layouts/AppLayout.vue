@@ -17,6 +17,7 @@ import AppNavigation from './AppNavigation.vue'
 import { buildNavigation, canVisitMenuRoute, navigationPath } from './navigation-tree'
 import AppAccountMenu from './AppAccountMenu.vue'
 import { readNavigationCollapsed, writeNavigationCollapsed } from './navigation-preference'
+import { languageNotice } from '../runtime'
 import './app-layout.css'
 
 const route = useRoute()
@@ -119,6 +120,9 @@ watch(
       </header>
 
       <main id="workspace" class="app-content" tabindex="-1">
+        <p v-if="languageNotice" role="status" class="mb-3 rounded border bg-card p-3">
+          {{ t('system.locale.' + languageNotice) }}
+        </p>
         <RouterView :key="String(route.name)" />
       </main>
     </div>

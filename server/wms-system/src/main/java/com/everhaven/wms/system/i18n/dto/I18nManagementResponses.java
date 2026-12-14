@@ -22,11 +22,16 @@ public final class I18nManagementResponses {
      * @param context 翻译场景说明，可空
      * @param enabled 消息是否参与运行时解析
      * @param version 当前消息聚合版本
+     * @param sourceLocale 分页查询使用的企业默认语言
+     * @param sourceText 企业默认语言的实际文案，可空
+     * @param targetText 所选目标语言的实际译文，可空
      */
-    public record MessageSummary(String messageKey, String context, boolean enabled, @JsonFormat(shape = JsonFormat.Shape.STRING) long version) {
+    public record MessageSummary(String messageKey, String context, boolean enabled,
+                                 @JsonFormat(shape = JsonFormat.Shape.STRING) long version,
+                                 String sourceLocale, String sourceText, String targetText) {
         public static MessageSummary from(Versioned<I18nMessage> saved) {
             var message = saved.value();
-            return new MessageSummary(message.messageKey(), message.context(), message.enabled(), saved.version());
+            return new MessageSummary(message.messageKey(), message.context(), message.enabled(), saved.version(), null, null, null);
         }
     }
 

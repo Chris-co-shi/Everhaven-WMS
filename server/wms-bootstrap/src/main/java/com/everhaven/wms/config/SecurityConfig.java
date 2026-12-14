@@ -75,16 +75,20 @@ public class SecurityConfig {
                                      AdminAccessDeniedHandler accessDenied) throws Exception {
         var localeWrite = permission(permissions, "i18n:locale:write");
         var messageWrite = permission(permissions, "i18n:message:write");
+        var translationWrite = org.springframework.security.authorization.AuthorizationManagers.anyOf(
+                messageWrite, permission(permissions, "i18n:translation:write"));
         var preferenceAdmin = permission(permissions, "system:preferences:manage");
         var categoryWrite = permission(permissions, "masterdata:uom-category:write");
         var paths = PathPatternRequestMatcher.withDefaults();
         var cookieRoutes = new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/auth/login"),
                 paths.matcher(HttpMethod.POST, "/auth/refresh"), paths.matcher(HttpMethod.POST, "/auth/logout"));
         var bearer = new BearerTokenAuthenticationConverter();
-        String[] readPaths = {"/auth/me", "/auth/me/menus", "/auth/admin/menus", "/i18n/locales", "/i18n/locales/{id}",
+        String[] readPaths = {"/auth/me", "/auth/me/menus", "/i18n/locales", "/i18n/locales/{id}",
                 "/i18n/messages", "/i18n/messages/{messageKey}",
                 "/uom-category/{id}", "/auth/admin/users/{id}", "/auth/admin/roles",
-                "/auth/admin/permissions", "/auth/admin/roles/{roleId}", "/auth/admin/users/{userId}/roles"};
+                "/auth/admin/permissions", "/auth/admin/roles/{roleId}", "/auth/admin/users/{userId}/roles",
+                "/auth/admin/users/{userId}/sessions/revocations/{commandId}",
+                "/auth/admin/users/{userId}/effective-permissions", "/auth/me/account", "/system/enterprise"};
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // 替代基于 HttpSession 的默认 CSRF，在同一过滤位置只保护使用 Cookie 的写入口。
@@ -107,8 +111,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/i18n/locales/{id}").access(localeWrite)
                         .requestMatchers(HttpMethod.DELETE, "/i18n/locales/{id}").access(localeWrite)
                         .requestMatchers(HttpMethod.POST, "/i18n/messages").access(messageWrite)
-                        .requestMatchers(HttpMethod.PUT, "/i18n/messages/{messageKey}",
-                                "/i18n/messages/{messageKey}/translations/{localeCode}").access(messageWrite)
+                        .requestMatchers(HttpMethod.PUT, "/i18n/messages/{messageKey}").access(messageWrite)
+                        .requestMatchers(HttpMethod.PUT, "/i18n/messages/{messageKey}/translations/{localeCode}")
+                                .access(translationWrite)
+                        .requestMatchers(HttpMethod.POST, "/i18n/messages/{messageKey}/translations/{localeCode}/restore-standard")
+                                .access(translationWrite)
                         .requestMatchers(HttpMethod.POST, "/uom-category/save").access(categoryWrite)
                         .requestMatchers(HttpMethod.DELETE, "/uom-category/{id}").access(categoryWrite)
                         .requestMatchers(HttpMethod.GET, readPaths).authenticated()
@@ -117,13 +124,16 @@ public class SecurityConfig {
                                 "/i18n/locales/page", "/i18n/messages/page",
                                 "/i18n/messages/{messageKey}/translations/{localeCode}/duplicates").authenticated()
                         // 管理入口在控制器方法上检查对应的全局权限。
-                        .requestMatchers(HttpMethod.POST, "/auth/admin/menus", "/auth/admin/users", "/auth/admin/users/page",
+                        .requestMatchers(HttpMethod.POST, "/auth/admin/users", "/auth/admin/users/page",
                                 "/auth/admin/users/{id}/password-reset", "/auth/admin/roles",
-                                "/auth/admin/login-history/page", "/auth/admin/authorization-history/page").authenticated()
-                        .requestMatchers(HttpMethod.PATCH, "/auth/admin/users/{id}").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/auth/admin/menus/{id}", "/auth/admin/users/{id}/enabled",
+                                "/auth/admin/login-history/page", "/auth/admin/authorization-history/page", "/auth/admin/management-history/page",
+                                "/auth/admin/users/{userId}/sessions/page", "/auth/admin/users/{userId}/sessions/{sessionId}/revoke",
+                                "/auth/admin/users/{userId}/sessions/revoke-all").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/auth/admin/users/{id}", "/auth/me/account").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/auth/me/account/password").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/auth/admin/users/{id}/enabled",
                                 "/auth/admin/roles/{roleId}", "/auth/admin/roles/{roleId}/enabled",
-                                "/auth/admin/users/{userId}/roles/{roleId}").authenticated()
+                                "/auth/admin/users/{userId}/roles/{roleId}", "/auth/admin/users/{id}/profile", "/system/enterprise").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/auth/admin/users/{userId}/roles/{roleId}").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.accessDeniedHandler(accessDenied))

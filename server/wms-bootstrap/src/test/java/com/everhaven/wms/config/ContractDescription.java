@@ -161,8 +161,12 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".CreateLocale")) return List.of("defaultLocale", "enabled", "sortOrder");
         if (name.endsWith(".UpdateMessage")) return List.of("context");
         if (name.endsWith(".CreateMessage")) return List.of("context", "enabled");
-        if (name.endsWith(".AuthMenuModels.MenuCreate") || name.endsWith(".AuthMenuModels.MenuUpdate"))
-            return List.copyOf(MENU_NULLABLE);
+        if (name.endsWith(".AuthAdminRequests.CreateAccount") || name.endsWith(".AuthAdminRequests.SaveProfile"))
+            return List.of("employeeNumber", "email", "note");
+        if (name.endsWith(".AuthPersonalAccountModels.UpdateContact")) return List.of("email");
+        if (name.endsWith(".AuthRoleModels.UpdateRole") || name.endsWith(".AuthRoleModels.SetRoleEnabled"))
+            return List.of("version");
+        if (name.endsWith(".EnterpriseProfileService.Change")) return List.of("shortName");
         if (name.endsWith(".UomCategorySaveRequest")) return List.of("id", "revision");
         return List.of();
     }
@@ -171,11 +175,17 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".I18nBundle")) return List.of("requestedLocale");
         if (name.endsWith(".PreferenceModels.View")) return List.of("version");
         if (name.endsWith(".AuthMenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);
-        if (name.endsWith(".MessageSummary") || name.endsWith(".MessageDetail")) return List.of("context");
+        if (name.endsWith(".AuthAccountView")) return List.of("employeeNumber", "email", "note", "lastSuccessfulLogin");
+        if (name.endsWith(".AuthPersonalAccountModels.Profile")) return List.of("employeeNumber", "email");
+        if (name.endsWith(".EnterpriseProfileService.View")) return List.of("name", "shortName");
+        if (name.endsWith(".AuthManagementSessionModels.Session")) return List.of("revokedAt", "loginIp", "loginUserAgent");
+        if (name.endsWith(".MessageSummary")) return List.of("context", "sourceLocale", "sourceText", "targetText");
+        if (name.endsWith(".MessageDetail")) return List.of("context");
         if (name.endsWith(".AuthLoginAuditModels.Entry"))
             return List.of("userId", "username", "sessionId", "sourceIp", "userAgent", "requestId");
         if (name.endsWith(".AuthSecurityAuditModels.Entry"))
-            return List.of("actorSubject", "targetId", "targetType", "requestId");
+            return List.of("actorSubject", "targetId", "targetType", "requestId", "actorUsername",
+                    "targetLabel", "roleLabel", "sessionId");
         return List.of();
     }
 }

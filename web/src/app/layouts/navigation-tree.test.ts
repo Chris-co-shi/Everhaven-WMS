@@ -18,10 +18,10 @@ const router = createRouter({
     { path: '/categories', name: 'uom-categories', component: {}, meta: { menu: true } },
     { path: '/messages', name: 'messages', component: {}, meta: { menu: true } },
     {
-      path: '/menus',
-      name: 'menus',
+      path: '/users',
+      name: 'users',
       component: {},
-      meta: { menu: true, permission: 'system:menu:manage' },
+      meta: { menu: true, permission: 'auth:user:read' },
     },
   ],
 })
@@ -48,18 +48,19 @@ const menus = [
   menu('master', null, null),
   menu('unit', 'master', 'uom-categories'),
   menu('admin', null, null),
-  menu('manage', 'admin', 'menus'),
+  menu('manage', 'admin', 'users'),
 ]
 const denied = () => false
 
 describe('U2 真实路由与菜单入口', () => {
   it('恢复合法授权原目标，拒绝未知路由和无权原目标', () => {
     expect(resolveLandingRoute(router, menus, 'messages', denied)).toBe('messages')
-    expect(resolveLandingRoute(router, menus, 'menus', denied)).toBe('uom-categories')
+    expect(resolveLandingRoute(router, menus, 'users', denied)).toBe('uom-categories')
     expect(resolveLandingRoute(router, menus, 'https://example.invalid', denied)).toBe(
       'uom-categories',
     )
-    expect(resolveLandingRoute(router, menus, 'menus', () => true)).toBe('menus')
+    expect(resolveLandingRoute(router, menus, 'users', () => true)).toBe('users')
+    expect(resolveLandingRoute(router, menus, 'menus', denied)).toBe('uom-categories')
   })
 
   it('过滤历史空页和无权分组，保留真实业务祖先', () => {
@@ -69,7 +70,7 @@ describe('U2 真实路由与菜单入口', () => {
       'master',
       'unit',
     ])
-    expect(navigationPath(tree, 'menus')).toEqual([])
+    expect(navigationPath(tree, 'users')).toEqual([])
   })
 
   it('无可用功能时不跳转到 system 或其他硬编码页面', () => {
@@ -77,6 +78,6 @@ describe('U2 真实路由与菜单入口', () => {
     expect(
       resolveLandingRoute(router, [menu('legacy', null, 'system')], 'system', denied),
     ).toBeUndefined()
-    expect(resolveLandingRoute(router, menus.slice(3), 'menus', denied)).toBeUndefined()
+    expect(resolveLandingRoute(router, menus.slice(3), 'users', denied)).toBeUndefined()
   })
 })

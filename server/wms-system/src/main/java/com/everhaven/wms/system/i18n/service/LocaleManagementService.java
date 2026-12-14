@@ -3,6 +3,8 @@ package com.everhaven.wms.system.i18n.service;
 import com.everhaven.i18n.validation.I18nRules;
 import com.everhaven.wms.common.error.WmsException;
 import com.everhaven.wms.common.error.WmsFieldException;
+import com.everhaven.wms.system.auth.service.AuthSecurityAuditService;
+import com.everhaven.wms.system.preferences.service.EnterpriseDefaultLanguage;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.CreateLocale;
 import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.UpdateLocale;
 import com.everhaven.wms.system.i18n.dto.LocaleResponse;
@@ -17,9 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_CODE_EXISTS;
+import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_CRITICAL_MESSAGES_MISSING;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_DEFAULT_MUST_BE_ENABLED;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_DEFAULT_REQUIRED;
 import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_INVALID;
@@ -38,13 +43,24 @@ import static com.everhaven.wms.system.i18n.error.SystemErrorCode.LOCALE_VERSION
 @Service
 @Transactional(readOnly = true)
 public class LocaleManagementService {
+    private static final Set<String> CRITICAL_MESSAGES = Set.of(
+            "navigation.signin", "auth.login.welcome", "auth.username", "auth.password",
+            "auth.temporarypassword", "auth.newpassword", "auth.changepassword", "auth.signout", "common.cancel",
+            "system.auth.account.last_administrator", "system.auth.account.incorrect_password");
+
     private final LocaleRepository locales;
 
     private final ApplicationEventPublisher events;
 
-    public LocaleManagementService(LocaleRepository locales, ApplicationEventPublisher events) {
+    private final EnterpriseDefaultLanguage defaultLanguage;
+    private final AuthSecurityAuditService audit;
+
+    public LocaleManagementService(LocaleRepository locales, ApplicationEventPublisher events,
+                                   EnterpriseDefaultLanguage defaultLanguage, AuthSecurityAuditService audit) {
         this.locales = locales;
         this.events = events;
+        this.defaultLanguage = defaultLanguage;
+        this.audit = audit;
     }
 
     public List<LocaleResponse> list() {
@@ -68,10 +84,13 @@ public class LocaleManagementService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public LocaleResponse create(CreateLocale request, String actor) {
         String code = normalizeCode(request.localeCode());
-        var settings = new Settings(request.displayName(), request.nativeName(), request.enabled() == null || request.enabled(),
+        var settings = new Settings(request.displayName(), request.nativeName(), Boolean.TRUE.equals(request.enabled()),
                 Boolean.TRUE.equals(request.defaultLocale()), request.sortOrder() == null ? 0 : request.sortOrder());
+        if (settings.enabled()) {
+            throw new WmsException(LOCALE_CRITICAL_MESSAGES_MISSING);
+        }
 
-        // 空语言表也要串行初始化默认语言，因此锁定整张小表的写入。
+        var systemSettings = defaultLanguage.lockSettings();
         locales.lockForManagementWrite();
         if (Boolean.TRUE.equals(locales.existsByLocalCode(code))) {
             throw new WmsFieldException(LOCALE_CODE_EXISTS, "localeCode");
@@ -82,6 +101,11 @@ public class LocaleManagementService {
         var locale = new LocaleEntity(code, settings.displayName(), settings.nativeName(), settings.enabled(),
                 makeDefault, settings.sortOrder(), actor, now);
         locales.saveAndFlush(locale);
+        if (makeDefault) {
+            defaultLanguage.recordCatalogSelection(systemSettings, locale.getLocalCode(), actor, now);
+        }
+        audit.recordManagementSuccess("LOCALE_CREATED", "LOCALE", locale.getId(), actor, now,
+                Map.of("locale", code, "enabled", settings.enabled(), "defaultLocale", makeDefault));
         events.publishEvent(new LocaleCatalogChanged());
         return LocaleResponse.from(locale);
     }
@@ -101,14 +125,24 @@ public class LocaleManagementService {
         }
         var settings = new Settings(request.displayName(), request.nativeName(), request.enabled(),
                 request.defaultLocale(), request.sortOrder());
+        var systemSettings = defaultLanguage.lockSettings();
         locales.lockForManagementWrite();
         var locale = requireLocale(id);
         requireVersion(locale, request.expectedVersion());
+        if (settings.enabled() && !locale.getEnabled()
+                && locales.countCriticalTranslations(id, CRITICAL_MESSAGES) != CRITICAL_MESSAGES.size()) {
+            throw new WmsException(LOCALE_CRITICAL_MESSAGES_MISSING);
+        }
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         boolean makeDefault = resolveDefault(locale, settings, actor, now);
         locale.updateSettings(settings.displayName(), settings.nativeName(), settings.enabled(),
                 makeDefault, settings.sortOrder(), actor, now);
         locales.flush();
+        if (makeDefault) {
+            defaultLanguage.recordCatalogSelection(systemSettings, locale.getLocalCode(), actor, now);
+        }
+        audit.recordManagementSuccess("LOCALE_UPDATED", "LOCALE", id, actor, now,
+                Map.of("locale", locale.getLocalCode(), "enabled", settings.enabled(), "defaultLocale", makeDefault));
         events.publishEvent(new LocaleCatalogChanged());
         return LocaleResponse.from(locale);
     }
@@ -122,6 +156,7 @@ public class LocaleManagementService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(long id, Long expectedVersion, String actor) {
+        defaultLanguage.lockSettings();
         locales.lockForManagementWrite();
         var locale = requireLocale(id);
         requireVersion(locale, expectedVersion);
@@ -129,8 +164,11 @@ public class LocaleManagementService {
             throw new WmsException(LOCALE_DEFAULT_REQUIRED);
         }
 
-        locale.softDelete(actor, OffsetDateTime.now(ZoneOffset.UTC));
+        var now = OffsetDateTime.now(ZoneOffset.UTC);
+        locale.softDelete(actor, now);
         locales.flush();
+        audit.recordManagementSuccess("LOCALE_ARCHIVED", "LOCALE", id, actor, now,
+                Map.of("locale", locale.getLocalCode()));
         events.publishEvent(new LocaleCatalogChanged());
     }
 
@@ -144,10 +182,14 @@ public class LocaleManagementService {
         if (locale != null && locale.getDefaultLocale() && !makeDefault) {
             throw new WmsException(LOCALE_DEFAULT_REQUIRED);
         }
-        if (makeDefault && currentDefault != null && (locale == null || !Objects.equals(currentDefault.getId(), locale.getId()))) {
-            requireIncrementable(currentDefault);
-            currentDefault.removeDefault(actor, now);
-            locales.flush();
+        if (makeDefault && (currentDefault == null || locale == null
+                || !Objects.equals(currentDefault.getId(), locale.getId()))) {
+            defaultLanguage.requireSettingsAuthority(actor);
+            if (currentDefault != null) {
+                requireIncrementable(currentDefault);
+                currentDefault.removeDefault(actor, now);
+                locales.flush();
+            }
         }
         return makeDefault;
     }

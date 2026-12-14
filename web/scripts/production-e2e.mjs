@@ -160,7 +160,7 @@ try {
   assert(newRefresh && newRefresh.value !== oldRefresh.value, '刷新凭据应轮换')
   headers.Authorization = 'Bearer ' + renewed.accessToken
   await page.getByRole('heading', { name: 'Unit categories', exact: true }).waitFor()
-  // U2：实际动态菜单与权限，不依赖前端硬编码的树。
+  // U2：实际标准导航与权限，不依赖前端硬编码的树。
   const menus = await success(await context.request.get(api('/auth/me/menus'), { headers }))
   const masterdata = menus.find((item) => item.code === 'masterdata')
   assert(masterdata)
@@ -374,6 +374,26 @@ try {
   )
   await page.screenshot({ path: uxEvidence + '/U3/messages-en-1920.png' })
   await page.setViewportSize({ width: 1366, height: 768 })
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Source text/ })
+    .waitFor()
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Translation ·/ })
+    .waitFor()
+  assert.equal(
+    await page
+      .locator('.vxe-header--column')
+      .filter({ hasText: /^Message key$/i })
+      .count(),
+    0,
+  )
+  await page.getByRole('button', { name: 'Technical details', exact: true }).click()
+  await page
+    .locator('.vxe-header--column')
+    .filter({ hasText: /^Message key$/i })
+    .waitFor()
   const messageRows = page.locator('.vxe-body--row')
   const firstKey = (await messageRows.first().locator('td').first().innerText()).trim()
   await success(
@@ -464,9 +484,43 @@ try {
   await page.goto(pageUrl('/system/preferences'))
   await page.locator('#preference-theme').waitFor()
   await page.screenshot({ path: uxEvidence + '/U5/system-preferences-zh-dark-compact.png' })
-  await page.goto(pageUrl('/system/menus'))
-  await page.getByRole('heading', { level: 1 }).waitFor()
-  await page.screenshot({ path: uxEvidence + '/U5/menus-zh-dark-compact.png' })
+  await page.goto(pageUrl('/system/users'))
+  await page.getByRole('heading', { name: '用户管理', exact: true }).waitFor()
+  await page.screenshot({ path: uxEvidence + '/U5/users-zh-dark-compact.png' })
+  await mkdir(evidence + '/system-s1', { recursive: true })
+  await page.screenshot({ path: evidence + '/system-s1/users.png' })
+  await page.goto(pageUrl('/system/enterprise'))
+  await page.locator('#enterprise-name').fill('EverHaven 隔离验收企业')
+  await page.locator('#enterprise-shortName').fill('EH WMS')
+  const savedEnterprise = await success(
+    await submit(
+      page,
+      page.getByRole('button', { name: '保存', exact: true }),
+      '/system/enterprise',
+      'PUT',
+    ),
+  )
+  assert.equal(savedEnterprise.shortName, 'EH WMS')
+  await page.screenshot({ path: evidence + '/system-s1/enterprise.png' })
+  await page.goto(pageUrl('/account'))
+  await page.getByRole('heading', { name: '个人账户', exact: true }).waitFor()
+  await page.screenshot({ path: evidence + '/system-s1/account.png' })
+  await page.goto(pageUrl('/system/audit'))
+  await page.getByRole('heading', { name: '管理审计', exact: true }).waitFor()
+  const enterpriseEvent = page.locator('.vxe-body--row').filter({ hasText: '修改企业档案' })
+  await enterpriseEvent.getByText('修改企业档案', { exact: true }).waitFor()
+  await enterpriseEvent.getByText('成功', { exact: true }).waitFor()
+  await enterpriseEvent.getByText('诊断信息', { exact: true }).click()
+  await enterpriseEvent.getByText(/ENTERPRISE_PROFILE_UPDATED/).waitFor()
+  await page.screenshot({ path: evidence + '/system-s1/audit.png' })
+  for (const [method, route] of [
+    ['GET', '/auth/admin/menus'],
+    ['POST', '/auth/admin/menus'],
+    ['PUT', '/auth/admin/menus/-105'],
+  ]) {
+    const removed = await context.request.fetch(api(route), { method, headers })
+    assert.equal(removed.status(), 403)
+  }
   await page.goto(pageUrl('/preferences'))
 
   await assertCsp()
@@ -488,9 +542,9 @@ try {
   const reader = 'stage7_reader_' + suffix
   const temporaryPassword = 'Wms!7-' + randomUUID()
   const newPassword = 'Wms!7-' + randomUUID()
-  await success(
+  const readerAccount = await success(
     await context.request.post(api('/auth/admin/users'), {
-      headers: { Authorization: 'Bearer ' + auth.accessToken },
+      headers,
       data: { username: reader, displayName: 'Stage 7 Reader', password: temporaryPassword },
     }),
   )
@@ -499,6 +553,75 @@ try {
       data: { username: reader, temporaryPassword, newPassword },
     }),
   )
+  const duty = await success(
+    await context.request.post(api('/auth/admin/roles'), {
+      headers,
+      data: {
+        code: 'UOM_TASK_' + suffix.toUpperCase(),
+        name: 'Unit category maintenance',
+        permissionCodes: ['masterdata:uom-category:write'],
+      },
+    }),
+  )
+  const assignment = api('/auth/admin/users/' + readerAccount.id + '/roles/' + duty.id)
+  await success(await context.request.put(assignment, { headers }))
+  const worker = await browser.newContext({
+    ignoreHTTPSErrors: process.env.WMS_E2E_SELF_SIGNED === 'yes',
+  })
+  try {
+    const signedIn = await success(
+      await worker.request.post(api('/auth/login'), {
+        headers: { 'X-WMS-CSRF': '1' },
+        data: { username: reader, password: newPassword },
+      }),
+    )
+    const workerHeaders = { Authorization: 'Bearer ' + signedIn.accessToken }
+    await success(
+      await worker.request.post(api(savePath), {
+        headers: workerHeaders,
+        data: { code: 'S1_' + suffix, name: 'S1 authorized category' },
+      }),
+    )
+    await success(await context.request.delete(assignment, { headers }))
+    assert.equal(
+      (
+        await worker.request.post(api(savePath), {
+          headers: workerHeaders,
+          data: { code: 'S1_BLOCKED_' + suffix, name: 'Revoked authorization' },
+        })
+      ).status(),
+      403,
+    )
+    const revoked = await success(
+      await context.request.post(
+        api('/auth/admin/users/' + readerAccount.id + '/sessions/revoke-all'),
+        {
+          headers,
+          data: { commandId: randomUUID(), reason: 'S1 验收撤销' },
+        },
+      ),
+    )
+    assert.equal(revoked.revokedCount, 1)
+    assert.equal(
+      (await worker.request.get(api('/auth/me'), { headers: workerHeaders })).status(),
+      401,
+    )
+  } finally {
+    await worker.close()
+  }
+  await page.goto(pageUrl('/system/roles'))
+  await page.getByRole('heading', { name: /^Roles$|^角色管理$/ }).waitFor()
+  await page.getByRole('button', { name: 'Unit category maintenance', exact: true }).waitFor()
+  await page.screenshot({ path: evidence + '/system-s1/roles.png' })
+  await page.setViewportSize({ width: 960, height: 660 })
+  await page.goto(pageUrl('/system/sessions?user=' + readerAccount.id))
+  await page.getByRole('heading', { name: /^Sessions$|^会话管理$/ }).waitFor()
+  await page
+    .getByText(/^Ended$|^已结束$/)
+    .first()
+    .waitFor()
+  await page.screenshot({ path: evidence + '/system-s1/sessions.png' })
+  await page.setViewportSize({ width: 1366, height: 768 })
   await page.locator('.account-menu__trigger').click()
   await success(
     await submit(
@@ -511,7 +634,7 @@ try {
   assert.equal((await context.request.get(api('/auth/me'), { headers })).status(), 401)
   assert(!(await context.cookies()).some((cookie) => cookie.name === 'WMS_REFRESH'))
   // 未授权原目标不得在登录后进入，按实际授权菜单回退。
-  await page.goto(pageUrl('/system/menus'))
+  await page.goto(pageUrl('/system/users'))
   const restricted = await login(page, reader, newPassword)
   await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
@@ -523,10 +646,9 @@ try {
     0,
   )
   await page.goto(pageUrl('/system/menus'))
-  await page
-    .getByRole('alert')
-    .filter({ hasText: /当前账号没有此操作权限|Your account cannot perform this action/ })
-    .waitFor()
+  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.goto(pageUrl('/system/users'))
+  await page.waitForURL((url) => url.pathname === categoryUrl)
   await page.goto(pageUrl('/'))
   await page.waitForURL((url) => url.pathname === categoryUrl)
   const denied = await context.request.post(api(savePath), {
@@ -540,7 +662,7 @@ try {
   await writeFile(
     u2Evidence + '/validation-summary.txt',
     '真实隔离 PostgreSQL、生产 JAR、Nginx HTTPS、Chromium E2E 通过。\n' +
-      '已验证动态菜单、默认入口、英文长标签、前进后退、折叠及窄窗口、非管理员权限。\n' +
+      '已验证标准导航、默认入口、英文长标签、前进后退、折叠及窄窗口、非管理员权限。\n' +
       '截图为 CI 真实运行结果；不是 Chris 本机视觉验收或改造前对照。\n',
   )
   await writeFile(evidence + '/resource-timing.json', JSON.stringify(timing, null, 2) + '\n')

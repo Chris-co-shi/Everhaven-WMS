@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { ChevronDown } from '@lucide/vue'
 import {
   ComboboxAnchor,
   ComboboxContent,
@@ -7,6 +8,7 @@ import {
   ComboboxItem,
   ComboboxPortal,
   ComboboxRoot,
+  ComboboxTrigger,
 } from 'reka-ui'
 import { useLocale } from '../i18n/locale'
 
@@ -15,6 +17,7 @@ export interface ReferenceOption {
   id: string
   code: string
   name: string
+  detail?: string
 }
 export interface ReferencePage {
   records: ReferenceOption[]
@@ -30,6 +33,7 @@ const props = withDefaults(
     scopeKey?: string | number
     disabled?: boolean
     placeholder?: string
+    searchPlaceholder?: string
     emptyText?: string
     loadingText?: string
     errorText?: string
@@ -39,7 +43,10 @@ const props = withDefaults(
   }>(),
   { parentKey: '', placeholder: '' },
 )
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  selection: [option: ReferenceOption | undefined]
+}>()
 const { tForOwner } = useLocale()
 const uiText = (value: string | undefined, key: string) => value ?? tForOwner('system', key)
 const options = ref<ReferenceOption[]>([]),
@@ -103,9 +110,11 @@ async function resolveSelected(id: string): Promise<void> {
   const current = detailSequence
   if (!id) {
     selected.value = undefined
+    emit('selection', undefined)
     return
   }
   selected.value = undefined
+  emit('selection', undefined)
   const controller = new AbortController()
   detailController = controller
   resolving.value = true
@@ -114,6 +123,7 @@ async function resolveSelected(id: string): Promise<void> {
     if (current === detailSequence && !controller.signal.aborted) {
       if (option.id !== id) throw new Error('Reference ID mismatch')
       selected.value = option
+      emit('selection', option)
     }
   } catch {
     if (current === detailSequence && !controller.signal.aborted) {
@@ -163,6 +173,7 @@ function onSelect(option: ReferenceOption): void {
   if (props.disabled) return
   cancelResolve()
   selected.value = option
+  emit('selection', option)
   emit('update:modelValue', option.id)
   toggleOpen(false)
 }
@@ -170,6 +181,7 @@ function clear(): void {
   if (props.disabled) return
   cancelResolve()
   selected.value = undefined
+  emit('selection', undefined)
   keyword.value = ''
   emit('update:modelValue', '')
   resetSearch()
@@ -208,11 +220,21 @@ onScopeDispose(() => {
       :disabled="disabled"
       :ignore-filter="true"
       :reset-model-value-on-clear="false"
-      :open-on-focus="true"
+      :open-on-focus="!searchPlaceholder"
       @update:open="toggleOpen"
     >
       <ComboboxAnchor class="everhaven-reference-select__anchor">
+        <ComboboxTrigger
+          v-if="searchPlaceholder"
+          class="everhaven-reference-select__trigger"
+          tabindex="0"
+          :aria-label="[label, displayValue(modelValue) || placeholder].filter(Boolean).join(' · ')"
+        >
+          <span>{{ displayValue(modelValue) || placeholder || label }}</span>
+          <ChevronDown :size="16" aria-hidden="true" />
+        </ComboboxTrigger>
         <ComboboxInput
+          v-else
           class="everhaven-reference-select__input"
           :aria-label="label"
           :placeholder="placeholder || label"
@@ -234,9 +256,20 @@ onScopeDispose(() => {
       <ComboboxPortal>
         <ComboboxContent
           class="everhaven-reference-select__content"
+          :class="{ 'everhaven-reference-select__content--dropdown': searchPlaceholder }"
           position="popper"
           :side-offset="5"
         >
+          <div v-if="searchPlaceholder" class="everhaven-reference-select__search">
+            <ComboboxInput
+              class="everhaven-reference-select__input"
+              :aria-label="searchPlaceholder"
+              :placeholder="searchPlaceholder"
+              :model-value="keyword"
+              @input="onInput"
+              @compositionend="onInput"
+            />
+          </div>
           <p v-if="loading || resolving" role="status">
             {{ uiText(loadingText, 'system.common.loading') }}
           </p>
@@ -257,7 +290,8 @@ onScopeDispose(() => {
               @select.prevent="onSelect(option)"
               class="everhaven-reference-select__item"
             >
-              <span>{{ option.name }}</span><small>{{ option.code }}</small>
+              <span>{{ option.name }}</span>
+              <small>{{ [option.code, option.detail].filter(Boolean).join(' · ') }}</small>
             </ComboboxItem>
             <ComboboxItem
               v-if="hasMore && !loading"

@@ -11,8 +11,11 @@ import com.everhaven.wms.system.i18n.dto.LocaleManagementRequests.UpdateLocale;
 import com.everhaven.wms.system.i18n.service.LocaleManagementService;
 import com.everhaven.wms.common.web.RequestCorrelation;
 import com.everhaven.wms.system.auth.service.AuthAccountService;
+import com.everhaven.wms.system.auth.service.AuthAdministratorProvisioning;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.servers.Server;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +64,17 @@ import static org.junit.jupiter.api.Assertions.*;
 })
 @EnabledIfEnvironmentVariable(named = "WMS_AUTH_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
 class WebContractTest {
+
+    @BeforeAll
+    static void disableSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        // 恢复场景需要没有预置管理员可用，隔离库中只暂时停用这条种子账号。
+        jdbc.update("update auth_user set enabled = false where username = 'admin'");
+    }
+
+    @AfterAll
+    static void restoreSeededAdministrator(@Autowired JdbcTemplate jdbc) {
+        jdbc.update("update auth_user set enabled = true where username = 'admin'");
+    }
     /** 只在契约测试中开放文档读取，业务路由仍通过应用过滤链。 */
     @TestConfiguration(proxyBeanMethods = false)
     static class ExportConfiguration {
@@ -85,6 +99,7 @@ class WebContractTest {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired AuthAccountService accounts;
+    @Autowired AuthAdministratorProvisioning administratorProvisioning;
     @Autowired com.everhaven.i18n.management.I18nManagementService messages;
     @Autowired I18nUnitOfWork i18nWork;
     @Autowired I18nMessageRepository messageRows;
@@ -103,9 +118,11 @@ class WebContractTest {
         var response = request("GET", "/v3/api-docs", null, null);
         assertEquals(200, response.statusCode());
         var paths = json.readTree(response.body()).get("paths");
-        for (String path : List.of("/i18n/messages/page", "/auth/me", "/auth/me/menus", "/auth/admin/menus")) {
+        for (String path : List.of("/i18n/messages/page", "/auth/me", "/auth/me/menus")) {
             assertTrue(paths.has(path), path);
         }
+        assertFalse(paths.has("/auth/admin/menus"));
+        assertFalse(paths.has("/auth/admin/menus/{id}"));
         Files.writeString(Path.of("target/openapi.json"), response.body());
     }
 
@@ -119,6 +136,368 @@ class WebContractTest {
         } finally {
             jdbc.update("delete from auth_user_role where user_id=?", Long.parseLong(account.id()));
         }
+    }
+
+    @Test
+    void provisionsAndDelegatesSystemAdministratorThroughProductHttp() throws Exception {
+        String password = UUID.randomUUID().toString();
+        String temporary = UUID.randomUUID().toString();
+        String firstName = "primary-" + UUID.randomUUID();
+        String secondName = "second-" + UUID.randomUUID();
+        String operatorName = "operator-" + UUID.randomUUID();
+        long protectedRole = jdbc.queryForObject(
+                "select id from auth_role where code = 'SYSTEM_ADMIN'", Long.class);
+        long operatorRole = -860103L;
+        String users = "/auth/admin/users";
+        administratorProvisioning.provision(firstName, "首位管理员", temporary, 1440);
+        try {
+            String first = completeAndLogin(firstName, temporary, password);
+            String firstId = body(administratorRequest("GET", "/auth/me", null, first), 200, "success")
+                    .get("id").asString();
+            String secondId = body(administratorRequest("POST", users,
+                    Map.of("username", secondName, "displayName", "第二位管理员", "password", temporary), first),
+                    201, "success").get("id").asString();
+            String secondGrant = users + "/" + secondId + "/roles/" + protectedRole;
+            body(administratorRequest("PUT", secondGrant, null, first),
+                    200, "AUTH_ROLE_ACCOUNT_PASSWORD_CHANGE_REQUIRED");
+            body(administratorRequest("PUT", users + "/" + secondId + "/enabled", Map.of("enabled", false), first),
+                    200, "success");
+            body(administratorRequest("PUT", secondGrant, null, first), 200, "AUTH_ROLE_ACCOUNT_DISABLED");
+            body(administratorRequest("PUT", users + "/" + secondId + "/enabled", Map.of("enabled", true), first),
+                    200, "success");
+            completeAndLogin(secondName, temporary, password);
+
+            String firstGrant = users + "/" + firstId + "/roles/" + protectedRole;
+            body(administratorRequest("DELETE", firstGrant, null, first), 200, "AUTH_LAST_ADMINISTRATOR");
+            var definition = body(administratorRequest("GET", "/auth/admin/roles/" + protectedRole, null, first),
+                    200, "success");
+            assertFalse(definition.get("apiManaged").asBoolean());
+            body(administratorRequest("PUT", "/auth/admin/roles/" + protectedRole,
+                    Map.of("name", "不应修改", "permissionCodes", List.of("auth:user:read")), first),
+                    200, "AUTH_ROLE_NOT_API_MANAGED");
+            body(administratorRequest("PUT", "/auth/admin/roles/" + protectedRole + "/enabled",
+                    Map.of("enabled", false), first), 200, "AUTH_ROLE_NOT_API_MANAGED");
+
+            String operatorId = body(administratorRequest("POST", users,
+                    Map.of("username", operatorName, "displayName", "授权员样本", "password", temporary), first),
+                    201, "success").get("id").asString();
+            // 只为权限不足的反例准备存量授权员。第二位管理员完全经产品接口开通。
+            jdbc.update("""
+                    insert into auth_role (id, code, name, scope, api_managed, created_by, updated_by)
+                    values (?, 'HTTP_GRANT_FIXTURE', '授权员样本', 'GLOBAL', true, 'TEST', 'TEST')
+                    """, operatorRole);
+            jdbc.update("""
+                    insert into auth_role_permission (role_id, permission_id, scope)
+                    select ?, id, scope from auth_permission
+                    where scope = 'GLOBAL' and code in ('auth:role:grant', 'auth:user:reset-password', 'auth:user:set-enabled')
+                    """, operatorRole);
+            jdbc.update("insert into auth_user_role (user_id, role_id, granted_by) values (?, ?, 'TEST')",
+                    Long.parseLong(operatorId), operatorRole);
+            String operator = completeAndLogin(operatorName, temporary, password);
+            assertEquals(403, administratorRequest("PUT", secondGrant, null, operator).statusCode());
+            assertEquals(403, administratorRequest("DELETE", firstGrant, null, operator).statusCode());
+            assertEquals(403, administratorRequest("POST", users + "/" + firstId + "/password-reset",
+                    Map.of("newPassword", temporary), operator).statusCode());
+            assertEquals(403, administratorRequest("PUT", users + "/" + firstId + "/enabled",
+                    Map.of("enabled", false), operator).statusCode());
+
+            body(administratorRequest("PUT", secondGrant, null, first), 200, "success");
+            body(administratorRequest("PUT", secondGrant, null, first), 200, "success");
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event where event_type = 'ROLE_GRANTED' and target_id = ?
+                    """, Long.class, secondId));
+            String second = administratorToken(secondName, password);
+            body(administratorRequest("GET", users + "/" + firstId, null, second), 200, "success");
+
+            String operatorGrant = users + "/" + operatorId + "/roles/" + protectedRole;
+            var start = new CyclicBarrier(3);
+            try (var workers = Executors.newFixedThreadPool(3)) {
+                var grant = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return administratorRequest("PUT", operatorGrant, null, first);
+                });
+                var revoke = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return administratorRequest("DELETE", firstGrant, null, second);
+                });
+                var disable = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return administratorRequest("PUT", users + "/" + operatorId + "/enabled",
+                            Map.of("enabled", false), second);
+                });
+                var grantResult = grant.get(30, TimeUnit.SECONDS);
+                if (grantResult.statusCode() == 200) {
+                    assertTrue(List.of("success", "AUTH_ROLE_ACCOUNT_DISABLED")
+                            .contains(json.readTree(grantResult.body()).get("code").asString()));
+                } else {
+                    assertEquals(403, grantResult.statusCode());
+                }
+                body(revoke.get(30, TimeUnit.SECONDS), 200, "success");
+                body(disable.get(30, TimeUnit.SECONDS), 200, "success");
+            }
+
+            assertEquals(403, administratorRequest("PUT", secondGrant, null, first).statusCode());
+            assertEquals(403, administratorRequest("PUT", users + "/" + operatorId + "/enabled",
+                    Map.of("enabled", true), first).statusCode());
+            body(administratorRequest("DELETE", firstGrant, null, second), 200, "success");
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event where event_type = 'ROLE_REVOKED' and target_id = ?
+                    """, Long.class, firstId));
+            body(administratorRequest("DELETE", operatorGrant, null, second), 200, "success");
+            body(administratorRequest("DELETE", secondGrant, null, second), 200, "AUTH_LAST_ADMINISTRATOR");
+            body(administratorRequest("GET", users + "/" + firstId, null, second), 200, "success");
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_user_role r join auth_user u on u.id = r.user_id
+                    where r.role_id = ? and u.enabled
+                    """, Long.class, protectedRole));
+        } finally {
+            jdbc.update("""
+                    delete from auth_user_role where user_id in (select id from auth_user where username in (?, ?, ?))
+                    """, firstName, secondName, operatorName);
+            jdbc.update("delete from auth_role_permission where role_id = ?", operatorRole);
+            jdbc.update("delete from auth_role where id = ?", operatorRole);
+        }
+    }
+
+    @Test
+    void managesSessionsAndKeepsLaterLoginsWhenRevocationIsRetried() throws Exception {
+        String adminName = "session-admin-" + UUID.randomUUID();
+        String memberName = "session-member-" + UUID.randomUUID();
+        String temporary = UUID.randomUUID().toString();
+        String password = UUID.randomUUID().toString();
+        administratorProvisioning.provision(adminName, "会话管理员", temporary, 1440);
+        try {
+            String admin = completeAndLogin(adminName, temporary, password);
+            String member = body(administratorRequest("POST", "/auth/admin/users",
+                    Map.of("username", memberName, "displayName", "会话用户", "password", temporary), admin),
+                    201, "success").get("id").asString();
+            String other = completeAndLogin(memberName, temporary, password);
+            var login = administratorRequest("POST", "/auth/login",
+                    Map.of("username", memberName, "password", password), null);
+            String selected = body(login, 200, "success").get("accessToken").asString();
+            String selectedCookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+            String sessions = "/auth/admin/users/" + member + "/sessions";
+            var page = Map.of("pageNo", 1, "pageSize", 10, "params", Map.of("status", "ACTIVE"));
+            assertEquals(403, administratorRequest("POST", sessions + "/page", page, other).statusCode());
+            var rows = body(administratorRequest("POST", sessions + "/page", page, admin), 200, "success");
+            assertEquals(2, rows.get("total").asInt());
+            String newest = rows.get("records").get(0).get("id").asString();
+            var single = body(administratorRequest("POST", sessions + "/" + newest + "/revoke",
+                    Map.of("reason", "结束指定会话"), admin), 200, "success");
+            assertEquals(1, single.get("revokedCount").asInt());
+            assertEquals(401, administratorRequest("GET", "/auth/me", null, selected).statusCode());
+            body(administratorRequest("GET", "/auth/me", null, other), 200, "success");
+            refreshCookie = selectedCookie;
+            assertEquals(401, request("POST", "/auth/refresh", null, null).statusCode());
+            refreshCookie = null;
+
+            String commandId = UUID.randomUUID().toString();
+            var command = Map.of("reason", "终止当前账号的全部会话", "commandId", commandId);
+            var first = body(administratorRequest("POST", sessions + "/revoke-all", command, admin), 200, "success");
+            assertEquals(1, first.get("revokedCount").asInt());
+            assertEquals(401, administratorRequest("GET", "/auth/me", null, other).statusCode());
+            String later = administratorToken(memberName, password);
+            var recorded = body(administratorRequest("GET", sessions + "/revocations/" + commandId,
+                    null, admin), 200, "success");
+            var repeated = body(administratorRequest("POST", sessions + "/revoke-all", command, admin), 200, "success");
+            assertEquals(recorded, repeated);
+            assertEquals(first.get("revokedCount"), recorded.get("revokedCount"));
+            body(administratorRequest("POST", sessions + "/revoke-all",
+                    Map.of("reason", "另一个原因", "commandId", commandId), admin),
+                    200, "AUTH_SESSION_COMMAND_CONFLICT");
+            body(administratorRequest("GET", "/auth/me", null, later), 200, "success");
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event
+                    where event_type = 'SESSIONS_REVOKED' and target_id = ? and details ->> 'commandId' = ?
+                    """, Long.class, member, commandId));
+
+            jdbc.execute("""
+                    alter table auth_audit_event add constraint no_session_revoke_audit_fixture
+                    check (event_type <> 'SESSIONS_REVOKED') not valid
+                    """);
+            try {
+                String failedCommand = UUID.randomUUID().toString();
+                assertEquals(500, administratorRequest("POST", sessions + "/revoke-all",
+                        Map.of("reason", "验证审计失败回滚", "commandId", failedCommand), admin).statusCode());
+                body(administratorRequest("GET", "/auth/me", null, later), 200, "success");
+                body(administratorRequest("GET", sessions + "/revocations/" + failedCommand, null, admin),
+                        200, "AUTH_SESSION_COMMAND_NOT_FOUND");
+            } finally {
+                jdbc.execute("alter table auth_audit_event drop constraint no_session_revoke_audit_fixture");
+            }
+            var existingLogin = administratorRequest("POST", "/auth/login",
+                    Map.of("username", memberName, "password", password), null);
+            String existingToken = body(existingLogin, 200, "success").get("accessToken").asString();
+            String rotatingCookie = existingLogin.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+            var start = new CyclicBarrier(3);
+            try (var workers = Executors.newFixedThreadPool(3)) {
+                var loginRace = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return administratorRequest("POST", "/auth/login",
+                            Map.of("username", memberName, "password", password), null);
+                });
+                var refreshRace = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    var rotating = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/auth/refresh"))
+                            .header("X-WMS-CSRF", "1").header("Cookie", rotatingCookie)
+                            .POST(HttpRequest.BodyPublishers.noBody()).build();
+                    return client.send(rotating, HttpResponse.BodyHandlers.ofString());
+                });
+                var revokeRace = workers.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return administratorRequest("POST", sessions + "/revoke-all",
+                            Map.of("reason", "验证并发边界", "commandId", UUID.randomUUID().toString()), admin);
+                });
+                var concurrent = body(loginRace.get(30, TimeUnit.SECONDS), 200, "success");
+                var refreshed = refreshRace.get(30, TimeUnit.SECONDS);
+                var revocation = body(revokeRace.get(30, TimeUnit.SECONDS), 200, "success");
+                assertTrue(revocation.get("revokedCount").asInt() >= 2);
+                assertEquals(401, administratorRequest("GET", "/auth/me", null, existingToken).statusCode());
+                if (refreshed.statusCode() == 200) {
+                    var rotated = body(refreshed, 200, "success").get("accessToken").asString();
+                    assertEquals(401, administratorRequest("GET", "/auth/me", null, rotated).statusCode());
+                } else {
+                    assertEquals(401, refreshed.statusCode());
+                }
+
+                String concurrentToken = concurrent.get("accessToken").asString();
+                String claim = concurrentToken.split("[.]")[1];
+                var decoded = json.readTree(java.util.Base64.getUrlDecoder().decode(claim));
+                var createdAt = jdbc.queryForObject("select created_at from auth_session where id = ?",
+                        (row, index) -> row.getObject(1, OffsetDateTime.class), Long.valueOf(decoded.get("sid").asString()));
+                var committedAt = OffsetDateTime.parse(revocation.get("recordedAt").asString());
+                assertEquals(createdAt.isAfter(committedAt) ? 200 : 401,
+                        administratorRequest("GET", "/auth/me", null, concurrentToken).statusCode());
+            }
+        } finally {
+            jdbc.update("""
+                    delete from auth_user_role where user_id in (select id from auth_user where username = ?)
+                    """, adminName);
+        }
+    }
+
+    @Test
+    void versionsAccountProfilesAndRevokesOldSessionsOnOwnPasswordChange() throws Exception {
+        var suffix = UUID.randomUUID().toString();
+        String administratorName = "profile-admin-" + suffix;
+        String username = "profile-member-" + suffix;
+        String temporary = UUID.randomUUID().toString();
+        String password = UUID.randomUUID().toString();
+        String replacement = UUID.randomUUID().toString();
+        administratorProvisioning.provision(administratorName, "用户管理员", temporary, 1440);
+        long profileRole = -860104L;
+        try {
+            String admin = completeAndLogin(administratorName, temporary, password);
+            String users = "/auth/admin/users";
+            var invalidEmail = body(administratorRequest("POST", users, Map.of(
+                    "username", username, "displayName", "具名用户", "password", temporary,
+                    "email", "invalid-email"), admin), 200, "AUTH_INVALID_ACCOUNT_INPUT");
+            assertEquals("email", invalidEmail.get("violations").get(0).get("field").asString());
+            String userId = body(administratorRequest("POST", users, Map.of(
+                    "username", username, "displayName", "具名用户", "password", temporary, "employeeNumber", suffix,
+                    "email", "contact@example.invalid", "note", "管理员备注"), admin), 201, "success").get("id").asString();
+            var list = body(administratorRequest("POST", users + "/page",
+                    Map.of("pageNo", 1, "pageSize", 10, "params", Map.of("keyword", suffix, "mustChangePassword", true)),
+                    admin), 200, "success");
+            assertEquals(1, list.get("total").asInt());
+            assertEquals(userId, list.get("records").get(0).get("id").asString());
+
+            String member = completeAndLogin(username, temporary, password);
+            String self = "/auth/me/account";
+            var profile = body(administratorRequest("GET", self, null, member), 200, "success");
+            assertFalse(profile.has("note"));
+            assertEquals(suffix, profile.get("employeeNumber").asString());
+            String version = profile.get("version").asString();
+            var changed = body(administratorRequest("PATCH", self,
+                    Map.of("version", version, "email", "revised@example.invalid"), member), 200, "success");
+            assertEquals("revised@example.invalid", changed.get("email").asString());
+            var savedByAdmin = Map.of("version", version, "displayName", "新显示名称",
+                    "email", "stale@example.invalid", "employeeNumber", suffix, "note", "管理员备注");
+            body(administratorRequest("PUT", users + "/" + userId + "/profile", savedByAdmin, admin),
+                    200, "DATA_VERSION_CONFLICT");
+
+            // 隔离样本只有资料维护权限，证明拆分后的重置及启停仍须单独授权。
+            jdbc.update("""
+                    insert into auth_role (id, code, name, scope, api_managed, created_by, updated_by)
+                    values (?, 'PROFILE_ONLY_FIXTURE', '资料维护样本', 'GLOBAL', true, 'TEST', 'TEST')
+                    """, profileRole);
+            jdbc.update("""
+                    insert into auth_role_permission (role_id, permission_id, scope)
+                    select ?, id, scope from auth_permission where code = 'auth:user:manage'
+                    """, profileRole);
+            jdbc.update("insert into auth_user_role (user_id, role_id, granted_by) values (?, ?, 'TEST')",
+                    Long.parseLong(userId), profileRole);
+            body(administratorRequest("PATCH", users + "/" + userId, Map.of("displayName", "修改显示名称"), member),
+                    200, "success");
+            assertEquals(403, administratorRequest("POST", users + "/" + userId + "/password-reset",
+                    Map.of("newPassword", replacement), member).statusCode());
+            assertEquals(403, administratorRequest("PUT", users + "/" + userId + "/enabled",
+                    Map.of("enabled", false), member).statusCode());
+
+            String parallelSession = administratorToken(username, password);
+            var incorrectPassword = body(administratorRequest("POST", self + "/password",
+                    Map.of("currentPassword", "incorrect", "newPassword", replacement), member),
+                    200, "AUTH_INCORRECT_CURRENT_PASSWORD");
+            assertEquals("currentPassword", incorrectPassword.get("violations").get(0).get("field").asString());
+            body(administratorRequest("GET", self, null, parallelSession), 200, "success");
+            body(administratorRequest("POST", self + "/password",
+                    Map.of("currentPassword", password, "newPassword", replacement), member), 200, "success");
+            assertEquals(401, administratorRequest("GET", self, null, member).statusCode());
+            assertEquals(401, administratorRequest("GET", self, null, parallelSession).statusCode());
+            body(administratorRequest("GET", self, null, administratorToken(username, replacement)), 200, "success");
+        } finally {
+            jdbc.update("""
+                    delete from auth_user_role where user_id in (select id from auth_user where username in (?, ?))
+                    """, administratorName, username);
+            jdbc.update("delete from auth_role_permission where role_id = ?", profileRole);
+            jdbc.update("delete from auth_role where id = ?", profileRole);
+        }
+    }
+
+    @Test
+    void versionsEnterpriseProfileAndAuditsActualChanges() throws Exception {
+        String name = "enterprise-admin-" + UUID.randomUUID();
+        String temporary = UUID.randomUUID().toString();
+        String password = UUID.randomUUID().toString();
+        administratorProvisioning.provision(name, "企业管理员", temporary, 1440);
+        try {
+            String admin = completeAndLogin(name, temporary, password);
+            String path = "/system/enterprise";
+            assertEquals(401, administratorRequest("GET", path, null, null).statusCode());
+            var before = body(administratorRequest("GET", path, null, admin), 200, "success");
+            assertTrue(before.get("name").isNull());
+            assertEquals("EverHaven WMS", before.get("displayName").asString());
+            var input = Map.of("version", before.get("version").asString(), "name", "EverHaven 测试企业", "shortName", "EH");
+            var after = body(administratorRequest("PUT", path, input, admin), 200, "success");
+            assertEquals("EverHaven 测试企业", after.get("name").asString());
+            assertEquals("EH", after.get("shortName").asString());
+            body(administratorRequest("PUT", path, input, admin), 200, "DATA_VERSION_CONFLICT");
+            assertEquals(1L, jdbc.queryForObject("""
+                    select count(*) from auth_audit_event where event_type = 'ENTERPRISE_PROFILE_UPDATED'
+                      and details -> 'after' ->> 'shortName' = 'EH'
+                    """, Long.class));
+        } finally {
+            jdbc.update("""
+                    delete from auth_user_role where user_id in (select id from auth_user where username = ?)
+                    """, name);
+        }
+    }
+
+    private String completeAndLogin(String username, String temporary, String password) throws Exception {
+        body(administratorRequest("POST", "/auth/password/complete",
+                Map.of("username", username, "temporaryPassword", temporary, "newPassword", password), null),
+                200, "success");
+        return administratorToken(username, password);
+    }
+
+    private String administratorToken(String username, String password) throws Exception {
+        return body(administratorRequest("POST", "/auth/login",
+                Map.of("username", username, "password", password), null), 200, "success").get("accessToken").asString();
+    }
+
+    private HttpResponse<String> administratorRequest(String method, String path, Object payload, String token)
+            throws Exception {
+        return request(method, path, payload, token, null, false);
     }
 
     /**
@@ -301,21 +680,28 @@ class WebContractTest {
     void verifyLocaleDefaultSwitch() {
         var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
         transaction.executeWithoutResult(status -> {
+            String username = "locale-admin-" + UUID.randomUUID();
+            String temporary = UUID.randomUUID().toString();
+            administratorProvisioning.provision(username, "语言管理员", temporary, 1440);
+            accounts.completePasswordChange(username, temporary, UUID.randomUUID().toString());
+            String actor = jdbc.queryForObject("select id from auth_user where username = ?", Long.class, username).toString();
             var all = localeManagement.list();
             var previous = all.stream().filter(row -> row.defaultLocale()).findFirst().orElseThrow();
             var next = all.stream().filter(row -> row.enabled() && !row.defaultLocale()).findFirst().orElseThrow();
             var saved = localeManagement.update(Long.parseLong(next.id()),
                     new UpdateLocale(next.displayName(), next.nativeName(), true, true, next.sortOrder(), next.version()),
-                    "TEST_DEFAULT_SWITCH");
+                    actor);
             assertTrue(saved.defaultLocale());
             assertEquals(next.version() + 1, saved.version());
             var demoted = localeManagement.get(Long.parseLong(previous.id()));
             assertFalse(demoted.defaultLocale());
             assertEquals(previous.version() + 1, demoted.version());
             assertEquals(1L, jdbc.queryForObject("select count(*) from i18n_locale where is_default", Long.class));
-            assertEquals("TEST_DEFAULT_SWITCH", jdbc.queryForObject("select updated_by from i18n_locale where id = ?",
+            assertEquals(actor, jdbc.queryForObject("select updated_by from i18n_locale where id = ?",
                     String.class, Long.parseLong(previous.id())));
-            localeManagement.delete(Long.parseLong(previous.id()), demoted.version(), "TEST_DEFAULT_SWITCH");
+            assertEquals(next.localeCode(), jdbc.queryForObject("select locale from system_preference where user_id is null",
+                    String.class));
+            localeManagement.delete(Long.parseLong(previous.id()), demoted.version(), actor);
             assertTrue(jdbc.queryForObject("select deleted from i18n_locale where id = ?", Boolean.class,
                     Long.parseLong(previous.id())));
             status.setRollbackOnly();
@@ -333,7 +719,7 @@ class WebContractTest {
         assertEquals(accountId, me.get("id").asString());
         assertTrue(me.get("permissions").isEmpty());
         body(request("GET", "/auth/me/menus", null, token), 200, "success");
-        assertEquals(403, request("GET", "/auth/admin/menus", null, token).statusCode());
+        assertEquals(403, administratorRequest("GET", "/auth/admin/menus", null, token).statusCode());
         assertEquals(401, request("POST", "/i18n/messages/page", page, null).statusCode());
         assertEquals(403, request("POST", "/i18n/messages", Map.of("messageKey", key), token).statusCode());
         assertEquals(403, request("PATCH", "/system/preferences/defaults", Map.of(), token).statusCode());
@@ -345,7 +731,7 @@ class WebContractTest {
         assertFalse(bootstrap.get("messages").has("navigation.messages"));
         jdbc.update("insert into auth_user_role(user_id,role_id,granted_by) select ?,id,'SYSTEM' from auth_role where code='SYSTEM_ADMIN'",
                 Long.parseLong(accountId));
-        verifyMenuContract(token, key);
+        verifyStandardNavigationContract(token);
         verifyPreferencesContract(token);
         body(request("POST", "/i18n/messages", Map.of("messageKey", key + ".b"), token), 200, "success");
         body(request("POST", "/i18n/messages", Map.of("messageKey", key + ".a"), token), 200, "success");
@@ -454,19 +840,103 @@ class WebContractTest {
                 FROM i18n_message m CROSS JOIN i18n_locale l
                 WHERE m.message_key = ? AND l.locale_code = ?
                 """, key, newLocale);
+        String localePath = "/i18n/locales/" + created.get("id").asString();
+        var enable = Map.of("expectedVersion", created.get("version").asString(), "displayName", "French",
+                "nativeName", "Français", "enabled", true, "defaultLocale", false, "sortOrder", 0);
+        body(request("PUT", localePath, enable, token), 200, "LOCALE_CRITICAL_MESSAGES_MISSING");
+        // 为实际启用路径准备必要文案。仍保留单条格式异常文案验证运行时回退。
+        jdbc.update("""
+                insert into i18n_translation (id, message_id, locale_id, message_text)
+                select -800000 - m.id, m.id, target.id, standard.message_text
+                from i18n_message m join i18n_translation standard on standard.message_id = m.id
+                join i18n_locale source on source.id = standard.locale_id
+                cross join i18n_locale target
+                where source.locale_code = ? and target.locale_code = ? and m.message_key in (
+                  'navigation.signin', 'auth.login.welcome', 'auth.username', 'auth.password',
+                  'auth.temporarypassword', 'auth.newpassword', 'auth.changepassword', 'auth.signout', 'common.cancel',
+                  'system.auth.account.last_administrator', 'system.auth.account.incorrect_password')
+                """, base, newLocale);
+        String template = "/i18n/messages/system.locales.deleteconfirm";
+        var templateBefore = body(administratorRequest("GET", template, null, token), 200, "success");
+        String target = template + "/translations/" + newLocale;
+        body(administratorRequest("PUT", target,
+                Map.of("expectedVersion", templateBefore.get("version").asString(), "messageText", "Supprimer la langue ?"),
+                token), 200, "I18N_STANDARD_TRANSLATION_PLACEHOLDERS");
+        var valid = body(administratorRequest("PUT", target, Map.of(
+                "expectedVersion", templateBefore.get("version").asString(), "messageText", "Supprimer la langue {0} ?"),
+                token), 200, "success");
+        String english = template + "/translations/en-US";
+        var edited = body(administratorRequest("PUT", english,
+                Map.of("expectedVersion", valid.get("version").asString(), "messageText", "Remove language {0}?"),
+                token), 200, "success");
+        String translatorName = "translator-" + UUID.randomUUID();
+        String translatorPassword = UUID.randomUUID().toString();
+        String translatorTemporary = UUID.randomUUID().toString();
+        String translatorId = body(administratorRequest("POST", "/auth/admin/users", Map.of(
+                "username", translatorName, "displayName", "翻译员", "password", translatorTemporary), token),
+                201, "success").get("id").asString();
+        String translationRole = body(administratorRequest("POST", "/auth/admin/roles",
+                Map.of("code", "TRANSLATOR_" + UUID.randomUUID().toString().replace("-", ""), "name", "翻译",
+                        "permissionCodes", List.of("i18n:translation:write", "i18n:locale:write")), token), 201, "success").get("id").asString();
+        body(administratorRequest("PUT", "/auth/admin/users/" + translatorId + "/roles/" + translationRole, null, token),
+                200, "success");
+        String translator = completeAndLogin(translatorName, translatorTemporary, translatorPassword);
+        assertEquals(403, administratorRequest("POST", "/i18n/messages",
+                Map.of("messageKey", "system.unreleased"), translator).statusCode());
+        assertEquals(403, administratorRequest("PUT", template,
+                Map.of("expectedVersion", edited.get("version").asString(), "enabled", false), translator).statusCode());
+        var restored = body(administratorRequest("POST", english + "/restore-standard",
+                Map.of("expectedVersion", edited.get("version").asString()), translator), 200, "success");
+        assertTrue(restored.get("translations").valueStream().anyMatch(translation ->
+                translation.get("localeCode").asString().equals("en-US")
+                        && translation.get("messageText").asString().equals("Delete locale {0}?")));
+        var switchDefault = new java.util.HashMap<>(enable);
+        switchDefault.put("defaultLocale", true);
+        assertEquals(403, administratorRequest("PUT", localePath, switchDefault, translator).statusCode());
+        jdbc.execute("""
+                alter table auth_audit_event add constraint no_translation_audit_fixture
+                check (event_type <> 'I18N_TRANSLATION_SAVED') not valid
+                """);
+        try {
+            assertEquals(500, administratorRequest("PUT", english, Map.of(
+                    "expectedVersion", restored.get("version").asString(), "messageText", "Rollback test {0}"),
+                    translator).statusCode());
+            assertEquals(restored, body(administratorRequest("GET", template, null, token), 200, "success"));
+        } finally {
+            jdbc.execute("alter table auth_audit_event drop constraint no_translation_audit_fixture");
+        }
+        var enabled = body(request("PUT", localePath, enable, token), 200, "success");
         String path = "/i18n/runtime/bundle?locale=" + newLocale;
         var active = body(request("GET", path, null, token), 200, "success");
         assertEquals(newLocale, active.get("requestedLocale").asString());
         assertEquals(newLocale, active.get("effectiveLocale").asString());
         assertEquals(text, active.get("messages").get(key).asString());
-        body(request("PUT", "/i18n/locales/" + created.get("id").asString(), Map.of(
-                "expectedVersion", created.get("version").asString(), "displayName", "French",
+        String preferences = "/system/preferences/me";
+        var previousPreference = body(request("GET", preferences, null, token), 200, "success");
+        var selectedPreference = body(request("PATCH", preferences, Map.of(
+                "expectedVersion", previousPreference.get("version").asString(),
+                "values", Map.of("locale", newLocale)), token), 200, "success");
+        var disabled = body(request("PUT", localePath, Map.of(
+                "expectedVersion", enabled.get("version").asString(), "displayName", "French",
                 "nativeName", "Français", "enabled", false, "defaultLocale", false, "sortOrder", 0),
                 token), 200, "success");
+        var preferenceWithFallback = body(request("GET", preferences, null, token), 200, "success");
+        assertEquals(newLocale, preferenceWithFallback.get("overrides").get("locale").asString());
+        assertEquals(base, preferenceWithFallback.get("effective").get("locale").asString());
         var fallback = body(request("GET", path, null, token), 200, "success");
         assertEquals(newLocale, fallback.get("requestedLocale").asString());
         assertEquals(base, fallback.get("effectiveLocale").asString());
         assertEquals(text, fallback.get("messages").get(key).asString());
+        body(request("PUT", localePath, Map.of(
+                "expectedVersion", disabled.get("version").asString(), "displayName", "French",
+                "nativeName", "Français", "enabled", true, "defaultLocale", false, "sortOrder", 0), token),
+                200, "success");
+        var preferenceAfterReactivation = body(request("GET", preferences, null, token), 200, "success");
+        assertEquals(selectedPreference.get("version"), preferenceAfterReactivation.get("version"));
+        assertEquals(newLocale, preferenceAfterReactivation.get("effective").get("locale").asString());
+        body(request("PATCH", preferences, Map.of(
+                "expectedVersion", preferenceAfterReactivation.get("version").asString(), "inherit", List.of("locale")),
+                token), 200, "success");
     }
 
     private void verifyPreferencesContract(String token) throws Exception {
@@ -494,26 +964,25 @@ class WebContractTest {
                 "inherit", List.of("defaultPageSize")), token), 200, "success");
     }
 
-    private void verifyMenuContract(String token, String key) throws Exception {
+    private void verifyStandardNavigationContract(String token) throws Exception {
         var me = body(request("GET", "/auth/me", null, token), 200, "success");
-        assertTrue(me.get("permissions").valueStream().anyMatch(p -> p.asString().equals("system:menu:manage")));
-        var menus = body(request("GET", "/auth/admin/menus", null, token), 200, "success");
-        assertFalse(menus.isEmpty());
-        var fields = Map.<String, Object>of("code", key.replace('.', '_'), "type", "GROUP",
-                "messageKey", "navigation.administration", "sortOrder", 50, "visible", true, "enabled", true);
-        var menu = body(request("POST", "/auth/admin/menus", fields, token), 201, "success");
-        assertTrue(menu.get("id").isString());
-        assertTrue(menu.get("routeName").isNull());
-        var edit = new java.util.HashMap<>(fields);
-        edit.put("version", menu.get("version").asInt());
-        edit.put("visible", false);
-        var saved = body(request("PUT", "/auth/admin/menus/" + menu.get("id").asString(), edit, token), 200, "success");
-        assertFalse(saved.get("visible").asBoolean());
-        assertEquals(menu.get("version").asInt() + 1, saved.get("version").asInt());
-        body(request("PUT", "/auth/admin/menus/" + menu.get("id").asString(), edit, token), 200, "DATA_VERSION_CONFLICT");
+        assertFalse(me.get("permissions").valueStream().anyMatch(p -> p.asString().equals("system:menu:manage")));
+        long historyCount = jdbc.queryForObject("select count(*) from system_menu", Long.class);
+        long historicalGrantCount = jdbc.queryForObject("""
+                select count(*) from auth_role_permission link join auth_permission authority
+                on authority.id = link.permission_id where authority.code = 'system:menu:manage'
+                """, Long.class);
+        assertTrue(historyCount > 0);
+        assertTrue(historicalGrantCount > 0);
+        assertEquals(403, administratorRequest("GET", "/auth/admin/menus", null, token).statusCode());
+        assertEquals(403, administratorRequest("POST", "/auth/admin/menus", Map.of(), token).statusCode());
+        assertEquals(403, administratorRequest("PUT", "/auth/admin/menus/-105", Map.of("version", 0), token).statusCode());
+        assertEquals(401, administratorRequest("GET", "/auth/admin/menus", null, null).statusCode());
         var navigation = body(request("GET", "/auth/me/menus", null, token), 200, "success");
-        assertTrue(navigation.valueStream().anyMatch(item -> item.path("routeName").asString("").equals("menus")));
-        assertFalse(navigation.valueStream().anyMatch(item -> item.get("id").equals(menu.get("id"))));
+        var routes = navigation.valueStream().map(item -> item.path("routeName").asString("")).toList();
+        assertTrue(routes.containsAll(List.of("uom-categories", "users", "roles", "sessions", "audit", "enterprise")));
+        assertFalse(routes.contains("menus"));
+        assertEquals(historyCount, jdbc.queryForObject("select count(*) from system_menu", Long.class));
     }
 
     private JsonNode body(HttpResponse<String> response, int status, String code) {
@@ -530,11 +999,16 @@ class WebContractTest {
     }
 
     private HttpResponse<String> request(String method, String path, Object payload, String token, String etag) throws Exception {
+        return request(method, path, payload, token, etag, true);
+    }
+
+    private HttpResponse<String> request(String method, String path, Object payload, String token, String etag,
+                                         boolean capture) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         boolean cookieRoute = List.of("/auth/login", "/auth/refresh", "/auth/logout").contains(path);
         if (cookieRoute) {
             builder.header("X-WMS-CSRF", "1");
-            if (refreshCookie != null) builder.header("Cookie", refreshCookie);
+            if (capture && refreshCookie != null) builder.header("Cookie", refreshCookie);
         }
         if (etag != null) builder.header("If-None-Match", etag);
         if (token != null) builder.header("Authorization", "Bearer " + token);
@@ -543,12 +1017,13 @@ class WebContractTest {
                 : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload));
         var response = client.send(builder.method(method, body).build(), HttpResponse.BodyHandlers.ofString());
         UUID.fromString(response.headers().firstValue(RequestCorrelation.HEADER).orElseThrow());
+        if (!capture) return response;
         if (cookieRoute) response.headers().firstValue("Set-Cookie").ifPresent(cookie -> {
             refreshCookie = cookie.substring(0, cookie.indexOf(';'));
             if (refreshCookie.equals("WMS_REFRESH=")) refreshCookie = null;
         });
         if (path.startsWith("/system/preferences/") || path.startsWith("/i18n/") || path.startsWith("/uom-category/") ||
-                path.startsWith("/auth/admin/users/") || path.startsWith("/auth/admin/menus") ||
+                path.startsWith("/auth/admin/users/") ||
                 path.startsWith("/auth/me") || cookieRoute) {
             var data = response.body().isBlank() ? null : json.readTree(response.body());
             if (cookieRoute && data != null && data.path("data") instanceof tools.jackson.databind.node.ObjectNode issued

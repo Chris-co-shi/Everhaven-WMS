@@ -49,6 +49,11 @@ export const messageApi = {
       path: { messageKey, localeCode },
       data: { messageText, expectedVersion },
     }),
+  restoreTranslation: (messageKey: string, localeCode: string, expectedVersion: string) =>
+    apiRequest('post', '/i18n/messages/{messageKey}/translations/{localeCode}/restore-standard', {
+      path: { messageKey, localeCode },
+      data: { expectedVersion },
+    }),
   duplicates: (messageKey: string, localeCode: string, messageText: string) =>
     apiRequest('post', duplicates, { path: { messageKey, localeCode }, data: { messageText } }),
 }

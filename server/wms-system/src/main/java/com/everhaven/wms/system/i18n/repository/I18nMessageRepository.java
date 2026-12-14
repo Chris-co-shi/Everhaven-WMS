@@ -20,12 +20,30 @@ import java.util.Optional;
  */
 public interface I18nMessageRepository extends Repository<I18nMessageEntity, Long> {
     @Query("""
-            select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision
+            select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision,
+                   sourceLocale.localCode as sourceLocale, source.messageText as sourceText, target.messageText as targetText
             from I18nMessageEntity e
-            where locate(lower(:keyword), lower(concat(e.messageKey, ' ', coalesce(e.context, '')))) > 0
+            left join LocaleEntity sourceLocale on sourceLocale.defaultLocale = true and sourceLocale.deleted = false
+            left join LocaleEntity targetLocale on targetLocale.localCode = :targetLocale and targetLocale.deleted = false
+            left join I18nTranslationEntity source on source.messageId = e.id and source.localeId = sourceLocale.id
+            left join I18nTranslationEntity target on target.messageId = e.id and target.localeId = targetLocale.id
+            where :keyword = ''
+              or (:messageKeySearch is not false and locate(lower(:keyword), lower(e.messageKey)) > 0)
+              or (:messageKeySearch is not true and (
+                    locate(lower(:keyword), lower(e.context)) > 0
+                    or locate(lower(:keyword), lower(source.messageText)) > 0
+                    or locate(lower(:keyword), lower(target.messageText)) > 0))
             order by e.messageKey
             """)
-    Page<MessageSummary> search(@Param("keyword") String keyword, Pageable pageable);
+    Page<MessageDirectoryRow> search(@Param("keyword") String keyword, @Param("targetLocale") String targetLocale,
+                                     @Param("messageKeySearch") Boolean messageKeySearch, Pageable pageable);
+
+    /** 分页投影同时读取源文案和所选语言的真实译文。 */
+    interface MessageDirectoryRow extends MessageSummary {
+        String getSourceLocale();
+        String getSourceText();
+        String getTargetText();
+    }
 
     @Query("""
             select e.messageKey as messageKey, e.context as context, e.enabled as enabled, e.revision as revision

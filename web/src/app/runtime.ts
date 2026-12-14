@@ -14,6 +14,7 @@ import { applyPreferences, clearPreferences, personalPreferencesQuery } from '@/
 
 type State = 'loading' | 'ready' | 'preferences-error' | 'resources-error'
 export const runtimeState = ref<State>('loading')
+export const languageNotice = ref<'fallback' | 'restored' | null>(null)
 let restart: () => Promise<void>
 
 export function retryRuntime() {
@@ -24,6 +25,22 @@ export function connectRuntime(queryClient: QueryClient) {
   const session = useAuthSessionStore()
   let controller = new AbortController()
   let lastRefresh = 0
+  let lastPreferredLocale: string | null = null
+  let lastEffectiveLocale: string | null = null
+
+  function applyLanguageNotice(
+    selected: string | null | undefined,
+    effective: string | null | undefined,
+  ) {
+    if (selected && selected !== effective) languageNotice.value = 'fallback'
+    else if (selected && selected === lastPreferredLocale && languageNotice.value === 'fallback') {
+      languageNotice.value = 'restored'
+    } else {
+      languageNotice.value = null
+    }
+    lastPreferredLocale = selected ?? null
+    lastEffectiveLocale = effective ?? null
+  }
 
   restart = async () => {
     controller.abort()
@@ -31,6 +48,9 @@ export function connectRuntime(queryClient: QueryClient) {
     const signal = controller.signal
     const authenticated = session.status === 'ready'
     runtimeState.value = 'loading'
+    languageNotice.value = null
+    lastPreferredLocale = null
+    lastEffectiveLocale = null
     resetLocaleResources(authenticated ? 'application' : 'bootstrap')
     clearPreferences()
     const theme = readStoredPreference()
@@ -47,6 +67,7 @@ export function connectRuntime(queryClient: QueryClient) {
         failed = 'resources-error'
         if (!(await directory)) throw new Error('locale directory')
         await applyPreferences(user.effective, signal)
+        applyLanguageNotice(user.overrides.locale, user.effective.locale)
       } else {
         const defaults = await publicResource('/system/preferences/startup', { signal })
         if (!theme) applyPreferredTheme(defaults.theme)
@@ -65,7 +86,7 @@ export function connectRuntime(queryClient: QueryClient) {
   }
 
   watch(
-    () => session.generation,
+    () => [session.generation, session.authorizationRevision],
     () => queryClient.clear(),
     { flush: 'sync' },
   )
@@ -85,7 +106,24 @@ export function connectRuntime(queryClient: QueryClient) {
     )
       return
     lastRefresh = Date.now()
-    void refreshLocaleResources()
+    const generation = session.generation
+    const signal = controller.signal
+    if (session.status !== 'ready') {
+      void refreshLocaleResources()
+      return
+    }
+    void queryClient
+      .fetchQuery({ ...personalPreferencesQuery, staleTime: 0 })
+      .then(async (user) => {
+        if (signal.aborted || session.generation !== generation) return
+        await refreshLocaleResources()
+        if (signal.aborted || session.generation !== generation) return
+        if (user.effective.locale && user.effective.locale !== lastEffectiveLocale) {
+          await loadLocale(user.effective.locale)
+        }
+        if (!signal.aborted) applyLanguageNotice(user.overrides.locale, user.effective.locale)
+      })
+      .catch(() => undefined)
   }
   document.addEventListener('visibilitychange', revalidate)
   window.addEventListener('focus', revalidate)

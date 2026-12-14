@@ -291,6 +291,7 @@ export async function apiRequest<
     return result
   } catch (error) {
     checkGeneration(generation)
+    signal.throwIfAborted()
     if (error instanceof ApiError && error.status === 401 && store.getSession() === active)
       store.reset('expired')
     if (error instanceof ApiError && error.status === 403) await readContext()

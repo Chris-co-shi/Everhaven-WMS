@@ -25,15 +25,17 @@ public final class AuthRoleModels {
      * 替换全局角色的名称与权限集合。
      * @param name 角色显示名称
      * @param permissionCodes 完整的权限编码集合，空集合表示清除权限
+     * @param version 编辑页面读取的角色版本，旧调用可省略
      */
-    public record UpdateRole(String name, Set<String> permissionCodes) {
+    public record UpdateRole(String name, Set<String> permissionCodes, String version) {
     }
 
     /**
      * 切换角色是否参与鉴权，已有授予关系继续保留。
      * @param enabled 目标启用状态
+     * @param version 编辑页面读取的角色版本，旧调用可省略
      */
-    public record SetRoleEnabled(Boolean enabled) {
+    public record SetRoleEnabled(Boolean enabled, String version) {
     }
 
     /**
@@ -44,8 +46,9 @@ public final class AuthRoleModels {
      * @param name 角色显示名称
      * @param enabled 角色是否启用
      * @param apiManaged 是否允许通过管理接口维护角色及其授予
+     * @param version 角色版本，以字符串传输
      */
-    public record RoleView(String id, String code, String name, boolean enabled, boolean apiManaged) {
+    public record RoleView(String id, String code, String name, boolean enabled, boolean apiManaged, String version) {
     }
 
     /**
@@ -55,10 +58,11 @@ public final class AuthRoleModels {
      * @param name 角色显示名称
      * @param enabled 角色是否启用
      * @param apiManaged 是否允许通过管理接口维护角色及其授予
+     * @param version 角色版本，以字符串传输
      * @param permissionCodes 当前配置的权限编码，按编码排序
      */
     public record RoleDetail(String id, String code, String name, boolean enabled, boolean apiManaged,
-                             List<String> permissionCodes) {
+                             List<String> permissionCodes, String version) {
     }
 
     /**

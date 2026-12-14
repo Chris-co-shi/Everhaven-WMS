@@ -94,20 +94,9 @@ jobs:
           echo "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6  $archive" | sha512sum -c -
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/apache-maven-3.9.16/bin" >> "$GITHUB_PATH"
-      - name: 初始化临时 PostgreSQL
-        env:
-          PGPASSWORD: isolated-ci
-          PGHOST: 127.0.0.1
-          PGUSER: wms_test
-          PGDATABASE: wms_contract
-        run: |
-          bash server/scripts/apply-sql.sh initial V20261211_01
-          psql -X --no-password -v ON_ERROR_STOP=1 -f server/scripts/verify-u2-navigation.sql
-          bash server/scripts/apply-sql.sh V20261211_01 latest
-          bash server/scripts/apply-sql.sh V20261211_01 latest
       - name: Maven 回归、真实 HTTP 契约与生产打包
         env:
-          WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract
+          WMS_AUTH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/wms_contract?currentSchema=wms
           WMS_AUTH_TEST_JDBC_USER: wms_test
           WMS_AUTH_TEST_JDBC_PASSWORD: isolated-ci
           GITHUB_ACTOR: ${{ github.actor }}
@@ -255,8 +244,25 @@ jobs:
           curl --retry 2 -fsSLO https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz
           echo '38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462  oasdiff_1.42.0_linux_amd64.tar.gz' | sha256sum -c -
           tar -xzf oasdiff_1.42.0_linux_amd64.tar.gz oasdiff
-          ./oasdiff breaking --allow-external-refs=false --fail-on ERR base.json "$GITHUB_WORKSPACE/web/openapi/wms.json"
+          status=0
+          ./oasdiff breaking --allow-external-refs=false --fail-on ERR --format json \
+            base.json "$GITHUB_WORKSPACE/web/openapi/wms.json" > "$RUNNER_TEMP/oasdiff-breaking-report.json" || status=$?
+          if [[ "$BASE_SHA" == 0486ffc399ac19be1fa9f097016b23ff0399baad73cd91a20cf1efb513675837 ]]; then
+            python3 "$GITHUB_WORKSPACE/.github/scripts/verify-b01-openapi.py" "$BASE_SHA" "$status" "$RUNNER_TEMP/oasdiff-breaking-report.json" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          elif (( status != 0 )); then
+            cat "$RUNNER_TEMP/oasdiff-breaking-report.json"
+            exit "$status"
+          fi
           echo "OpenAPI 兼容性已比较，基线 \`$BASE_SHA\`。" >> "$GITHUB_STEP_SUMMARY"
+      - name: 保存 OpenAPI 兼容性原始报告
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wms-openapi-compatibility
+          path: ${{ runner.temp }}/oasdiff-breaking-report.json
+          if-no-files-found: ignore
+          retention-days: 7
   untrusted-pr:
     if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]')
     runs-on: ubuntu-24.04

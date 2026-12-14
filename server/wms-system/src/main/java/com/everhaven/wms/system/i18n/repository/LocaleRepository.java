@@ -35,6 +35,16 @@ public interface LocaleRepository extends JpaRepository<LocaleEntity, Long> {
 
     Optional<LocaleEntity> findByDefaultLocaleTrue();
 
+    Optional<LocaleEntity> findByLocalCodeAndEnabledTrueAndDeletedFalse(String localCode);
+
+    @Query("""
+            select count(distinct message.messageKey)
+            from I18nTranslationEntity translation, I18nMessageEntity message
+            where translation.localeId = :localeId and message.id = translation.messageId and message.enabled = true
+              and message.messageKey in :keys and length(trim(translation.messageText)) > 0
+            """)
+    long countCriticalTranslations(@Param("localeId") long localeId, @Param("keys") Collection<String> keys);
+
     /**
      * 在当前 PostgreSQL 事务内串行化语言目录写入。
      * 锁在事务结束时释放，以覆盖语言目录为空时的首次默认语言初始化。

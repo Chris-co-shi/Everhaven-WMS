@@ -14,8 +14,12 @@ public final class AuthAdminRequests {
      * @param username 登录名
      * @param displayName 显示名称
      * @param password 初始密码
+     * @param employeeNumber 选填工号
+     * @param email 选填联系邮箱
+     * @param note 管理员可见备注
      */
-    public record CreateAccount(String username, String displayName, String password) {
+    public record CreateAccount(String username, String displayName, String password,
+                                String employeeNumber, String email, String note) {
         @Override
         public String toString() {
             return "CreateAccount[credentials redacted]";
@@ -28,6 +32,16 @@ public final class AuthAdminRequests {
      * @param displayName 新的显示名称
      */
     public record UpdateProfile(String displayName) {
+    }
+
+    /**
+     * @param version 客户端读取的账号版本
+     * @param displayName 显示名称
+     * @param employeeNumber 选填工号
+     * @param email 选填联系邮箱
+     * @param note 管理员可见备注
+     */
+    public record SaveProfile(String version, String displayName, String employeeNumber, String email, String note) {
     }
 
     /**

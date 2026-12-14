@@ -2,6 +2,8 @@ package com.everhaven.wms.system.auth.repository;
 
 import com.everhaven.wms.system.auth.entity.AuthSessionEntity;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +19,16 @@ import java.util.Optional;
 public interface AuthSessionRepository extends Repository<AuthSessionEntity, Long> {
 
     AuthSessionEntity save(AuthSessionEntity session);
+
+    @Query("""
+            select session from AuthSessionEntity session where session.userId = :userId
+              and (:status is null
+                or (:status = 'ENDED' and session.revokedAt is not null)
+                or (:status = 'EXPIRED' and session.revokedAt is null and session.expiresAt <= :now)
+                or (:status = 'ACTIVE' and session.revokedAt is null and session.expiresAt > :now))
+            """)
+    Page<AuthSessionEntity> findSessions(@Param("userId") Long userId, @Param("status") String status,
+            @Param("now") OffsetDateTime now, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select session from AuthSessionEntity session where session.id = :id")
@@ -39,7 +51,7 @@ public interface AuthSessionRepository extends Repository<AuthSessionEntity, Lon
             set session.revokedAt = :now, session.revokedBy = :actor, session.revokeReason = :reason
             where session.userId = :userId and session.revokedAt is null and session.expiresAt > :now
             """)
-    void revokeActiveForUser(
+    int revokeActiveForUser(
             @Param("userId") Long userId, @Param("actor") String actor,
             @Param("reason") String reason, @Param("now") OffsetDateTime now);
 

@@ -38,7 +38,7 @@ public class RequestCorrelationFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
 
             String route = Objects.toString(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE), "-");
-            log.info("HTTP {} {} status={} durationMs={}", request.getMethod(), route, response.getStatus(),
+            log.debug("HTTP {} {} status={} durationMs={}", request.getMethod(), route, response.getStatus(),
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
         } finally {
             if (previousId == null) {

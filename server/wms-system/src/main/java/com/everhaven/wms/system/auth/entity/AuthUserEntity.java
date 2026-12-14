@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * WMS 账号聚合根，管理启停、显示资料和同生命周期的本地密码凭证。
@@ -40,6 +41,18 @@ public class AuthUserEntity {
 
     @Column(nullable = false)
     private boolean enabled;
+
+    @Column(name = "employee_number", length = 64)
+    private String employeeNumber;
+
+    @Column(length = 254)
+    private String email;
+
+    @Column(length = 1000)
+    private String note;
+
+    @Column(nullable = false)
+    private long version;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
@@ -74,11 +87,33 @@ public class AuthUserEntity {
         return username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
     }
 
-    public void updateDisplayName(String displayName, OffsetDateTime now, String actor) {
-        if (!this.displayName.equals(displayName)) {
-            this.displayName = displayName;
-            touch(now, actor);
+    /** 判断本地账号是否已具备正常认证资格。 */
+    public boolean canSignIn() {
+        return enabled && credential != null && !credential.isMustChangePassword();
+    }
+
+    public boolean updateDisplayName(String displayName, OffsetDateTime now, String actor) {
+        if (this.displayName.equals(displayName)) {
+            return false;
         }
+        this.displayName = displayName;
+        touch(now, actor);
+        return true;
+    }
+
+    /** 在持有账号写锁时更新管理资料，只推进实际变更的版本。 */
+    public boolean updateProfile(String name, String employeeNumber, String email, String note,
+                                 OffsetDateTime now, String actor) {
+        if (displayName.equals(name) && Objects.equals(this.employeeNumber, employeeNumber)
+                && Objects.equals(this.email, email) && Objects.equals(this.note, note)) {
+            return false;
+        }
+        displayName = name;
+        this.employeeNumber = employeeNumber;
+        this.email = email;
+        this.note = note;
+        touch(now, actor);
+        return true;
     }
 
     public boolean setEnabled(boolean enabled, OffsetDateTime now, String actor) {
@@ -100,6 +135,7 @@ public class AuthUserEntity {
     }
 
     private void touch(OffsetDateTime now, String actor) {
+        version++;
         updatedAt = now;
         updatedBy = actor;
     }

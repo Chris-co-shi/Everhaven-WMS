@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -21,6 +22,30 @@ public interface AuthUserRoleRepository extends Repository<AuthUserRoleEntity, A
             order by role.code
             """)
     List<AuthRoleEntity> findGlobalRoles(@Param("userId") Long userId);
+
+    @Query("""
+            select link.id.userId as userId, role.name as name from AuthUserRoleEntity link, AuthRoleEntity role
+            where link.id.userId in :userIds and link.scope = 'GLOBAL'
+              and role.id = link.id.roleId and role.scope = link.scope and role.enabled
+            order by role.code
+            """)
+    List<RoleName> findEnabledRoleNames(@Param("userIds") Collection<Long> userIds);
+
+    /** 用户管理列表按一页批量取得角色摘要。 */
+    interface RoleName {
+        Long getUserId();
+        String getName();
+    }
+
+    /** 查询内置管理员人员关系。保护账号时也包含已有的停用角色关系。 */
+    @Query("""
+            select exists (select link.id.roleId from AuthUserRoleEntity link, AuthRoleEntity role
+            where link.id.userId = :userId and link.scope = 'GLOBAL'
+              and role.id = link.id.roleId and role.scope = link.scope and role.code = 'SYSTEM_ADMIN'
+              and (:enabledRoleRequired = false or role.enabled = true))
+            """)
+    boolean hasSystemAdministratorGrant(@Param("userId") Long userId,
+                                        @Param("enabledRoleRequired") boolean enabledRoleRequired);
 
     /**
      * 保留数据库原子幂等插入：重复请求不覆盖原授权时间和授权人，行数用于安全审计。

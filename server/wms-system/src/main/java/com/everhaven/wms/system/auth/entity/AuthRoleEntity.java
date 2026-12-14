@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 public class AuthRoleEntity {
 
     public static final String GLOBAL = "GLOBAL";
+    public static final String SYSTEM_ADMIN = "SYSTEM_ADMIN";
 
     @Id
     @SnowflakeId
@@ -47,6 +48,9 @@ public class AuthRoleEntity {
 
     @Column(name = "api_managed", nullable = false)
     private boolean apiManaged;
+
+    @Column(nullable = false)
+    private long version;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -77,6 +81,7 @@ public class AuthRoleEntity {
     /** 角色写锁覆盖下，由应用服务完成可管理性和权限集合校验后切换启用状态。 */
     public void changeEnabled(boolean enabled) {
         this.enabled = enabled;
+        version++;
     }
 
     public void rename(String name) {
@@ -86,11 +91,16 @@ public class AuthRoleEntity {
     /**
      * 权限集合通过关联表更新，标记角色行以触发 JPA 修改审计。
      */
-    public void markPermissionsChanged(OffsetDateTime now) {
+    public void markDefinitionChanged(OffsetDateTime now) {
         this.updatedAt = now;
+        version++;
+    }
+
+    public boolean isSystemAdministrator() {
+        return GLOBAL.equals(scope) && SYSTEM_ADMIN.equals(code);
     }
 
     public boolean isManagedGlobal() {
-        return apiManaged && GLOBAL.equals(scope);
+        return apiManaged && GLOBAL.equals(scope) && !isSystemAdministrator();
     }
 }

@@ -24,6 +24,11 @@ spring:
       validation-timeout: ${POSTGRES_VALIDATION_TIMEOUT:2000}
       leak-detection-threshold: ${POSTGRES_LEAK_DETECTION_THRESHOLD:0}
       connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    default-schema: ${POSTGRES_SCHEMA:wms}
+    locations:
+      - classpath:db/migration/system
+      - classpath:db/migration/masterdata
   jpa:
     open-in-view: false # 在 Service 事务内完成数据读取与 DTO 转换
     hibernate:

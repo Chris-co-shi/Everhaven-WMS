@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/vue-query'
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, watch, type Ref } from 'vue'
+import { useListQuery } from '@/shared/ui/management'
 import { requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { defaultPageSize } from '@/shared/preferences'
@@ -13,29 +13,12 @@ export function useManagementList<T>(
     query: DirectoryQuery,
     signal: AbortSignal,
   ) => Promise<{ records: T[]; totalPages: number; total: number }>,
+  filter?: Ref<NonNullable<DirectoryQuery['params']>>,
 ) {
   const session = useAuthSessionStore()
-  const route = useRoute()
-  const router = useRouter()
-  const keyword = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
-  const search = ref(keyword.value)
-  watch(keyword, (value) => {
-    search.value = value
-  })
-  watch(search, (value, _, onCleanup) => {
-    if (value.trim() === keyword.value) return
-    const apply = () => {
-      void router.replace({ query: { ...route.query, q: value.trim() || undefined } })
-    }
-    if (!value.trim()) {
-      apply()
-      return
-    }
-    const timer = setTimeout(apply, 250)
-    onCleanup(() => clearTimeout(timer))
-  })
-  const page = ref(1)
-  watch([keyword, defaultPageSize], () => (page.value = 1), { flush: 'sync' })
+  const list = useListQuery()
+  const { keyword, page } = list
+  watch(defaultPageSize, () => (page.value = 1))
 
   const query = useQuery({
     queryKey: computed(
@@ -45,7 +28,7 @@ export function useManagementList<T>(
           directory,
           session.generation,
           {
-            params: { keyword: keyword.value },
+            params: { ...filter?.value, keyword: keyword.value },
             pageNo: page.value,
             pageSize: defaultPageSize.value,
           },
@@ -65,5 +48,5 @@ export function useManagementList<T>(
     const result = await query.refetch()
     return result.isSuccess
   }
-  return { visible, total, loading: query.isFetching, error, search, keyword, page, pages, reload }
+  return { visible, total, loading: query.isFetching, error, ...list, pages, reload }
 }
