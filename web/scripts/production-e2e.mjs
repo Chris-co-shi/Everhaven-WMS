@@ -648,7 +648,10 @@ try {
   // 未授权原目标不得在登录后进入，按实际授权菜单回退。
   await page.goto(pageUrl('/system/users'))
   const restricted = await login(page, reader, newPassword)
+  const noEntry = page.getByRole('heading', { name: /^No available features$|^暂无可用功能$/ })
+  // 直接打开首页时 URL 可先就绪。等已有会话恢复再发起下一次整页导航。
   await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
   assert.equal(
     await page
@@ -659,12 +662,16 @@ try {
   )
   await page.goto(pageUrl('/system/menus'))
   await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   await page.goto(pageUrl('/system/users'))
   await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   await page.goto(pageUrl('/'))
   await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   await page.goto(pageUrl(categoryUrl))
   await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   const denied = await context.request.post(api(savePath), {
     headers: { Authorization: 'Bearer ' + restricted.accessToken },
     data: { code, name: 'Forbidden' },
