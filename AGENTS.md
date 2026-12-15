@@ -12,7 +12,7 @@
 
 - 授权范围内自主设计、实现、必要局部重构及定向验证；设计讨论不等于实施授权。重大业务歧义、规则改变、架构/模块边界、技术选型、重大依赖、Framework 公共契约、公共兼容性破坏、范围扩大、商业授权/PDA 新范围或不可逆操作须先确认。
 - 先明确影响范围、调用链、兼容性、事务/数据不变量与验证方式。修改类名、方法、Repository、DTO、配置或公共契约前后核对实际跨模块调用方（含脚本、测试、生成接口及 Web）；不能穷尽则披露并以真实回归补充。业务写入保护授权、状态、并发、幂等、回滚及审计，不因 ORM/SQL 变化破坏原子性。
-- 按需使用 .agents/skills/<name>/SKILL.md：需求澄清与业务设计 → requirements-engineering；后端/数据库/算法 → backend-engineering；Vue/Web/组件/交互 → frontend-engineering；专项/独立审查 → engineering-review。默认单 Agent，按风险组合，不强制全部加载。无原生发现时按路径读取同一版本；References 与源码仅按需扩展。简单机械修改无需专项 Skill。
+- 处理本仓库专项工程任务时，优先选择并实际加载本仓库 .agents/skills/ 中匹配的 Skills；其他已安装的同类 Skills 仅按需补充，不得替代适用的仓库专项 Skills。按需使用 .agents/skills/<name>/SKILL.md：需求澄清与业务设计 → requirements-engineering；后端/数据库/算法 → backend-engineering；Vue/Web/组件/交互 → frontend-engineering；专项/独立审查 → engineering-review。默认单 Agent，按风险组合，不强制全部加载。无原生发现时按路径读取同一版本；References 与源码仅按需扩展。简单机械修改无需专项 Skill。
 - 复用真实有效能力，不机械模仿差设计，不制造无需求抽象、重复设施、全仓重排或低价值测试。满足目标后停止；重大未知向 Chris 澄清，不自动脑补。
 
 ## Git、环境与质量底线
