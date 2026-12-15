@@ -9,7 +9,7 @@ import { requestFeedback } from '@/shared/api'
 import { useAuthSessionStore } from '@/shared/auth'
 import { useLocale } from '@/shared/i18n'
 import { defaultPageSize } from '@/shared/preferences'
-import { EverHavenButton, EverHavenReferenceSelect } from '@/shared/ui'
+import { EverHavenButton, EverHavenReferenceSelect, EverHavenSelect } from '@/shared/ui'
 import { EverHavenDataTable, VxeColumn, VxeTable } from '@/shared/ui/data-table'
 import {
   EverHavenCrudSearch,
@@ -17,14 +17,27 @@ import {
   useListQuery,
 } from '@/shared/ui/management'
 import { categories, type Category, type SortField } from './api'
+import CatalogObjectTools from './CatalogObjectTools.vue'
 import CategoryEditor from './CategoryEditor.vue'
 
 const session = useAuthSessionStore()
 const { t } = useLocale()
-const canWrite = computed(() => session.can('masterdata:uom-category:write'))
+const canWrite = computed(() => session.can('masterdata:uom-categories:write'))
 const { search, keyword, page } = useListQuery()
 const sort = ref<{ field: SortField; descending: boolean }>()
-const editor = ref<{ record?: Category; deleting: boolean; trigger?: HTMLElement }>()
+const editor = ref<{ record?: Category; trigger?: HTMLElement }>()
+const state = ref<Category['status']>()
+const states = computed(() => [
+  { label: t('masterdata.uom.status'), value: '' },
+  ...(['ENABLED', 'DISABLED', 'VOID'] as const).map((value) => ({
+    label: t('masterdata.uom.' + value.toLowerCase()),
+    value,
+  })),
+])
+function filterState(value: string) {
+  state.value = value === 'ENABLED' || value === 'DISABLED' || value === 'VOID' ? value : undefined
+  page.value = 1
+}
 const notice = ref('')
 const success = ref('')
 const opening = ref(false)
@@ -68,6 +81,7 @@ const query = useQuery({
           pageSize: defaultPageSize.value,
           params: {
             keyword: keyword.value,
+            status: state.value,
             sortBy: sort.value?.field,
             descending: sort.value?.descending,
           },
@@ -110,7 +124,7 @@ async function searchReferences(value: string, pageNo: number, signal: AbortSign
   )
 }
 
-async function open(event: MouseEvent, id?: string, deleting = false) {
+async function open(event: MouseEvent, id?: string) {
   if (!canWrite.value || opening.value) return
   const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   success.value = ''
@@ -118,7 +132,7 @@ async function open(event: MouseEvent, id?: string, deleting = false) {
   opening.value = true
   try {
     const record = id ? await categories.get(id, scope.signal) : undefined
-    if (!scope.signal.aborted) editor.value = { record, deleting, trigger }
+    if (!scope.signal.aborted) editor.value = { record, trigger }
   } catch (error) {
     if (!scope.signal.aborted) notice.value = requestFeedback(error)
   } finally {
@@ -131,9 +145,8 @@ async function close(refresh: boolean) {
   if (refresh) await query.refetch()
 }
 
-async function saved(deleted: boolean, code: string) {
-  if (deleted && reference.value === editor.value?.record?.id) reference.value = ''
-  success.value = t(deleted ? 'ux.write.deletedObject' : 'ux.write.savedObject', [code])
+async function saved(code: string) {
+  success.value = t('ux.write.savedObject', [code])
   await close(true)
 }
 </script>
@@ -163,6 +176,12 @@ async function saved(deleted: boolean, code: string) {
     >
       <template #toolbar>
         <EverHavenCrudSearch v-model="search" :label="t('uom.category.search')" />
+        <EverHavenSelect
+          :model-value="state"
+          :options="states"
+          :placeholder="t('masterdata.uom.status')"
+          @update:model-value="filterState"
+        />
         <div v-if="canWrite" class="category-reference">
           <div class="category-reference__field">
             <EverHavenReferenceSelect
@@ -236,19 +255,22 @@ async function saved(deleted: boolean, code: string) {
             >
           </template>
         </VxeColumn>
-        <VxeColumn v-if="canWrite" :title="t('common.actions')" min-width="184" width="19%">
+        <VxeColumn :title="t('masterdata.uom.status')" min-width="100">
+          <template #default="{ row }">{{
+            t('masterdata.uom.' + row.status.toLowerCase())
+          }}</template>
+        </VxeColumn>
+        <VxeColumn :title="t('common.actions')" min-width="230">
           <template #default="{ row }">
             <div class="category-row-actions">
-              <EverHavenButton variant="ghost" :disabled="opening" @click="open($event, row.id)">{{
-                t('common.edit')
-              }}</EverHavenButton>
               <EverHavenButton
-                class="category-delete"
+                v-if="canWrite && row.status !== 'VOID'"
                 variant="ghost"
                 :disabled="opening"
-                @click="open($event, row.id, true)"
-                >{{ t('common.delete') }}</EverHavenButton
+                @click="open($event, row.id)"
+                >{{ t('common.edit') }}</EverHavenButton
               >
+              <CatalogObjectTools kind="category" :record="row" @changed="query.refetch()" />
             </div>
           </template>
         </VxeColumn>

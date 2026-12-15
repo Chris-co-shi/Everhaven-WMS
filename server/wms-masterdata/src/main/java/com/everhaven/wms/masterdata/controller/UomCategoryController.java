@@ -15,6 +15,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.everhaven.wms.masterdata.dto.UomOperations.Command;
+import com.everhaven.wms.masterdata.dto.UomOperations.Dependencies;
+import com.everhaven.wms.masterdata.dto.UomOperations.Receipt;
+import com.everhaven.wms.masterdata.dto.UomOperations.CommandResult;
+import com.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry;
+import com.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter;
+import com.everhaven.wms.masterdata.model.UomAction;
+import com.everhaven.wms.masterdata.service.UomJournal;
+
+import java.security.Principal;
+import java.util.UUID;
+
+import static com.everhaven.wms.masterdata.model.UomObjectType.CATEGORY;
 
 /**
  * 提供计量单位分类的新增、修改、查询、分页和删除接口。
@@ -28,14 +42,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class UomCategoryController {
 
     private final UomCategoryService service;
+    private final UomJournal journal;
 
-    public UomCategoryController(UomCategoryService service) {
+    public UomCategoryController(UomCategoryService service, UomJournal journal) {
         this.service = service;
+        this.journal = journal;
     }
 
     @PostMapping("/save")
-    public Result<UomCategoryResponse> save(@RequestBody UomCategorySaveRequest request) {
-        return Result.success(service.save(request));
+    public Result<UomCategoryResponse> save(@RequestBody UomCategorySaveRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID requestId, Principal principal) {
+        return Result.success(service.save(request, principal.getName(), requestId));
     }
 
     @GetMapping("/{id}")
@@ -57,8 +74,35 @@ public class UomCategoryController {
 
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable("id") Long id,
-                               @RequestParam(name = "expectedRevision", required = false) Integer expectedRevision) {
-        service.delete(id, expectedRevision);
+            @RequestParam(name = "expectedRevision", required = false) Integer expectedRevision,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID requestId,
+            @RequestHeader(name = "X-Uom-Reason", required = false) String reason, Principal principal) {
+        service.act(id, UomAction.DELETE, new Command(expectedRevision, reason, requestId), principal.getName());
         return Result.success();
+    }
+
+    @GetMapping("/{id}/dependencies")
+    public Result<Dependencies> categoryDependencies(@PathVariable("id") long id,
+            @RequestParam("action") String action) {
+        return Result.success(service.dependencies(id, UomAction.lifecycle(action)));
+    }
+
+    @PostMapping("/{id}/actions/{action}")
+    public Result<Receipt> actOnCategory(@PathVariable("id") long id, @PathVariable("action") String action,
+            @RequestBody Command request, Principal principal) {
+        return Result.success(service.act(id, UomAction.lifecycle(action), request, principal.getName()));
+    }
+
+    @PostMapping("/{id}/history/page")
+    public Result<PageResult<HistoryEntry>> categoryHistory(@PathVariable("id") long id,
+            @RequestBody PageQuery<HistoryFilter> query) {
+        return Result.success(journal.history(CATEGORY, id, query));
+    }
+
+    @GetMapping("/commands/{requestId}")
+    public Result<CommandResult> categoryReceipt(@PathVariable("requestId") UUID requestId,
+            @RequestParam("operation") String operation, Principal principal) {
+        var action = "save".equals(operation) ? UomAction.SAVE : UomAction.lifecycle(operation);
+        return Result.success(journal.receipt(principal.getName(), CATEGORY, action, requestId));
     }
 }

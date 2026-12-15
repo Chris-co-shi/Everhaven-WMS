@@ -3,6 +3,8 @@ package com.everhaven.wms.masterdata.entity;
 import com.everhaven.wms.common.id.SnowflakeId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -32,6 +34,17 @@ public class UomCategoryEntity {
     @Version
     @Column(name = "revision", nullable = false)
     private Integer revision;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private UomStatus status = UomStatus.ENABLED;
+
+    @Column(nullable = false)
+    private boolean usageUnverified;
+
+    public void changeStatus(UomStatus status) {
+        this.status = status;
+    }
 
     protected UomCategoryEntity() {
     }

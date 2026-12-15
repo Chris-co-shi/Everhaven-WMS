@@ -72,20 +72,24 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     public SecurityFilterChain chain(HttpSecurity http, AuthGlobalAuthorization permissions,
-                                     AdminAccessDeniedHandler accessDenied) throws Exception {
+                                     AdminAccessDeniedHandler accessDenied,
+                                     @Value("${wms.masterdata.units-enabled:false}") boolean unitsEnabled) throws Exception {
         var localeWrite = permission(permissions, "i18n:locale:write");
         var messageWrite = permission(permissions, "i18n:message:write");
         var translationWrite = org.springframework.security.authorization.AuthorizationManagers.anyOf(
                 messageWrite, permission(permissions, "i18n:translation:write"));
         var preferenceAdmin = permission(permissions, "system:preferences:manage");
-        var categoryWrite = permission(permissions, "masterdata:uom-category:write");
+        AuthorizationManager<RequestAuthorizationContext> categoryRead =
+                catalogPermission(permissions, unitsEnabled, "uom-categories:read");
+        AuthorizationManager<RequestAuthorizationContext> unitRead =
+                catalogPermission(permissions, unitsEnabled, "units:read");
         var paths = PathPatternRequestMatcher.withDefaults();
         var cookieRoutes = new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/auth/login"),
                 paths.matcher(HttpMethod.POST, "/auth/refresh"), paths.matcher(HttpMethod.POST, "/auth/logout"));
         var bearer = new BearerTokenAuthenticationConverter();
         String[] readPaths = {"/auth/me", "/auth/me/menus", "/i18n/locales", "/i18n/locales/{id}",
                 "/i18n/messages", "/i18n/messages/{messageKey}",
-                "/uom-category/{id}", "/auth/admin/users/{id}", "/auth/admin/roles",
+                "/auth/admin/users/{id}", "/auth/admin/roles",
                 "/auth/admin/permissions", "/auth/admin/roles/{roleId}", "/auth/admin/users/{userId}/roles",
                 "/auth/admin/users/{userId}/sessions/revocations/{commandId}",
                 "/auth/admin/users/{userId}/effective-permissions", "/auth/me/account", "/system/enterprise"};
@@ -116,12 +120,36 @@ public class SecurityConfig {
                                 .access(translationWrite)
                         .requestMatchers(HttpMethod.POST, "/i18n/messages/{messageKey}/translations/{localeCode}/restore-standard")
                                 .access(translationWrite)
-                        .requestMatchers(HttpMethod.POST, "/uom-category/save").access(categoryWrite)
-                        .requestMatchers(HttpMethod.DELETE, "/uom-category/{id}").access(categoryWrite)
+                        .requestMatchers(HttpMethod.POST, "/uom-category/save")
+                                .access(catalogPermission(permissions, unitsEnabled, "uom-categories:write"))
+                        .requestMatchers(HttpMethod.POST, "/masterdata/units/save")
+                                .access(catalogPermission(permissions, unitsEnabled, "units:write"))
+                        .requestMatchers(HttpMethod.GET, "/uom-category/{id}").access(categoryRead)
+                        .requestMatchers(HttpMethod.HEAD, "/uom-category/{id}").access(categoryRead)
+                        .requestMatchers(HttpMethod.POST, "/uom-category/page").access(categoryRead)
+                        .requestMatchers(HttpMethod.GET, "/masterdata/units/{id}").access(unitRead)
+                        .requestMatchers(HttpMethod.HEAD, "/masterdata/units/{id}").access(unitRead)
+                        .requestMatchers(HttpMethod.POST, "/masterdata/units/page",
+                                "/masterdata/units/preview-conversion", "/masterdata/units/preview-quantity").access(unitRead)
+                        .requestMatchers(HttpMethod.DELETE, "/uom-category/{id}")
+                                .access(catalogPermission(permissions, unitsEnabled, "uom-categories:delete"))
+                        .requestMatchers(HttpMethod.GET, "/uom-category/{id}/dependencies").access(categoryRead)
+                        .requestMatchers(HttpMethod.GET, "/masterdata/units/{id}/dependencies").access(unitRead)
+                        .requestMatchers(HttpMethod.POST, "/uom-category/{id}/history/page")
+                                .access(catalogPermission(permissions, unitsEnabled, "uom-categories:history"))
+                        .requestMatchers(HttpMethod.POST, "/masterdata/units/{id}/history/page")
+                                .access(catalogPermission(permissions, unitsEnabled, "units:history"))
+                        .requestMatchers(HttpMethod.POST, "/uom-category/{id}/actions/{action}")
+                                .access(catalogCommand(permissions, unitsEnabled, "uom-categories", false))
+                        .requestMatchers(HttpMethod.POST, "/masterdata/units/{id}/actions/{action}")
+                                .access(catalogCommand(permissions, unitsEnabled, "units", false))
+                        .requestMatchers(HttpMethod.GET, "/uom-category/commands/{requestId}")
+                                .access(catalogCommand(permissions, unitsEnabled, "uom-categories", true))
+                        .requestMatchers(HttpMethod.GET, "/masterdata/units/commands/{requestId}")
+                                .access(catalogCommand(permissions, unitsEnabled, "units", true))
                         .requestMatchers(HttpMethod.GET, readPaths).authenticated()
                         .requestMatchers(HttpMethod.HEAD, readPaths).authenticated()
-                        .requestMatchers(HttpMethod.POST, "/uom-category/page",
-                                "/i18n/locales/page", "/i18n/messages/page",
+                        .requestMatchers(HttpMethod.POST, "/i18n/locales/page", "/i18n/messages/page",
                                 "/i18n/messages/{messageKey}/translations/{localeCode}/duplicates").authenticated()
                         // 管理入口在控制器方法上检查对应的全局权限。
                         .requestMatchers(HttpMethod.POST, "/auth/admin/users", "/auth/admin/users/page",
@@ -141,6 +169,27 @@ public class SecurityConfig {
                         .authenticationConverter(request -> cookieRoutes.matches(request) ? null : bearer.convert(request))
                         .jwt(Customizer.withDefaults()))
                 .build();
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> catalogCommand(
+            AuthGlobalAuthorization permissions, boolean enabled, String resource, boolean receipt) {
+        return (authentication, request) -> {
+            String action = receipt ? request.getRequest().getParameter("operation") : request.getVariables().get("action");
+            if (!enabled || action == null) return new AuthorizationDecision(false);
+            String authority = switch (action) {
+                case "enable", "disable", "void", "delete" -> action;
+                case "save" -> receipt ? "write" : null;
+                default -> null;
+            };
+            return new AuthorizationDecision(authority != null && permissions.hasPermission(
+                    authentication.get(), "masterdata:" + resource + ":" + authority));
+        };
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> catalogPermission(
+            AuthGlobalAuthorization permissions, boolean enabled, String action) {
+        return enabled ? permission(permissions, "masterdata:" + action)
+                : (authentication, request) -> new AuthorizationDecision(false);
     }
 
     private static AuthorizationManager<RequestAuthorizationContext> permission(

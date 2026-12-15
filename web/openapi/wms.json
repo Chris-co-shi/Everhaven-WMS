@@ -6266,6 +6266,1083 @@
         ]
       }
     },
+    "/masterdata/units/commands/{requestId}": {
+      "get": {
+        "operationId": "get_masterdata_units_commands_requestId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/page": {
+      "post": {
+        "operationId": "post_masterdata_units_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomModels.Search"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/preview-conversion": {
+      "post": {
+        "operationId": "post_masterdata_units_preview_conversion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.Convert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.Conversion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/preview-quantity": {
+      "post": {
+        "operationId": "post_masterdata_units_preview_quantity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.CheckQuantity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.QuantityCheck"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/save": {
+      "post": {
+        "operationId": "post_masterdata_units_save",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.Save"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/{id}": {
+      "get": {
+        "operationId": "get_masterdata_units_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/{id}/actions/{action}": {
+      "post": {
+        "operationId": "post_masterdata_units_id_actions_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/{id}/dependencies": {
+      "get": {
+        "operationId": "get_masterdata_units_id_dependencies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
+    "/masterdata/units/{id}/history/page": {
+      "post": {
+        "operationId": "post_masterdata_units_id_history_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-controller"
+        ]
+      }
+    },
     "/system/enterprise": {
       "get": {
         "operationId": "get_system_enterprise",
@@ -7198,6 +8275,128 @@
         ]
       }
     },
+    "/uom-category/commands/{requestId}": {
+      "get": {
+        "operationId": "get_uom_category_commands_requestId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-category-controller"
+        ]
+      }
+    },
     "/uom-category/page": {
       "post": {
         "operationId": "post_uom_category_page",
@@ -7314,6 +8513,17 @@
     "/uom-category/save": {
       "post": {
         "operationId": "post_uom_category_save",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7444,6 +8654,23 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Uom-Reason",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -7658,6 +8885,384 @@
           "uom-category-controller"
         ]
       }
+    },
+    "/uom-category/{id}/actions/{action}": {
+      "post": {
+        "operationId": "post_uom_category_id_actions_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-category-controller"
+        ]
+      }
+    },
+    "/uom-category/{id}/dependencies": {
+      "get": {
+        "operationId": "get_uom_category_id_dependencies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-category-controller"
+        ]
+      }
+    },
+    "/uom-category/{id}/history/page": {
+      "post": {
+        "operationId": "post_uom_category_id_history_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WmsFailure"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "请求解析或绑定失败",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "缺少有效会话",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WmsFailure"
+                }
+              }
+            },
+            "description": "内部错误",
+            "headers": {
+              "X-Request-Id": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "uom-category-controller"
+        ]
+      }
     }
   },
   "components": {
@@ -7712,6 +9317,66 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomCategoryPageParams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pageNo",
+          "pageSize"
+        ]
+      },
+      "com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomModels.Search": {
+        "type": "object",
+        "properties": {
+          "pageNo": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.Search"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pageNo",
+          "pageSize"
+        ]
+      },
+      "com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter": {
+        "type": "object",
+        "properties": {
+          "pageNo": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"
               },
               {
                 "type": "null"
@@ -7889,6 +9554,74 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomCategoryResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "pageNo",
+          "pageSize",
+          "records",
+          "total",
+          "totalPages"
+        ]
+      },
+      "com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+        "type": "object",
+        "properties": {
+          "pageNo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.View"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "pageNo",
+          "pageSize",
+          "records",
+          "total",
+          "totalPages"
+        ]
+      },
+      "com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+        "type": "object",
+        "properties": {
+          "pageNo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"
             }
           },
           "total": {
@@ -8134,6 +9867,50 @@
           "message"
         ]
       },
+      "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
       "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthAccountView": {
         "type": "object",
         "properties": {
@@ -8299,6 +10076,138 @@
           },
           "data": {
             "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomCategoryResponse"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.Conversion": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.Conversion"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.QuantityCheck": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.QuantityCheck"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomModels.View"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.CommandResult"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.Dependencies"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "data",
+          "message"
+        ]
+      },
+      "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "success"
+            ]
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.Receipt"
           },
           "message": {
             "type": "string"
@@ -8892,6 +10801,21 @@
                 "type": "null"
               }
             ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "VOID"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -8910,13 +10834,22 @@
           "revision": {
             "type": "integer",
             "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ENABLED",
+              "DISABLED",
+              "VOID"
+            ]
           }
         },
         "required": [
           "code",
           "id",
           "name",
-          "revision"
+          "revision",
+          "status"
         ]
       },
       "com.everhaven.wms.masterdata.dto.UomCategorySaveRequest": {
@@ -8954,6 +10887,679 @@
         "required": [
           "code",
           "name"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.CheckQuantity": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "string"
+          },
+          "sourceUnitId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "sourceUnitId"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.Conversion": {
+        "type": "object",
+        "properties": {
+          "categoryRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ratioDen": {
+            "type": "string"
+          },
+          "ratioNum": {
+            "type": "string"
+          },
+          "referenceRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "referenceUnitId": {
+            "type": "string"
+          },
+          "sourceQuantity": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetQuantity": {
+            "type": "string"
+          },
+          "targetRevision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "categoryRevision",
+          "ratioDen",
+          "ratioNum",
+          "referenceRevision",
+          "referenceUnitId",
+          "sourceQuantity",
+          "sourceRevision",
+          "targetQuantity",
+          "targetRevision"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.Convert": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "string"
+          },
+          "sourceUnitId": {
+            "type": "string"
+          },
+          "targetUnitId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "sourceUnitId",
+          "targetUnitId"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.QuantityCheck": {
+        "type": "object",
+        "properties": {
+          "defaultScale": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "defaultScale",
+          "quantity",
+          "revision"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.Save": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "defaultScale": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "refDen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refNum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referenceUnit": {
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "categoryId",
+          "code",
+          "defaultScale",
+          "name",
+          "referenceUnit"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.Search": {
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "VOID"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "com.everhaven.wms.masterdata.dto.UomModels.View": {
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "categoryStatus": {
+            "type": "string",
+            "enum": [
+              "ENABLED",
+              "DISABLED",
+              "VOID"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "defaultScale": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eligibleForNewUse": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "refDen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refNum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referenceUnit": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ENABLED",
+              "DISABLED",
+              "VOID"
+            ]
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "categoryId",
+          "categoryName",
+          "categoryStatus",
+          "code",
+          "defaultScale",
+          "eligibleForNewUse",
+          "id",
+          "name",
+          "refDen",
+          "refNum",
+          "referenceUnit",
+          "revision",
+          "status",
+          "symbol"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot": {
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "defaultScale": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "refDen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refNum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referenceUnit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ENABLED",
+              "DISABLED",
+              "VOID"
+            ]
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "categoryId",
+          "code",
+          "defaultScale",
+          "id",
+          "name",
+          "refDen",
+          "refNum",
+          "referenceUnit",
+          "revision",
+          "status",
+          "symbol"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.Command": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "reason",
+          "requestId",
+          "revision"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.CommandResult": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "SAVE",
+              "ENABLE",
+              "DISABLE",
+              "VOID",
+              "DELETE"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "objectId",
+          "operation",
+          "requestId",
+          "result"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.Dependencies": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "allowed",
+          "blockers",
+          "revision",
+          "warnings"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "SAVE",
+              "ENABLE",
+              "DISABLE",
+              "VOID",
+              "DELETE"
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string",
+            "enum": [
+              "CATEGORY",
+              "UNIT"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "actorId",
+          "after",
+          "before",
+          "correlationId",
+          "eventId",
+          "objectId",
+          "objectType",
+          "occurredAt",
+          "reason",
+          "requestId",
+          "result"
+        ]
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SAVE",
+                  "ENABLE",
+                  "DISABLE",
+                  "VOID",
+                  "DELETE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "com.everhaven.wms.masterdata.dto.UomOperations.Receipt": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ENABLED",
+                  "DISABLED",
+                  "VOID"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deleted",
+          "eventId",
+          "objectId",
+          "status"
         ]
       },
       "com.everhaven.wms.system.auth.controller.AuthController.CompletePassword": {

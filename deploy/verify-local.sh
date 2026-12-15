@@ -95,10 +95,22 @@ export POSTGRES_URL="jdbc:postgresql://127.0.0.1:$PGPORT/$PGDATABASE?currentSche
 export POSTGRES_USERNAME=$PGUSER POSTGRES_PASSWORD=$PGPASSWORD
 export WMS_ID_WORKER_ID=1 WMS_ID_DATA_CENTER_ID=0 WMS_JWT_SECRET
 WMS_JWT_SECRET=$(openssl rand -base64 32)
-java -jar "$jar" > "$scratch/application.log" 2>&1 &
+java -jar "$jar" --wms.masterdata.units-enabled=true > "$scratch/application.log" 2>&1 &
 app_pid=$!
 curl --noproxy '*' -fs --retry 25 --retry-connrefused --retry-delay 1 --max-time 3 \
   "http://127.0.0.1:$WMS_MANAGEMENT_PORT/actuator/health/readiness"
+
+# 验收角色只存在于此脚本新建的数据库，覆盖旧分类用例需要的显式授权。
+psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO wms.auth_role (id, code, name, scope, api_managed, created_by, updated_by)
+VALUES (2194300000000099000, 'MD_CATALOG_E2E', 'MD Catalog E2E', 'GLOBAL', true, 'TEST', 'TEST');
+INSERT INTO wms.auth_role_permission (role_id, permission_id, scope)
+SELECT 2194300000000099000, id, scope FROM wms.auth_permission
+WHERE code IN ('page:masterdata:units', 'masterdata:uom-categories:read', 'masterdata:uom-categories:write',
+               'masterdata:uom-categories:delete');
+INSERT INTO wms.auth_user_role (user_id, role_id, granted_by)
+SELECT id, 2194300000000099000, 'TEST' FROM wms.auth_user WHERE username = 'admin';
+SQL
 
 export WMS_E2E_ORIGIN="https://localhost:$https_port" WMS_E2E_SELF_SIGNED=yes
 export WMS_E2E_ADMIN_USERNAME=admin WMS_E2E_ADMIN_PASSWORD=admin

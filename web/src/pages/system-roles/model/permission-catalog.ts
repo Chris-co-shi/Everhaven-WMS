@@ -5,7 +5,7 @@ export type RolePermission = Payload<'get', '/auth/admin/permissions'>[number]
 const modules = [
   { key: 'accounts', prefixes: ['auth:'] },
   { key: 'settings', prefixes: ['i18n:', 'system:'] },
-  { key: 'masterdata', prefixes: ['masterdata:'] },
+  { key: 'masterdata', prefixes: ['masterdata:', 'page:masterdata:'] },
   { key: 'inventory', prefixes: ['inventory:'] },
 ] as const
 
@@ -15,7 +15,10 @@ const objects: Record<string, string> = {
   'i18n:locale': 'navigation.languages',
   'i18n:message': 'navigation.messages',
   'i18n:translation': 'system.messages.translations',
-  'masterdata:uom-category': 'navigation.uom-categories',
+  'masterdata:uom-category': 'masterdata.uom.categories',
+  'masterdata:uom-categories': 'masterdata.uom.categories',
+  'masterdata:units': 'masterdata.uom.units',
+  'page:masterdata': 'masterdata.uom.catalog',
   'system:preferences': 'navigation.preferences-defaults',
 }
 
