@@ -240,7 +240,13 @@ try {
   assert.equal(new URL(page.url()).searchParams.get('q'), code)
   await page.reload()
   await row.getByText('Stage 7 edited').waitFor()
-  assert.equal(await page.getByRole('searchbox').inputValue(), code)
+  const restored = await page.getByRole('searchbox').inputValue()
+  assert.equal(
+    restored,
+    code,
+    '重新加载后分类查询输入应随 URL 筛选值恢复：' +
+      (new URL(page.url()).searchParams.get('q') === code ? 'URL 保留筛选' : 'URL 未保留筛选'),
+  )
   await page.screenshot({ path: uxEvidence + '/U3/category-query-en.png' })
 
   const listing = await success(
@@ -285,7 +291,10 @@ try {
   await action('Cancel').click()
   await row.getByText('Concurrent update').waitFor()
   await row.getByRole('button', { name: 'Delete', exact: true }).click()
-  await success(await submit(page, action('Delete'), '/uom-category/' + record.id, 'DELETE'))
+  await dialog.getByRole('textbox', { name: 'Reason' }).fill('Remove the E2E fixture')
+  await success(
+    await submit(page, action('Delete'), '/uom-category/' + record.id + '/actions/delete', 'POST'),
+  )
   await row.waitFor({ state: 'hidden' })
 
   // 服务端已确认写入，但浏览器在收到响应前断线。
@@ -314,7 +323,9 @@ try {
   assert.equal(verified.records.filter((item) => item.code === uncertainCode).length, 1)
   await page.screenshot({ path: uxEvidence + '/U4/category-unknown-write-en.png' })
   await page.unroute(api(savePath), loseWriteResponse)
-  await action('Cancel').click()
+  await action('Check command receipt').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(interceptedWrites, 1)
 
   const pagingPrefix = 'U3-PAGE-' + suffix
   for (let index = 10; index >= 0; index--) {
@@ -338,11 +349,12 @@ try {
   const lastPageRow = page.locator('.vxe-body--row').filter({ hasText: pagingPrefix + '-10' })
   await lastPageRow.waitFor()
   await lastPageRow.getByRole('button', { name: 'Delete', exact: true }).click()
+  await dialog.getByRole('textbox', { name: 'Reason' }).fill('Remove the last page fixture')
   const [lastPageDelete] = await Promise.all([
     page.waitForResponse(
       (response) =>
-        response.request().method() === 'DELETE' &&
-        new URL(response.url()).pathname.startsWith('/api/uom-category/'),
+        response.request().method() === 'POST' &&
+        /^\/api\/uom-category\/\d+\/actions\/delete$/.test(new URL(response.url()).pathname),
     ),
     action('Delete').click(),
   ])
@@ -559,7 +571,7 @@ try {
       data: {
         code: 'UOM_TASK_' + suffix.toUpperCase(),
         name: 'Unit category maintenance',
-        permissionCodes: ['masterdata:uom-category:write'],
+        permissionCodes: ['masterdata:uom-categories:write'],
       },
     }),
   )
@@ -636,7 +648,10 @@ try {
   // 未授权原目标不得在登录后进入，按实际授权菜单回退。
   await page.goto(pageUrl('/system/users'))
   const restricted = await login(page, reader, newPassword)
-  await page.getByRole('heading', { name: /^Unit categories$|^计量单位分类$/ }).waitFor()
+  const noEntry = page.getByRole('heading', { name: /^No available features$|^暂无可用功能$/ })
+  // 直接打开首页时 URL 可先就绪。等已有会话恢复再发起下一次整页导航。
+  await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   assert.equal(await page.getByRole('button', { name: /^Create$|^新增$/ }).count(), 0)
   assert.equal(
     await page
@@ -646,11 +661,17 @@ try {
     0,
   )
   await page.goto(pageUrl('/system/menus'))
-  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   await page.goto(pageUrl('/system/users'))
-  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   await page.goto(pageUrl('/'))
-  await page.waitForURL((url) => url.pathname === categoryUrl)
+  await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
+  await page.goto(pageUrl(categoryUrl))
+  await page.waitForURL((url) => url.pathname === '/')
+  await noEntry.waitFor()
   const denied = await context.request.post(api(savePath), {
     headers: { Authorization: 'Bearer ' + restricted.accessToken },
     data: { code, name: 'Forbidden' },

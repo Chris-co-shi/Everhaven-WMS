@@ -144,6 +144,7 @@ final class ContractDescription implements OpenApiCustomizer {
                     fields.put(field, integerString());
             }
             if (name.endsWith(".AuthLoginResponse")) fields.put("tokenType", new StringSchema()._enum(List.of("Bearer")));
+            if (name.endsWith(".UomModels.Save")) schema.setAdditionalProperties(false);
             var optional = optionalFields(name, fields);
             required.removeAll(optional);
             for (var field : optional) fields.put(field, nullable(fields.get(field)));
@@ -167,11 +168,18 @@ final class ContractDescription implements OpenApiCustomizer {
         if (name.endsWith(".AuthRoleModels.UpdateRole") || name.endsWith(".AuthRoleModels.SetRoleEnabled"))
             return List.of("version");
         if (name.endsWith(".EnterpriseProfileService.Change")) return List.of("shortName");
+        if (name.endsWith(".UomOperations.HistoryFilter") || name.endsWith(".UomModels.Search")) return List.copyOf(fields.keySet());
+        if (name.endsWith(".UomModels.Save")) return List.of("id", "revision", "symbol", "refNum", "refDen");
         if (name.endsWith(".UomCategorySaveRequest")) return List.of("id", "revision");
         return List.of();
     }
 
     private static List<String> nullableResponseFields(String name) {
+        if (name.endsWith(".UomOperations.Receipt")) return List.of("status");
+        if (name.endsWith(".UomOperations.CatalogSnapshot"))
+            return List.of("categoryId", "symbol", "defaultScale", "referenceUnit", "refNum", "refDen");
+        if (name.endsWith(".UomOperations.HistoryEntry")) return List.of("reason", "before", "after");
+        if (name.endsWith(".UomModels.View")) return List.of("symbol", "refNum", "refDen");
         if (name.endsWith(".I18nBundle")) return List.of("requestedLocale");
         if (name.endsWith(".PreferenceModels.View")) return List.of("version");
         if (name.endsWith(".AuthMenuModels.MenuView")) return List.copyOf(MENU_NULLABLE);

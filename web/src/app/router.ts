@@ -136,7 +136,11 @@ const router = createRouter({
           path: 'masterdata/uom-categories',
           name: 'uom-categories',
           component: () => import('@/pages/uom-categories').then((page) => page.UomCategoriesPage),
-          meta: { titleKey: 'navigation.uom-categories', menu: true },
+          meta: {
+            titleKey: 'masterdata.uom.catalog',
+            menu: true,
+            permission: 'page:masterdata:units',
+          },
         },
         {
           path: ':pathMatch(.*)*',
@@ -152,9 +156,17 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return
   const session = useAuthSessionStore()
   // 首次会话判定完成后再下载受保护页面的异步模块。
-  await until(() => session.status).not.toBe('initializing')
+  await until(() => session.status === 'initializing' || session.status === 'authenticated').toBe(
+    false,
+  )
   if (session.status === 'anonymous' || session.status === 'expired') {
     return { name: 'sign-in', query: to.meta.menu ? { to: String(to.name) } : {} }
+  }
+  if (
+    to.name === 'uom-categories' &&
+    !session.context?.menus.some((entry) => entry.routeName === 'uom-categories')
+  ) {
+    return { name: 'home' }
   }
   if (session.status === 'ready' && to.meta.permission && !session.can(to.meta.permission)) {
     return { name: 'home' }

@@ -1,1 +1,1 @@
-export { default as UomCategoriesPage } from './UomCategoriesPage.vue'
+export { default as UomCategoriesPage } from './UomCatalogPage.vue'

@@ -7,15 +7,14 @@ import { ApiError, formFeedback, needsReload, requestFeedback } from '@/shared/a
 import { useLocale } from '@/shared/i18n'
 import { EverHavenButton, EverHavenFormField, EverHavenInput, submitWithFocus } from '@/shared/ui'
 import { EverHavenModal } from '@/shared/ui/management'
-import { categories, type Category, type CategoryInput } from './api'
+import { catalogOperations, categories, type Category, type CategoryInput } from './api'
 
-const props = defineProps<{ record?: Category; deleting: boolean; trigger?: HTMLElement }>()
-const emit = defineEmits<{ close: [refresh: boolean]; saved: [deleted: boolean, code: string] }>()
+const props = defineProps<{ record?: Category; trigger?: HTMLElement }>()
+const emit = defineEmits<{ close: [refresh: boolean]; saved: [code: string] }>()
 const { t } = useLocale()
 const text = z
   .string()
-  .trim()
-  .min(1, 'common.required')
+  .refine((value) => !!value.trim(), 'common.required')
   .refine((value) => Array.from(value).length <= 255, 'common.maxLength255')
 const schema = z.object({ code: text, name: text })
 const names = ['code', 'name'] as const
@@ -23,6 +22,8 @@ type Name = (typeof names)[number]
 const fieldErrors = ref<Partial<Record<Name, string>>>({})
 const globalError = ref('')
 const blocked = ref(false)
+const uncertain = ref<string>()
+const checkingReceipt = ref(false)
 const stale = ref(false)
 const current = shallowRef(props.record)
 const latest = shallowRef<Category>()
@@ -54,9 +55,8 @@ function confirmLatest() {
 }
 
 const mutation = useMutation({
-  mutationFn: async (data: CategoryInput) => {
-    if (props.deleting && current.value) await categories.delete(current.value)
-    else await categories.save(data)
+  mutationFn: async ({ data, requestId }: { data: CategoryInput; requestId: string }) => {
+    await categories.save(data, requestId)
   },
 })
 
@@ -67,26 +67,41 @@ const form = useForm({
     if (blocked.value) return
     fieldErrors.value = {}
     globalError.value = ''
+    const requestId = crypto.randomUUID()
     try {
-      const fields = props.deleting ? value : schema.parse(value)
+      const fields = schema.parse(value)
       await mutation.mutateAsync({
-        ...fields,
-        id: current.value?.id,
-        revision: current.value?.revision,
+        data: { ...fields, id: current.value?.id, revision: current.value?.revision },
+        requestId,
       })
-      emit('saved', props.deleting, fields.code)
+      emit('saved', fields.code)
     } catch (error) {
       blocked.value = needsReload(error)
+      if (error instanceof ApiError && error.writeOutcomeUnknown) uncertain.value = requestId
       stale.value =
         error instanceof ApiError &&
         ['UOM_CATEGORY_STALE', 'DATA_VERSION_CONFLICT'].includes(error.code)
-      const feedback = formFeedback(error, props.deleting ? [] : names)
+      const feedback = formFeedback(error, names)
       fieldErrors.value = feedback.fieldErrors
       globalError.value = feedback.message
     }
   },
 })
 const busy = form.useStore((state) => state.isSubmitting)
+
+async function recover() {
+  const key = uncertain.value
+  if (!key || checkingReceipt.value) return
+  checkingReceipt.value = true
+  try {
+    await catalogOperations.receipt('category', key, 'save', scope.signal)
+    if (!scope.signal.aborted) emit('saved', form.state.values.code)
+  } catch (error) {
+    if (!scope.signal.aborted) globalError.value = requestFeedback(error)
+  } finally {
+    checkingReceipt.value = false
+  }
+}
 
 function close() {
   if (!busy.value)
@@ -102,10 +117,8 @@ function submit(event: Event) {
 <template>
   <EverHavenModal
     open
-    :title="t(deleting ? 'common.delete' : record ? 'uom.category.edit' : 'uom.category.create')"
-    :description="
-      deleting ? t('uom.category.delete', [record?.code ?? '']) : t('uom.category.editDescription')
-    "
+    :title="t(record ? 'uom.category.edit' : 'uom.category.create')"
+    :description="t('uom.category.editDescription')"
     :trigger="trigger"
     :close-label="t('common.close')"
     :busy="busy"
@@ -114,35 +127,33 @@ function submit(event: Event) {
     @close="close"
   >
     <form id="category-editor" class="everhaven-form-section" novalidate @submit.prevent="submit">
-      <template v-if="!deleting">
-        <form.Field v-for="name in names" :key="name" v-slot="{ field }" :name="name">
-          <EverHavenFormField
-            :id="'category-' + name"
-            :label="t('uom.category.' + name)"
+      <form.Field v-for="name in names" :key="name" v-slot="{ field }" :name="name">
+        <EverHavenFormField
+          :id="'category-' + name"
+          :label="t('uom.category.' + name)"
+          required
+          :error="
+            fieldErrors[name] ||
+            (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)
+          "
+          v-slot="{ id, invalid, describedBy }"
+        >
+          <EverHavenInput
+            :id="id"
             required
-            :error="
-              fieldErrors[name] ||
-              (field.state.meta.errors[0] ? t(field.state.meta.errors[0].message) : undefined)
+            :model-value="field.state.value"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
+            @blur="field.handleBlur"
+            @update:model-value="
+              (value) => {
+                delete fieldErrors[name]
+                field.handleChange(value)
+              }
             "
-            v-slot="{ id, invalid, describedBy }"
-          >
-            <EverHavenInput
-              :id="id"
-              required
-              :model-value="field.state.value"
-              :aria-invalid="invalid"
-              :aria-describedby="describedBy"
-              @blur="field.handleBlur"
-              @update:model-value="
-                (value) => {
-                  delete fieldErrors[name]
-                  field.handleChange(value)
-                }
-              "
-            />
-          </EverHavenFormField>
-        </form.Field>
-      </template>
+          />
+        </EverHavenFormField>
+      </form.Field>
       <p v-if="globalError" class="text-destructive" role="alert" tabindex="-1">
         {{ globalError }}
       </p>
@@ -161,19 +172,23 @@ function submit(event: Event) {
         </EverHavenButton>
       </template>
       <p v-if="blocked && !stale">{{ t('ux.write.checkResult') }}</p>
+      <EverHavenButton
+        v-if="uncertain"
+        variant="outline"
+        :disabled="checkingReceipt"
+        @click="recover"
+      >
+        {{ t('masterdata.uom.check_receipt') }}
+      </EverHavenButton>
     </form>
     <template #footer>
       <div class="everhaven-form-actions">
         <EverHavenButton variant="outline" :disabled="busy" @click="close">{{
           t('common.cancel')
         }}</EverHavenButton>
-        <EverHavenButton
-          type="submit"
-          form="category-editor"
-          :variant="deleting ? 'destructive' : 'default'"
-          :disabled="busy || blocked"
-          >{{ t(deleting ? 'common.delete' : 'common.save') }}</EverHavenButton
-        >
+        <EverHavenButton type="submit" form="category-editor" :disabled="busy || blocked">{{
+          t('common.save')
+        }}</EverHavenButton>
       </div>
     </template>
   </EverHavenModal>

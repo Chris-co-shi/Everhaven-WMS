@@ -640,6 +640,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/masterdata/units/commands/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_masterdata_units_commands_requestId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/preview-conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_preview_conversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/preview-quantity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_preview_quantity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_masterdata_units_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_id_actions_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/{id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_masterdata_units_id_dependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masterdata/units/{id}/history/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_masterdata_units_id_history_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/enterprise": {
         parameters: {
             query?: never;
@@ -736,6 +880,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/uom-category/commands/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_uom_category_commands_requestId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uom-category/page": {
         parameters: {
             query?: never;
@@ -784,6 +944,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/uom-category/{id}/actions/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_uom_category_id_actions_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uom-category/{id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_uom_category_id_dependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uom-category/{id}/history/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_uom_category_id_history_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -799,6 +1007,20 @@ export interface components {
             /** Format: int64 */
             pageSize: number;
             params?: components["schemas"]["com.everhaven.wms.masterdata.dto.UomCategoryPageParams"] | null;
+        };
+        "com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomModels.Search": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            params?: components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.Search"] | null;
+        };
+        "com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            params?: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"] | null;
         };
         "com.everhaven.core.entity.PageQueryCom.everhaven.wms.system.auth.dto.AuthAccountPageParams": {
             /** Format: int64 */
@@ -841,6 +1063,28 @@ export interface components {
             /** Format: int64 */
             pageSize: number;
             records: components["schemas"]["com.everhaven.wms.masterdata.dto.UomCategoryResponse"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPages: number;
+        };
+        "com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            records: components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.View"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPages: number;
+        };
+        "com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+            /** Format: int64 */
+            pageNo: number;
+            /** Format: int64 */
+            pageSize: number;
+            records: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"][];
             /** Format: int64 */
             total: number;
             /** Format: int64 */
@@ -918,6 +1162,18 @@ export interface components {
             data: components["schemas"]["com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomCategoryResponse"];
             message: string;
         };
+        "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"];
+            message: string;
+        };
         "com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.system.auth.dto.AuthAccountView": {
             /** @enum {string} */
             code: "success";
@@ -964,6 +1220,42 @@ export interface components {
             /** @enum {string} */
             code: "success";
             data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomCategoryResponse"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.Conversion": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.Conversion"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.QuantityCheck": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.QuantityCheck"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.View"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.CommandResult"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.Dependencies"];
+            message: string;
+        };
+        "com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt": {
+            /** @enum {string} */
+            code: "success";
+            data: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.Receipt"];
             message: string;
         };
         "com.everhaven.core.entity.ResultCom.everhaven.wms.system.auth.dto.AuthAccountView": {
@@ -1111,6 +1403,7 @@ export interface components {
             descending?: boolean | null;
             keyword?: string | null;
             sortBy?: ("CODE" | "NAME" | "REVISION") | null;
+            status?: ("ENABLED" | "DISABLED" | "VOID") | null;
         };
         "com.everhaven.wms.masterdata.dto.UomCategoryResponse": {
             code: string;
@@ -1118,12 +1411,151 @@ export interface components {
             name: string;
             /** Format: int32 */
             revision: number;
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED" | "VOID";
         };
         "com.everhaven.wms.masterdata.dto.UomCategorySaveRequest": {
             code: string;
             id?: string | null;
             name: string;
             revision?: number | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.CheckQuantity": {
+            quantity: string;
+            sourceUnitId: string;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.Conversion": {
+            /** Format: int32 */
+            categoryRevision: number;
+            ratioDen: string;
+            ratioNum: string;
+            /** Format: int32 */
+            referenceRevision: number;
+            referenceUnitId: string;
+            sourceQuantity: string;
+            /** Format: int32 */
+            sourceRevision: number;
+            targetQuantity: string;
+            /** Format: int32 */
+            targetRevision: number;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.Convert": {
+            quantity: string;
+            sourceUnitId: string;
+            targetUnitId: string;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.QuantityCheck": {
+            /** Format: int32 */
+            defaultScale: number;
+            quantity: string;
+            /** Format: int32 */
+            revision: number;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.Save": {
+            categoryId: string;
+            code: string;
+            /** Format: int32 */
+            defaultScale: number;
+            id?: string | null;
+            name: string;
+            refDen?: string | null;
+            refNum?: string | null;
+            referenceUnit: boolean;
+            revision?: number | null;
+            symbol?: string | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.Search": {
+            categoryId?: string | null;
+            keyword?: string | null;
+            status?: ("ENABLED" | "DISABLED" | "VOID") | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomModels.View": {
+            categoryId: string;
+            categoryName: string;
+            /** @enum {string} */
+            categoryStatus: "ENABLED" | "DISABLED" | "VOID";
+            code: string;
+            /** Format: int32 */
+            defaultScale: number;
+            eligibleForNewUse: boolean;
+            id: string;
+            name: string;
+            refDen: string | null;
+            refNum: string | null;
+            referenceUnit: boolean;
+            /** Format: int32 */
+            revision: number;
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED" | "VOID";
+            symbol: string | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot": {
+            categoryId: string | null;
+            code: string;
+            defaultScale: number | null;
+            id: string;
+            name: string;
+            refDen: string | null;
+            refNum: string | null;
+            referenceUnit: boolean | null;
+            /** Format: int32 */
+            revision: number;
+            /** @enum {string} */
+            status: "ENABLED" | "DISABLED" | "VOID";
+            symbol: string | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.Command": {
+            reason: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int32 */
+            revision: number;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.CommandResult": {
+            eventId: string;
+            objectId: string;
+            /** @enum {string} */
+            operation: "SAVE" | "ENABLE" | "DISABLE" | "VOID" | "DELETE";
+            /** Format: uuid */
+            requestId: string;
+            result: string;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.Dependencies": {
+            allowed: boolean;
+            blockers: string[];
+            /** Format: int32 */
+            revision: number;
+            warnings: string[];
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry": {
+            /** @enum {string} */
+            action: "SAVE" | "ENABLE" | "DISABLE" | "VOID" | "DELETE";
+            actorId: string;
+            after: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot"] | null;
+            before: components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.CatalogSnapshot"] | null;
+            /** Format: uuid */
+            correlationId: string;
+            eventId: string;
+            objectId: string;
+            /** @enum {string} */
+            objectType: "CATEGORY" | "UNIT";
+            /** Format: date-time */
+            occurredAt: string;
+            reason: string | null;
+            /** Format: uuid */
+            requestId: string;
+            result: string;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter": {
+            action?: ("SAVE" | "ENABLE" | "DISABLE" | "VOID" | "DELETE") | null;
+            from?: string | null;
+            to?: string | null;
+        };
+        "com.everhaven.wms.masterdata.dto.UomOperations.Receipt": {
+            deleted: boolean;
+            eventId: string;
+            objectId: string;
+            status: ("ENABLED" | "DISABLED" | "VOID") | null;
         };
         "com.everhaven.wms.system.auth.controller.AuthController.CompletePassword": {
             newPassword: string;
@@ -4724,6 +5156,560 @@ export interface operations {
             };
         };
     };
+    get_masterdata_units_commands_requestId: {
+        parameters: {
+            query: {
+                operation: string;
+            };
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomModels.Search"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomModels.View"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_preview_conversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.Convert"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.Conversion"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_preview_quantity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.CheckQuantity"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.QuantityCheck"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_save: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.masterdata.dto.UomModels.Save"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_masterdata_units_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomModels.View"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_id_actions_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.Command"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_masterdata_units_id_dependencies: {
+        parameters: {
+            query: {
+                action: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_masterdata_units_id_history_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
     get_system_enterprise: {
         parameters: {
             query?: never;
@@ -5237,6 +6223,67 @@ export interface operations {
             };
         };
     };
+    get_uom_category_commands_requestId: {
+        parameters: {
+            query: {
+                operation: string;
+            };
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.CommandResult"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
     post_uom_category_page: {
         parameters: {
             query?: never;
@@ -5301,7 +6348,9 @@ export interface operations {
     post_uom_category_save: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5423,7 +6472,10 @@ export interface operations {
             query?: {
                 expectedRevision?: number;
             };
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+                "X-Uom-Reason"?: string;
+            };
             path: {
                 id: string;
             };
@@ -5439,6 +6491,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["com.everhaven.core.entity.ResultJava.lang.Void"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_uom_category_id_actions_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.wms.masterdata.dto.UomOperations.Command"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Receipt"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    get_uom_category_id_dependencies: {
+        parameters: {
+            query: {
+                action: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.wms.masterdata.dto.UomOperations.Dependencies"] | components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 请求解析或绑定失败 */
+            400: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+            /** @description 缺少有效会话 */
+            401: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内部错误 */
+            500: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WmsFailure"];
+                };
+            };
+        };
+    };
+    post_uom_category_id_history_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["com.everhaven.core.entity.PageQueryCom.everhaven.wms.masterdata.dto.UomOperations.HistoryFilter"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "X-Request-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["com.everhaven.core.entity.ResultCom.everhaven.core.entity.PageResultCom.everhaven.wms.masterdata.dto.UomOperations.HistoryEntry"] | components["schemas"]["WmsFailure"];
                 };
             };
             /** @description 请求解析或绑定失败 */

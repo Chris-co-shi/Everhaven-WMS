@@ -42,6 +42,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,7 +60,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "server.address=127.0.0.1", "spring.datasource.url=${WMS_AUTH_TEST_JDBC_URL}",
         "spring.datasource.username=${WMS_AUTH_TEST_JDBC_USER}", "spring.datasource.password=${WMS_AUTH_TEST_JDBC_PASSWORD}",
         "WMS_JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "wms.id.worker-id=2", "wms.id.data-center-id=0",
-        "springdoc.use-fqn=true", "springdoc.override-with-generic-response=false",
+        "wms.masterdata.units-enabled=true", "springdoc.use-fqn=true", "springdoc.override-with-generic-response=false",
         "springdoc.default-produces-media-type=application/json", "springdoc.writer-with-order-by-keys=true"
 })
 @EnabledIfEnvironmentVariable(named = "WMS_AUTH_TEST_JDBC_URL", matches = "jdbc:postgresql:.*")
@@ -710,6 +711,276 @@ class WebContractTest {
                 Long.class));
     }
 
+    private void verifyCatalogConcurrency(String token, String prefix) throws Exception {
+        var caseRace = raceCatalogWrites(token, "/uom-category/save",
+                Map.of("code", prefix + "-Kg", "name", "Mixed case"),
+                Map.of("code", prefix + "-KG", "name", "Upper case"));
+        assertEquals(1, caseRace.stream().filter(r -> "success".equals(r.path("code").asString())).count());
+        var created = caseRace.stream().filter(r -> "success".equals(r.path("code").asString()))
+                .findFirst().orElseThrow().get("data");
+        String categoryId = created.get("id").asString();
+        String code = created.get("code").asString();
+        assertTrue(code.equals(prefix + "-Kg") || code.equals(prefix + "-KG"));
+        assertEquals(code, jdbc.queryForObject("select code from uom_category where lower(code)=lower(?)",
+                String.class, prefix + "-kg"));
+        assertTrue(caseRace.stream().anyMatch(r ->
+                List.of("UOM_CATEGORY_CODE_EXISTS", "DATA_DUPLICATE_KEY").contains(r.path("code").asString())));
+
+        var baseA = Map.of("categoryId", categoryId, "code", code, "name", "同码基准候选 A",
+                "defaultScale", 3, "referenceUnit", true, "refNum", "1", "refDen", "1");
+        var baseB = Map.of("categoryId", categoryId, "code", code + "-b", "name", "基准候选 B",
+                "defaultScale", 3, "referenceUnit", true, "refNum", "1", "refDen", "1");
+        var baseRace = raceCatalogWrites(token, "/masterdata/units/save", baseA, baseB);
+        assertEquals(1, baseRace.stream().filter(r -> "success".equals(r.path("code").asString())).count());
+        assertEquals(1, baseRace.stream().filter(r -> "MD_DEPENDENCY".equals(r.path("code").asString())).count());
+        var base = baseRace.stream().filter(r -> "success".equals(r.path("code").asString()))
+                .findFirst().orElseThrow().get("data");
+        assertEquals(1, jdbc.queryForObject("select count(*) from md_uom where category_id = ? and is_reference",
+                Integer.class, Long.parseLong(categoryId)));
+        String baseId = base.get("id").asString();
+        String oneThird = body(request("POST", "/masterdata/units/save",
+                Map.of("categoryId", categoryId, "code", prefix + "-third", "name", "三分之一",
+                        "defaultScale", 0, "referenceUnit", false, "refNum", "1", "refDen", "3"), token),
+                200, "success").get("id").asString();
+        String convert = "/masterdata/units/preview-conversion";
+        body(request("POST", convert, Map.of("sourceUnitId", oneThird, "targetUnitId", baseId, "quantity", "1"),
+                token), 200, "MD_INEXACT");
+        assertEquals("1", body(request("POST", convert, Map.of("sourceUnitId", oneThird, "targetUnitId", baseId,
+                "quantity", "3"), token), 200, "success").get("targetQuantity").asString());
+
+        var editA = Map.of("id", categoryId, "revision", 0, "code", code, "name", "版本竞争 A");
+        var editB = Map.of("id", categoryId, "revision", 0, "code", code, "name", "版本竞争 B");
+        var editRace = raceCatalogWrites(token, "/uom-category/save", editA, editB);
+        assertEquals(1, editRace.stream().filter(r -> "success".equals(r.path("code").asString())).count());
+        assertEquals(1, editRace.stream().filter(r -> "UOM_CATEGORY_STALE".equals(r.path("code").asString())).count());
+
+        String miscCode = prefix + "-correction";
+        String disposable = body(request("POST", "/uom-category/save", Map.of("code", miscCode, "name", "误建"), token),
+                200, "success").get("id").asString();
+        var deleted = body(request("POST", "/uom-category/" + disposable + "/actions/delete",
+                Map.of("revision", 0, "reason", "误建删除", "requestId", UUID.randomUUID()), token), 200, "success");
+        assertTrue(deleted.get("deleted").asBoolean());
+        var records = body(request("POST", "/uom-category/" + disposable + "/history/page",
+                Map.of("pageNo", 1, "pageSize", 10), token), 200, "success").get("records");
+        assertEquals(disposable, records.get(0).get("before").get("id").asString());
+        String recreated = body(request("POST", "/uom-category/save", Map.of("code", miscCode, "name", "重建"), token),
+                200, "success").get("id").asString();
+        assertNotEquals(disposable, recreated);
+        var pcs = body(request("POST", "/masterdata/units/save",
+                Map.of("categoryId", recreated, "code", miscCode, "name", "件", "defaultScale", 0,
+                        "referenceUnit", true, "refNum", "1", "refDen", "1"), token), 200, "success");
+        assertEquals(miscCode, pcs.get("code").asString());
+        // 不同分类各持一把根锁，单位跨分类查重仍须由全局唯一索引兜底。
+        String unitCode = prefix + "-unit";
+        var unitCaseRace = raceCatalogWrites(token, "/masterdata/units/save",
+                Map.of("categoryId", categoryId, "code", unitCode + "-Kg", "name", "单位候选 A",
+                        "defaultScale", 3, "referenceUnit", false),
+                Map.of("categoryId", recreated, "code", unitCode + "-KG", "name", "单位候选 B",
+                        "defaultScale", 3, "referenceUnit", false));
+        assertEquals(1, unitCaseRace.stream().filter(r -> "success".equals(r.path("code").asString())).count());
+        assertTrue(unitCaseRace.stream().anyMatch(r ->
+                List.of("MD_UNIT_CODE_EXISTS", "DATA_DUPLICATE_KEY").contains(r.path("code").asString())));
+        var winningUnit = unitCaseRace.stream().filter(r -> "success".equals(r.path("code").asString()))
+                .findFirst().orElseThrow().get("data");
+        assertEquals(winningUnit.get("code").asString(), jdbc.queryForObject(
+                "select code from md_uom where lower(code)=lower(?)", String.class, unitCode + "-kg"));
+        assertEquals(Long.parseLong(winningUnit.get("id").asString()), jdbc.queryForObject(
+                "select id from md_uom where lower(code)=lower(?)", Long.class, unitCode + "-KG"));
+
+        String pcsId = pcs.get("id").asString();
+        body(request("POST", convert, Map.of("sourceUnitId", pcsId, "targetUnitId", baseId, "quantity", "1"),
+                token), 200, "MD_DIMENSION");
+        String check = "/masterdata/units/preview-quantity";
+        body(request("POST", check, Map.of("sourceUnitId", pcsId, "quantity", "1.1"), token), 200, "MD_SCALE_EXCEEDED");
+        body(request("POST", check, Map.of("sourceUnitId", pcsId, "quantity", "1000000000000000000"),
+                token), 200, "MD_QUANTITY_RANGE");
+        body(request("POST", check, Map.of("sourceUnitId", baseId, "quantity", "0.125"), token), 200, "success");
+    }
+
+    private List<JsonNode> raceCatalogWrites(String token, String path, Object first, Object second) throws Exception {
+        var barrier = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var results = executor.invokeAll(List.<Callable<JsonNode>>of(
+                    () -> concurrentCatalogWrite(token, path, first, barrier),
+                    () -> concurrentCatalogWrite(token, path, second, barrier)), 15, TimeUnit.SECONDS);
+            return List.of(results.get(0).get(), results.get(1).get());
+        }
+    }
+
+    private JsonNode concurrentCatalogWrite(String token, String path, Object request, CyclicBarrier barrier)
+            throws Exception {
+        barrier.await(5, TimeUnit.SECONDS);
+        var response = administratorRequest("POST", path, request, token);
+        assertEquals(200, response.statusCode());
+        return json.readTree(response.body());
+    }
+
+    private boolean catalogVisible(String token) throws Exception {
+        return body(request("GET", "/auth/me/menus", null, token), 200, "success")
+                .valueStream().anyMatch(menu -> "uom-categories".equals(menu.path("routeName").asString()));
+    }
+
+    private void setCatalogGrant(long role, String code, boolean enabled) {
+        if (enabled) {
+            jdbc.update("""
+                    insert into auth_role_permission(role_id, permission_id, scope)
+                    select ?, id, scope from auth_permission where code = ?
+                    on conflict do nothing
+                    """, role, code);
+        } else {
+            jdbc.update("""
+                    delete from auth_role_permission p using auth_permission a
+                    where p.role_id = ? and p.permission_id = a.id and a.code = ?
+                    """, role, code);
+        }
+    }
+
+    private void verifyUnitLifecycle(String token, String category, String kg, String g, String tonne) throws Exception {
+        long role = -860120L;
+        String catalog = "/uom-category/" + category;
+        String unit = "/masterdata/units/";
+        String convert = unit + "preview-conversion";
+        String history = "/history/page";
+        var page = Map.of("pageNo", 1, "pageSize", 30, "params", Map.of());
+        var conversion = Map.of("sourceUnitId", g, "targetUnitId", kg, "quantity", "1000");
+        var categoryData = body(request("GET", catalog, null, token), 200, "success");
+        int revision = categoryData.get("revision").asInt();
+        assertEquals(403, request("POST", catalog + "/actions/void",
+                Map.of("revision", revision, "reason", "测试", "requestId", UUID.randomUUID()), token).statusCode());
+        assertEquals(403, request("POST", catalog + history, page, token).statusCode());
+        setCatalogGrant(role, "page:masterdata:units", true);
+        assertTrue(catalogVisible(token));
+        setCatalogGrant(role, "masterdata:uom-categories:read", false);
+        assertTrue(catalogVisible(token));
+        assertEquals(403, request("GET", catalog, null, token).statusCode());
+        setCatalogGrant(role, "page:masterdata:units", false);
+        assertFalse(catalogVisible(token));
+        assertEquals(403, request("POST", "/uom-category/page", page, token).statusCode());
+        setCatalogGrant(role, "masterdata:uom-categories:read", true);
+        assertFalse(catalogVisible(token));
+        body(request("GET", catalog, null, token), 200, "success");
+
+        for (String permission : List.of("uom-categories:disable", "uom-categories:enable", "uom-categories:delete",
+                "uom-categories:void", "uom-categories:history", "units:disable", "units:history")) {
+            setCatalogGrant(role, "masterdata:" + permission, true);
+        }
+        body(request("DELETE", catalog, null, token), 200, "MD_UNIT_INVALID");
+        body(request("POST", catalog + "/actions/void",
+                Map.of("revision", revision, "reason", "测试", "requestId", UUID.randomUUID()), token), 200, "MD_DEPENDENCY");
+        body(request("POST", unit + tonne + "/actions/disable",
+                Map.of("revision", 0, "reason", "T 单独停用", "requestId", UUID.randomUUID()), token), 200, "success");
+        var dependency = body(request("GET", catalog + "/dependencies?action=disable", null, token), 200, "success");
+        assertFalse(dependency.get("warnings").isEmpty());
+        String key = UUID.randomUUID().toString();
+        var disable = Map.of("revision", revision, "reason", "暂停分类", "requestId", key);
+        var disabled = body(request("POST", catalog + "/actions/disable", disable, token), 200, "success");
+        String eventId = disabled.get("eventId").asString();
+        assertEquals(eventId, body(request("POST", catalog + "/actions/disable", disable, token),
+                200, "success").get("eventId").asString());
+        body(request("POST", catalog + "/actions/disable",
+                Map.of("revision", revision, "reason", "改了理由", "requestId", key), token), 200, "MD_COMMAND_CONFLICT");
+        assertEquals(eventId, body(request("GET", "/uom-category/commands/" + key + "?operation=disable", null, token),
+                200, "success").get("eventId").asString());
+        body(request("POST", convert, conversion, token), 200, "MD_DEPENDENCY");
+        for (String id : List.of(kg, g, tonne)) {
+            var view = body(request("GET", unit + id, null, token), 200, "success");
+            assertFalse(view.get("eligibleForNewUse").asBoolean());
+            assertEquals(id.equals(tonne) ? "DISABLED" : "ENABLED", view.get("status").asString());
+        }
+        body(request("POST", catalog + "/actions/enable",
+                Map.of("revision", revision, "reason", "旧版本", "requestId", UUID.randomUUID()), token),
+                200, "UOM_CATEGORY_STALE");
+        body(request("POST", catalog + "/actions/enable",
+                Map.of("revision", revision + 1, "reason", "恢复分类", "requestId", UUID.randomUUID()), token), 200, "success");
+        assertTrue(body(request("GET", unit + kg, null, token), 200, "success").get("eligibleForNewUse").asBoolean());
+        assertTrue(body(request("GET", unit + g, null, token), 200, "success").get("eligibleForNewUse").asBoolean());
+        assertFalse(body(request("GET", unit + tonne, null, token), 200, "success").get("eligibleForNewUse").asBoolean());
+        var entries = body(request("POST", catalog + history, page, token), 200, "success").get("records");
+        var event = entries.valueStream().filter(e -> eventId.equals(e.get("eventId").asString())).findFirst().orElseThrow();
+        assertEquals("暂停分类", event.get("reason").asString());
+        assertEquals("ENABLED", event.get("before").get("status").asString());
+        assertEquals("DISABLED", event.get("after").get("status").asString());
+        UUID.fromString(event.get("correlationId").asString());
+        assertEquals(1L, entries.valueStream().filter(e -> key.equals(e.get("requestId").asString())
+                && "success".equals(e.get("result").asString())).count());
+        var unitEvents = body(request("POST", unit + tonne + history, page, token), 200, "success").get("records");
+        assertEquals(1L, unitEvents.valueStream().filter(e -> "DISABLE".equals(e.get("action").asString())).count());
+
+        long categoryId = Long.parseLong(category);
+        jdbc.execute("alter table md_uom_change_event add constraint md_s1_fail_fixture check "
+                + "(object_id <> " + categoryId + " or action <> 'DISABLE' or result <> 'success') not valid");
+        try {
+            body(request("POST", catalog + "/actions/disable",
+                    Map.of("revision", revision + 2, "reason", "审计写失败", "requestId", UUID.randomUUID()), token),
+                    500, "INTERNAL_SERVER_ERROR");
+            var current = body(request("GET", catalog, null, token), 200, "success");
+            assertEquals("ENABLED", current.get("status").asString());
+            assertEquals(revision + 2, current.get("revision").asInt());
+        } finally {
+            jdbc.execute("alter table md_uom_change_event drop constraint md_s1_fail_fixture");
+        }
+        setCatalogGrant(role, "masterdata:units:read", false);
+        assertEquals(403, request("POST", convert, conversion, token).statusCode());
+        setCatalogGrant(role, "masterdata:units:read", true);
+    }
+
+    private void verifyUnitPreview(String token, String categoryId) throws Exception {
+        String save = "/masterdata/units/save";
+        String preview = "/masterdata/units/preview-conversion";
+        String suffix = UUID.randomUUID().toString();
+        assertEquals(401, request("POST", save, Map.of(), null).statusCode());
+        var invalidUnit = new HashMap<String, Object>(Map.of("code", "BAD-" + suffix, "name", "无效比例",
+                "categoryId", categoryId, "defaultScale", 3, "referenceUnit", false, "refNum", "1"));
+        body(request("POST", save, Map.copyOf(invalidUnit), token), 200, "MD_UNIT_INVALID");
+        invalidUnit.put("refDen", "0");
+        body(request("POST", save, Map.copyOf(invalidUnit), token), 200, "MD_UNIT_INVALID");
+        invalidUnit.put("refDen", "2");
+        body(request("POST", save, Map.copyOf(invalidUnit), token), 200, "MD_CONVERSION_MISSING");
+        assertEquals(0, jdbc.queryForObject("select count(*) from md_uom where code = ?",
+                Integer.class, invalidUnit.get("code")));
+        String kg = body(request("POST", save, Map.of("code", "KG-" + suffix, "name", "千克",
+                "symbol", "kg", "categoryId", categoryId, "defaultScale", 3, "referenceUnit", true,
+                "refNum", "1", "refDen", "1"), token), 200, "success").get("id").asString();
+        String g = body(request("POST", save, Map.of("code", "G-" + suffix, "name", "克",
+                "symbol", "g", "categoryId", categoryId, "defaultScale", 0, "referenceUnit", false,
+                "refNum", "1", "refDen", "1000"), token), 200, "success").get("id").asString();
+        invalidUnit.put("defaultScale", 1.9);
+        assertEquals(400, request("POST", save, Map.copyOf(invalidUnit), token).statusCode());
+        invalidUnit.put("defaultScale", "3");
+        assertEquals(400, request("POST", save, Map.copyOf(invalidUnit), token).statusCode());
+        invalidUnit.put("defaultScale", 3);
+        invalidUnit.put("referenceUnitId", g);
+        assertEquals(400, request("POST", save, Map.copyOf(invalidUnit), token).statusCode());
+        assertEquals(0, jdbc.queryForObject("select count(*) from md_uom where code = ?",
+                Integer.class, invalidUnit.get("code")));
+        assertEquals("1", body(request("POST", preview, Map.of("sourceUnitId", g, "targetUnitId", kg,
+                "quantity", "1000"), token), 200, "success").get("targetQuantity").asString());
+        assertEquals("1000", body(request("POST", preview, Map.of("sourceUnitId", kg, "targetUnitId", g,
+                "quantity", "1"), token), 200, "success").get("targetQuantity").asString());
+        body(request("POST", preview, Map.of("sourceUnitId", kg, "targetUnitId", g,
+                "quantity", "0.1251"), token), 200, "MD_SCALE_EXCEEDED");
+        assertEquals(400, request("POST", preview, Map.of("sourceUnitId", kg, "targetUnitId", g,
+                "quantity", 1.0), token).statusCode());
+        String tonne = body(request("POST", save, Map.of("code", "T-" + suffix, "name", "吨",
+                "categoryId", categoryId, "defaultScale", 0, "referenceUnit", false, "refNum", "1000", "refDen", "1"),
+                token), 200, "success").get("id").asString();
+        String box = body(request("POST", save, Map.of("code", "BOX-" + suffix, "name", "箱",
+                "categoryId", categoryId, "defaultScale", 0, "referenceUnit", false),
+                token), 200, "success").get("id").asString();
+        assertEquals("1000000", body(request("POST", preview, Map.of("sourceUnitId", tonne, "targetUnitId", g,
+                "quantity", "1"), token), 200, "success").get("targetQuantity").asString());
+        body(request("POST", preview, Map.of("sourceUnitId", box, "targetUnitId", kg,
+                "quantity", "1"), token), 200, "MD_CONVERSION_MISSING");
+        assertEquals("999999999999999999.123", body(request("POST", "/masterdata/units/preview-quantity",
+                Map.of("sourceUnitId", kg, "quantity", "999999999999999999.123"), token),
+                200, "success").get("quantity").asString());
+        body(request("POST", preview, Map.of("sourceUnitId", tonne, "targetUnitId", kg,
+                "quantity", "1000000000000000"), token), 200, "MD_QUANTITY_RANGE");
+        verifyUnitLifecycle(token, categoryId, kg, g, tonne);
+        assertEquals(4, jdbc.queryForObject("select count(*) from md_uom where category_id = ?",
+                Integer.class, Long.parseLong(categoryId)));
+    }
+
     private void verifyAccountContract(String key, String password, String accountId) throws Exception {
         var login = body(request("POST", "/auth/login", Map.of("username", key, "password", password), null), 200, "success");
         String token = login.get("accessToken").asString();
@@ -779,6 +1050,24 @@ class WebContractTest {
         verifyRuntimeFallback(token, key + ".a", locale, decimal.toPlainString(),
                 translated.get("version").asLong(), changedBundle.headers().firstValue("ETag").orElseThrow());
         assertEquals("\"0.000000000000000001\"", json.writeValueAsString(new BigDecimal("1E-18")));
+        assertEquals(403, request("POST", "/uom-category/page", page, token).statusCode());
+        assertEquals(403, request("POST", "/uom-category/save", Map.of("code", key, "name", "Unit"), token).statusCode());
+        long catalogRole = -860120L;
+        jdbc.update("""
+                insert into auth_role (id, code, name, scope, api_managed, created_by, updated_by)
+                values (?, 'MD_S1_HTTP_FIXTURE', '计量测试角色', 'GLOBAL', true, 'TEST', 'TEST')
+                on conflict (id) do nothing
+                """, catalogRole);
+        jdbc.update("delete from auth_role_permission where role_id = ?", catalogRole);
+        jdbc.update("""
+                insert into auth_role_permission (role_id, permission_id, scope)
+                select ?, id, scope from auth_permission where code in
+                    ('masterdata:uom-categories:read', 'masterdata:uom-categories:write',
+                     'masterdata:units:read', 'masterdata:units:write')
+                on conflict do nothing
+                """, catalogRole);
+        jdbc.update("insert into auth_user_role(user_id,role_id,granted_by) values (?, ?, 'TEST')",
+                Long.parseLong(accountId), catalogRole);
         var category = body(request("POST", "/uom-category/save", Map.of("code", key, "name", "Unit"), token), 200, "success");
         var categoryEdit = Map.of("code", key, "name", "Updated", "id", category.get("id").asString(),
                 "revision", category.get("revision").asInt());
@@ -805,8 +1094,10 @@ class WebContractTest {
                         "descending", true)), token), 200, "success");
         assertEquals(2, categoryPage.get("totalPages").asInt());
         assertEquals(secondCategory.get("id").asString(), categoryPage.get("records").get(0).get("id").asString());
-        body(request("DELETE", "/uom-category/" + saved.get("id").asString() + "?expectedRevision=0",
-                null, token), 200, "UOM_CATEGORY_STALE");
+        assertEquals(403, request("DELETE", "/uom-category/" + saved.get("id").asString() + "?expectedRevision=0",
+                null, token).statusCode());
+        verifyUnitPreview(token, saved.get("id").asString());
+        verifyCatalogConcurrency(token, key);
         var profile = body(request("GET", "/auth/admin/users/" + accountId, null, token), 200, "success");
         assertTrue(profile.get("id").isString());
         assertEquals(accountId, profile.get("id").asString());
@@ -980,7 +1271,8 @@ class WebContractTest {
         assertEquals(401, administratorRequest("GET", "/auth/admin/menus", null, null).statusCode());
         var navigation = body(request("GET", "/auth/me/menus", null, token), 200, "success");
         var routes = navigation.valueStream().map(item -> item.path("routeName").asString("")).toList();
-        assertTrue(routes.containsAll(List.of("uom-categories", "users", "roles", "sessions", "audit", "enterprise")));
+        assertTrue(routes.containsAll(List.of("users", "roles", "sessions", "audit", "enterprise")));
+        assertFalse(routes.contains("uom-categories"));
         assertFalse(routes.contains("menus"));
         assertEquals(historyCount, jdbc.queryForObject("select count(*) from system_menu", Long.class));
     }
@@ -1023,7 +1315,7 @@ class WebContractTest {
             if (refreshCookie.equals("WMS_REFRESH=")) refreshCookie = null;
         });
         if (path.startsWith("/system/preferences/") || path.startsWith("/i18n/") || path.startsWith("/uom-category/") ||
-                path.startsWith("/auth/admin/users/") ||
+                path.startsWith("/masterdata/units/") || path.startsWith("/auth/admin/users/") ||
                 path.startsWith("/auth/me") || cookieRoute) {
             var data = response.body().isBlank() ? null : json.readTree(response.body());
             if (cookieRoute && data != null && data.path("data") instanceof tools.jackson.databind.node.ObjectNode issued

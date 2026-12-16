@@ -4,6 +4,7 @@ import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuType;
 import com.everhaven.wms.system.auth.dto.AuthMenuModels.MenuView;
 import com.everhaven.wms.system.auth.repository.AuthGlobalPermissionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +18,17 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class AuthMenuService {
     private final AuthGlobalPermissionRepository permissions;
+    @Value("${wms.masterdata.units-enabled:false}")
+    private boolean unitsEnabled;
 
     public List<MenuView> current(long userId) {
         Set<String> granted = Set.copyOf(permissions.findPermissionCodes(userId));
         var entries = new ArrayList<MenuView>();
-        addGroup(entries, granted, group("-502", "masterdata", null, "navigation.masterdata", 10),
-                List.of(page("-503", "uom-categories", "-502", "navigation.uom-categories", "grid", 10, null)));
+        if (unitsEnabled) {
+            addGroup(entries, granted, group("-502", "masterdata", null, "navigation.masterdata", 10),
+                    List.of(page("-503", "uom-categories", "-502", "navigation.uom-categories", "grid", 10,
+                            "page:masterdata:units")));
+        }
         var administration = group("-102", "administration", null, "navigation.system-management", 20);
         var systemEntries = new ArrayList<MenuView>();
         addGroup(systemEntries, granted, group("-601", "access", "-102", "navigation.access", 10), List.of(
